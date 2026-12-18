@@ -29,3 +29,11 @@ simulado, não numa mesa real.
 ## Prévia 0.1.0-preview.2
 
 O mesmo manifesto agora instala o código de `b8f7bff9adade0feb3bcf12438533336b150bedf`: a Exploração tem faixa, contexto e painel do mestre próprios do Sinal partido. A versão anterior continua arquivada. Use Atualizar no Foundry para manter a mesma instalação de prévia.
+
+## Prévia 0.2.0-preview.1
+
+Pacote gerado a partir da versão estável 0.2.0 (commit e3568a7), com ID e URLs de prévia preservados. No cartão **OtherSide Combat V2 — Prévia HUD**, clique em **Atualizar**. Se já havia escolhido outro tema, selecione **Estilo da HUD → Cartografia** nas configurações do módulo.
+
+```bash
+python foundry-preview/build-preview.py e3568a7 0.2.0-preview.1 foundry-preview
+```
