@@ -3,6 +3,7 @@ import { esc } from '../../util.mjs';
 // Cada tema experimental tem um ID estável. As escolhas legadas continuam
 // independentes; sair da HUD experimental devolve o tema pessoal anterior.
 export const HUD2_THEMES = Object.freeze({
+  cartografia: 'Cartografia',
   'sinal-partido': 'Sinal partido',
 });
 

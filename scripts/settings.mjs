@@ -62,7 +62,7 @@ export function registerSettings(onChange) {
   game.settings.register(MODULE_ID, 'layout', { scope: 'client', config: false, type: Object, default: {}, onChange });
   // revisão de arquitetura (17/12): erros tolerados aparecem no console só com isto ligado
   client('debug', 'Modo depuração (só para você)', 'Mostra no console (F12) os erros pequenos que o módulo tolera sem parar. Ligue só quando for mandar um print para correção.', Boolean, false);
-  client('hud2Theme', 'HUD 2.0 experimental (só para você)', 'Experimenta a nova faixa de combate e o painel de resultados. Escolha HUD clássica para voltar. Não altera o tema salvo.', String, 'legacy', {
+  client('hud2Theme', 'Estilo da HUD (só para você)', 'Cartografia combina comandos de JRPG e diário de viagem. Selecione HUD clássica para voltar.', String, 'cartografia', {
     choices: { legacy: 'HUD clássica', ...HUD2_THEMES },
   });
   client('uiScale', 'Tamanho da interface (só para você)', 'Ajuste fino do tamanho, em %.', Number, 100, { range: { min: 70, max: 140, step: 5 } });

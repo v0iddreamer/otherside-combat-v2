@@ -3,7 +3,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
-const html='<!doctype html><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><div id="osc-root"></div>';
+const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><div id="osc-root"></div>';
 async function run() {
  const root=resolve(__dirname,'../..');
  const srv=createServer(async(req,res)=>{
@@ -24,7 +24,7 @@ async function run() {
   const { Shell }=await import('/scripts/features/shell/shell.mjs');
   const { Results }=await import('/scripts/features/shell/results.mjs');
   window.game={user:{id:'test-gm',isGM:true},settings:{get:(_id,key)=>window.config[key]}};
-  window.config={enabled:true,hud2Theme:'sinal-partido'};
+  window.config={enabled:true,hud2Theme:'cartografia'};
   window.canvas={scene:null};
   window.Hooks={on(){}};
   window.ui={sidebar:{expand(){window.chatOpened=true},changeTab(){}}};
@@ -53,10 +53,10 @@ async function run() {
   };
  });
  let count=0;
- for(const [width,height] of [[1920,1080],[2560,1600],[1024,768]]) {
+ for(const [width,height] of [[1920,1009],[1366,768],[1920,1080],[2560,1600],[1024,768]]) {
   await page.setViewportSize({width,height});
   for(const margin of [0,340]) for(const gm of [true,false]) {
-   await page.evaluate(([margin,gm])=>window.draw(margin,{hud2Theme:'sinal-partido'},gm),[margin,gm]);
+   await page.evaluate(([margin,gm])=>window.draw(margin,{hud2Theme:'cartografia'},gm),[margin,gm]);
    assert.equal(await page.locator('.osc-h2-turn').isVisible(),true);
    assert.equal(await page.locator('.osc-z1-tabs').isVisible(),gm);
    const geometry=await page.evaluate((margin)=>{
@@ -77,7 +77,7 @@ async function run() {
  await page.evaluate(()=>window.draw(0,{hud2Theme:'legacy'}));
  assert.equal(await page.locator('.osc-h2-turn').count(),0);
  assert.equal(await page.locator('.osc-z1-label').isVisible(),true);
- await page.evaluate(()=>{window.draw(0,{hud2Theme:'sinal-partido'},false);document.querySelector('#osc-root').dataset.stream='1'});
+ await page.evaluate(()=>{window.draw(0,{hud2Theme:'cartografia'},false);document.querySelector('#osc-root').dataset.stream='1'});
  assert.equal(await page.locator('.osc-ap').isVisible(),false);
  assert.deepEqual(errors,[]);
  await page.evaluate(()=>{
@@ -87,19 +87,19 @@ async function run() {
   root.insertAdjacentHTML('beforeend','<div class="osc-z2"><div class="osc-xpn"><div class="osc-xk">HEXÁGONO ATUAL</div><div class="osc-xterr">CAMPO · BAIXO</div><div class="osc-xk">TESTE DE VIAGEM · NO PRÓXIMO PASSO</div><div class="osc-xdie"><b>d8</b></div><div class="osc-xmods">Nenhum poder de viagem no grupo</div></div><details class="osc-xpn"><summary>Diário</summary></details></div><div class="osc-z5 osc-xvote">CLIQUE NUM HEXÁGONO VIZINHO PARA MOVER · 0/0</div>');
  });
  let travelCount=0;
- for(const [width,height] of [[1920,1080],[2560,1600],[1024,768]]) {
+ for(const [width,height] of [[1920,1009],[1366,768],[1920,1080],[2560,1600],[1024,768]]) {
   await page.setViewportSize({width,height});
   for(const margin of [0,300]){
-   await page.evaluate(margin=>window.draw(margin,{hud2Theme:'sinal-partido'},true),margin);
+   await page.evaluate(margin=>window.draw(margin,{hud2Theme:'cartografia'},true),margin);
    assert.equal(await page.locator('.osc-h2-scene').innerText(),'Mapa - OtherSide');
    assert.equal(await page.locator('.osc-h2-group').count(),2);
-   const buttons=page.locator('.osc-h2-actions button');
-   assert.equal(await buttons.count(),6);
+   const buttons=page.locator('.osc-z3 .osc-sb');
+   assert.equal(await buttons.count(),9);
    for (const b of await buttons.all()) {
     const metrics=await b.evaluate(el=>{
      const on=document.createRange();on.selectNodeContents(el);
      const textBounds=on.getBoundingClientRect(), box=el.getBoundingClientRect(), css=getComputedStyle(el);
-     return {clip:css.clipPath,inside:textBounds.bottom<=box.bottom+1&&textBounds.right<=box.right+1};
+     return {clip:css.clipPath,inside:textBounds.top>=box.top-1&&textBounds.left>=box.left-1&&textBounds.bottom<=box.bottom+1&&textBounds.right<=box.right+1};
     });
     assert.deepEqual(metrics,{clip:'none',inside:true},JSON.stringify({width,margin,label:await b.innerText()}));
    }
@@ -110,10 +110,11 @@ async function run() {
    assert.deepEqual(geom,{separate:true,within:true,below:true});
    await page.getByRole('button',{name:'Avançar período'}).click({timeout:2500});
    assert.equal(await page.evaluate(()=>window.lastTravelAction),'period');
+   if(process.env.HUD_CAPTURE && width===1920 && !margin) await page.screenshot({path:process.env.HUD_CAPTURE});
    travelCount++;
   }
  }
- await page.evaluate(()=>window.draw(300,{hud2Theme:'sinal-partido'},false));
+ await page.evaluate(()=>window.draw(300,{hud2Theme:'cartografia'},false));
  assert.equal(await page.locator('.osc-z3').isVisible(),false);
  await page.evaluate(()=>window.draw(300,{hud2Theme:'legacy'},true));
  assert.equal(await page.locator('.osc-h2-group').count(),0);
