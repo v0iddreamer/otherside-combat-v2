@@ -1,6 +1,6 @@
 # OtherSide HUD 2.0 — contrato de desenvolvimento
 
-Base funcional copiada do módulo original 0.28.0 (commit 94921c3fdd9602aacbb52da44589965875c4351a), agora versão independente V2 0.1.0. Foundry 14 / projectfu 5.0.1 (compatibilidade declarada). Branch experimental no repositório V2, independente do original. Não alterar versão ou publicar release nesta fase.
+A V2 deriva do OtherSide original 0.28.0. A versão estável 0.2.0 oferece Cartografia, Sinal partido e HUD clássica para Foundry 14 e ProjectFU 5. Veja o [guia de atualização e teste](HUD_2_TESTE.md).
 
 ## Inventário inicial
 | Área | Implementação a preservar | Verificação |
@@ -44,5 +44,17 @@ Uma camada de apresentação opt-in, com adaptadores para o estado existente, co
 - npm run check e testes visuais/funcionais no Foundry; registrar evidências, não apenas checklist.
 - Sem merge automático.
 
-## Estado
-Auditoria estática e protótipo registrados. Sinal partido foi escolhido como base em 18/12/2026, com outros temas previstos. A primeira integração opcional estiliza a faixa de combate e o painel de resultados; a segunda refaz a faixa, o contexto e a barra do mestre em Exploração. As ações não foram alteradas. Veja [o guia de validação](HUD_2_TESTE.md); teste no Foundry e migração das outras superfícies pendentes.
+## Direção de arte e critérios por contexto
+
+Referência de projeto: estudo *Design de interfaces para Fabula Ultima*, seções 6 a 9. As propostas abaixo orientam as próximas revisões. A validação no Foundry real continua pendente.
+
+Use Octopath Traveler II para hierarquia e preservação da cena. Reserve a assimetria e o contraste inspirados em Persona 5 para guiar o olhar até a decisão atual. Na mesa, deixe o mestre controlar o ritmo. Mantenha o chat, o dado e a consequência da ação acessíveis.
+
+| Contexto | Informação prioritária | O que verificar |
+|---|---|---|
+| Exploração | Terreno, risco, próximo teste e grupo | Centro do mapa livre e comandos de viagem legíveis com o diário aberto |
+| Combate | Participante ativo, recursos, condições, ação e alvo | Alvo selecionado identificável sem depender de cor e resultado consultável no chat |
+| Interlúdio e narrativa | Personagens, diálogo e escolhas | Controles de gestão recolhíveis e ações do mestre ocultas para jogadores |
+| Masmorras e assentamentos | Local, progresso e interação atual | Retorno ao contexto anterior sem perder a seleção |
+
+Antes de criar um controle, identifique a ação existente e sua permissão no [mapa de integração](INTEGRATION_MAP.md). Reutilize os componentes do Shell e os estilos de estado. Verifique foco, seleção, indisponibilidade e retorno à interface clássica. Registre separadamente resultados de simulação e testes em mundo real.
