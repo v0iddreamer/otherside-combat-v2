@@ -14,16 +14,16 @@
  */
 import { MODULE_ID, esc, setting, isStreamUser } from '../../util.mjs';
 import { quiet, fail } from '../../core/log.mjs';
-import { applyHud2Theme, combatRibbon } from '../hud2/presentation.mjs';
+import { applyHud2Theme, combatRibbon, explorationRibbon, travelToolbar } from '../hud2/presentation.mjs';
 
-/** @typedef {{ act?: string, x?: string, il?: string, v?: string, id?: string, label: string, main?: boolean, on?: boolean, end?: boolean, title?: string }} ShellItem */
+/** @typedef {{ act?: string, x?: string, il?: string, v?: string, id?: string, label: string, main?: boolean, on?: boolean, end?: boolean, toggle?: boolean, title?: string }} ShellItem */
 
 const MODES = { combat: 'COMBATE', explore: 'EXPLORAÇÃO', dungeon: 'MASMORRA', interlude: 'INTERLÚDIO' };
 
 export const Shell = {
   root: null,
   els: {},
-  /** @type {Map<string, {priority:number, active:()=>boolean, strip?:()=>({label:string, right?:string, round?:number, side?:string}|null), gm?:()=>({title:string, items:ShellItem[]}|null), onClick?:(ev:Event)=>unknown}>} */
+  /** @type {Map<string, {priority:number, active:()=>boolean, strip?:()=>({label:string, right?:string, round?:number, side?:string, scene?:string}|null), gm?:()=>({title:string, items:ShellItem[]}|null), onClick?:(ev:Event)=>unknown}>} */
   modes: new Map(),
   queue: [],
   centers: new Map(),
@@ -195,9 +195,11 @@ export const Shell = {
         </div>`
       : '';
     const label = info?.label ?? (cur ? MODES[cur.id] ?? '' : '');
-    const experimental = cur?.id === 'combat' && this.host.dataset.hud2Theme && Number.isFinite(info?.round);
-    const status = experimental ? combatRibbon(info) : `<div class="osc-z1-label">${esc(label)}</div>`;
-    const right = info?.right ? `<div class="osc-z1-right">${esc(info.right)}</div>` : '';
+    const experiment = this.host.dataset.hud2Theme;
+    const newCombat = experiment && cur?.id === 'combat' && Number.isFinite(info?.round);
+    const newExplore = experiment && cur?.id === 'explore' && typeof info?.scene === 'string';
+    const status = newCombat ? combatRibbon(info) : newExplore ? explorationRibbon(info) : `<div class="osc-z1-label">${esc(label)}</div>`;
+    const right = info?.right && !newExplore ? `<div class="osc-z1-right">${esc(info.right)}</div>` : '';
     const html = `${tabs}${status}${right}`;
     el.hidden = false;
     if (el._h !== html) {
@@ -214,7 +216,7 @@ export const Shell = {
       .join('');
     const cls = ['osc-sb', it.main ? 'is-main' : '', it.on ? 'is-on' : '', it.end ? 'is-end' : '', it.gmOnly ? 'is-gm' : ''].filter(Boolean).join(' ');
     void sec;
-    return `<button type="button" class="${cls}"${data}${it.title ? ` title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`;
+    return `<button type="button" class="${cls}"${data}${it.toggle ? ` aria-pressed="${it.on === true}"` : ''}${it.title ? ` title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`;
   },
 
   _renderGm(cur, on) {
@@ -230,7 +232,9 @@ export const Shell = {
     }
     const collapsed = !!this._collapsed;
     const items = sec?.items ?? [];
-    const modeHtml = sec ? `<div class="osc-z3-sec" data-sec="${esc(cur.id)}">${items.map((it) => this.button(it, cur.id)).join('')}</div>` : '';
+    const explore = this.host.dataset.hud2Theme && cur?.id === 'explore';
+    const groups = explore ? travelToolbar(items).map((g) => `<section class="osc-h2-group"><h3>${esc(g.title)}</h3><div class="osc-h2-actions" data-group="${g.id}">${g.items.map((it) => this.button(it, cur.id)).join('')}</div></section>`).join('') : '';
+    const modeHtml = sec ? `<div class="osc-z3-sec" data-sec="${esc(cur.id)}">${explore ? groups : items.map((it) => this.button(it, cur.id)).join('')}</div>` : '';
     const inCombat = cur?.id === 'combat';
     const gear = this.gearOpen
       ? `<div class="osc-z3-sec osc-z3-gear">

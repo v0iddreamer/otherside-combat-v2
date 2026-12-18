@@ -24,3 +24,21 @@ paletas sem reconstruir os componentes.
 Para repetir a checagem visual automatizada com Playwright e Chromium:
 `node prototype/hud-2/verify-foundry-shell.cjs`. Opcionalmente informe
 `PLAYWRIGHT_MODULE` e `CHROMIUM_PATH` para usar instalações locais.
+
+## Prévia 0.1.0-preview.2: Exploração
+
+A prévia anterior só aplicava o tema ao Combate. Com Sinal partido ativo, a nova
+Exploração mostra a cena e o período na faixa superior, um cartão de terreno e
+teste à esquerda, e controles de **Viagem** e **Mapa** em grupos separados à
+direita. Os botões longos quebram a linha sem recorte. A seleção da rota, as
+regras de viagem, os dados e a exibição de controles por papel continuam iguais.
+
+Em um mundo de teste onde a prévia já está instalada, use **Atualizar** no cartão
+de **OtherSide Combat V2 — Prévia HUD**. O endereço do manifesto não muda.
+Abra a Exploração com a barra lateral aberta: **Avançar período** e
+**Ver como jogador** devem caber inteiros. Com a HUD clássica selecionada, a
+aparência anterior é mantida.
+
+A verificação no navegador usa Shell e CSS reais com Foundry simulado. Testa
+seis combinações de largura/barra lateral em Exploração e preserva os doze
+cenários de Combate. Ainda não substitui validação no mundo do usuário.

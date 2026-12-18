@@ -1527,7 +1527,8 @@ export const Explore = {
       active: () => on() && !this.state().dg,
       strip: () => {
         const clk = this.clock();
-        return { label: `EXPLORAÇÃO · ${(canvas.scene.navName || canvas.scene.name || '').toUpperCase()}`, right: `${clk.per <= 1 ? '☀' : '☾'} DIA ${clk.day} · ${clk.label}` };
+        const scene = canvas.scene.navName || canvas.scene.name || '';
+        return { scene, label: `EXPLORAÇÃO · ${scene.toUpperCase()}`, right: `${clk.per <= 1 ? '☀' : '☾'} DIA ${clk.day} · ${clk.label}` };
       },
       gm: () => {
         const st = this.state();

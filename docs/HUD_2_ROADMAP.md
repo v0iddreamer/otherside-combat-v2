@@ -45,4 +45,4 @@ Uma camada de apresentação opt-in, com adaptadores para o estado existente, co
 - Sem merge automático.
 
 ## Estado
-Auditoria estática e protótipo registrados. Sinal partido foi escolhido como base em 18/12/2026, com outros temas previstos. A primeira integração opcional estiliza a faixa de combate e o painel de resultados sem mudar as ações. Veja [o guia de validação](HUD_2_TESTE.md); teste no Foundry e migração das outras superfícies pendentes.
+Auditoria estática e protótipo registrados. Sinal partido foi escolhido como base em 18/12/2026, com outros temas previstos. A primeira integração opcional estiliza a faixa de combate e o painel de resultados; a segunda refaz a faixa, o contexto e a barra do mestre em Exploração. As ações não foram alteradas. Veja [o guia de validação](HUD_2_TESTE.md); teste no Foundry e migração das outras superfícies pendentes.

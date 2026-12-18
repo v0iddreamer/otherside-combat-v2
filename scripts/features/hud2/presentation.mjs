@@ -20,3 +20,42 @@ export function combatRibbon({ round, side }) {
     '<span class="osc-h2-round">RODADA ' + esc(round) + '</span>' +
     (side ? '<span class="osc-h2-side">' + esc(side) + '</span>' : '') + '</div>';
 }
+
+// O agrupamento visual não muda a ação nem o destino do clique.
+export function travelToolbar(items) {
+  const known = ['roll', 'period', 'rest', 'editor', 'lock', 'asplayer'];
+  const labels = {
+    roll: 'Rolar viagem',
+    period: 'Avançar período',
+    rest: 'Descanso até de manhã',
+    editor: 'Editor do mapa',
+  };
+  const travel = [];
+  const map = [];
+  const extra = [];
+  for (const item of items) {
+    const key = item.x;
+    if (!known.includes(key)) {
+      extra.push(item);
+      continue;
+    }
+    const label = key === 'lock'
+      ? (item.on ? 'Destravar mapa' : 'Travar mapa')
+      : key === 'asplayer'
+        ? (item.on ? 'Ver como mestre' : 'Ver como jogador')
+        : labels[key];
+    const next = { ...item, label, toggle: ['editor', 'lock', 'asplayer'].includes(key) };
+    (['roll', 'period', 'rest'].includes(key) ? travel : map).push(next);
+  }
+  return [
+    { id: 'travel', title: 'Viagem', items: travel },
+    { id: 'map', title: 'Mapa', items: map },
+    { id: 'extra', title: 'Outras ações', items: extra },
+  ].filter((group) => group.items.length);
+}
+
+export function explorationRibbon({ scene, right }) {
+  return '<div class="osc-h2-trip"><div class="osc-h2-place"><span class="osc-h2-kicker">EXPLORAÇÃO</span>' +
+    '<span class="osc-h2-scene">' + esc(scene || 'Mapa') + '</span></div>' +
+    (right ? '<span class="osc-h2-clock">' + esc(right) + '</span>' : '') + '</div>';
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HUD2_THEMES, applyHud2Theme, combatRibbon } from '../scripts/features/hud2/presentation.mjs';
+import { HUD2_THEMES, applyHud2Theme, combatRibbon, explorationRibbon, travelToolbar } from '../scripts/features/hud2/presentation.mjs';
 import { Shell } from '../scripts/features/shell/shell.mjs';
 
 test('HUD clássica e IDs desconhecidos não ativam a apresentação nova', () => {
@@ -63,4 +63,12 @@ test('Faixa real do Shell alterna entre experimental e legado sem perder o estad
     if (previousCanvas === undefined) delete globalThis.canvas;
     else globalThis.canvas = previousCanvas;
   }
+});
+
+test('Exploração agrupa as ações sem trocar seus IDs nem o estado', () => {
+  const groups = travelToolbar([{ x:'roll', label:'ROLAR', main:true }, { x:'lock', label:'TRAVAR', on:true }, { x:'next', label:'Ação extra' }]);
+  assert.deepEqual(groups.map(g => g.items.map(i => i.x)), [['roll'], ['lock'], ['next']]);
+  assert.equal(groups[0].items[0].main, true);
+  assert.deepEqual(groups[1].items[0], { x:'lock', label:'Destravar mapa', on:true, toggle:true });
+  assert.match(explorationRibbon({ scene:'Mapa & bosque', right:'DIA 2' }), /Mapa &amp; bosque.*DIA 2/);
 });
