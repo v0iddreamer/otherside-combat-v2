@@ -2,6 +2,7 @@
 import argparse
 import io
 import json
+import re
 import subprocess
 import tarfile
 from pathlib import Path
@@ -12,6 +13,9 @@ parser.add_argument('commit')
 parser.add_argument('version')
 parser.add_argument('output', type=Path)
 args = parser.parse_args()
+# Foundry does not support SemVer prerelease suffixes when checking for updates.
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}", args.version):
+    parser.error("Use uma versão numérica X.Y.Z sem sufixo de prévia.")
 preview_id = 'otherside-combat-v2-preview'
 url = 'https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/hud-2-preview/foundry-preview'
 filename = f'{preview_id}-{args.version}.zip'
