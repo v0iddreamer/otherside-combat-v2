@@ -39,7 +39,7 @@ async function run() {
    const cs=['Luna_gacha0612','Cain_13','SussuBean','Sorreio','Harpy','Orc Hunter','Harpy','Orc Hunter'].map((name,i)=>{
      const id=String(i), hero=i<4;
      const actor={name,id,uuid:'Actor.'+id,type:hero?'character':'npc',isOwner:true,items:[],statuses:new Set(),img:'/styles/portrait.svg',effects:[],
-       getFlag:(_,k)=>k==='color'?['#ff2fb4','#73ec9e','#ffa34c','#a784ff'][i]:null,
+       getFlag:(_,k)=>k==='color'?['#ff3c50','#73ec9e','#ffa34c','#a784ff'][i]:null,
        itemTypes:{spell:[spell('Vortex',true),spell('Cura',false)],basic:[{name:'Garra',id:'attack',type:'basic',system:{description:'Uma garra.'}}]},
        system:{resources:{hp:{value:i===4?0:41,max:60},mp:{value:51,max:61},ip:{value:6,max:6},fp:{value:2}},rank:{value:'soldier'}}};
      return {actor,id,name,totalTurns:1,faction:hero?'friendly':'hostile'};
@@ -62,6 +62,16 @@ async function run() {
  await click('[data-cat="spells"]');
  await page.waitForTimeout(300);
  await shot('menu');
+ const look=()=>page.evaluate(()=>{
+   const css=selector=>getComputedStyle(document.querySelector(selector));
+   return {frame:css('.osc-bust-frame').backgroundImage,plate:css('.osc-bust-plate').backgroundImage,
+     tab:css('.osc-z1 .osc-tab.is-on').backgroundImage,cmd:css('.osc-cmd span').backgroundImage,menu:css('.osc-sub-head').backgroundImage};
+ });
+ const red=await look();
+ await page.evaluate(()=>{game.combat.combatants[0].actor.getFlag=(_,key)=>key==='color'?'#73ec9e':null;test.Stage.render()});
+ const green=await look();
+ for(const key in red)assert.notEqual(red[key],green[key],key);
+ await page.evaluate(()=>{game.combat.combatants[0].actor.getFlag=(_,key)=>key==='color'?'#ff3c50':null;test.Stage.render()});
  const menu=await page.locator('.osc-sub').boundingBox();
  const end=await page.locator('.osc-card-endrow').first().boundingBox();
  assert.ok(!end || menu.y+menu.height<end.y || menu.x+menu.width<end.x);
@@ -104,6 +114,38 @@ async function run() {
  await page.setViewportSize({width:1920,height:1080});
  await page.waitForTimeout(250);
  await shot('obs');
+ await page.evaluate(()=>{
+   test.Stage.lastTargets=new Set(['0']);
+   test.Stage.defResult={stamp:1,res:{'0':'hit'}};
+   test.Stage.render();
+ });
+ await page.waitForSelector('.osc-def-plate.is-hit');
+ await page.waitForTimeout(700);
+ await shot('def');
+ const target=await page.evaluate(()=>({
+   frame:getComputedStyle(document.querySelector('.osc-def-band')).backgroundImage,
+   plate:getComputedStyle(document.querySelector('.osc-def-plate')).backgroundImage,
+   mark:document.querySelector('.osc-card.is-target .osc-card-mark')?.textContent,
+   status:document.querySelector('.osc-def-plate .osc-bp-kick')?.textContent
+ }));
+ assert.equal(target.frame,red.frame);
+ assert.equal(await page.locator('.osc-card.is-target').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--rim').trim()),'#ff3c50');
+ assert.equal(target.plate,red.plate);
+ assert.match(target.mark,/ALVO/);
+ assert.equal(target.status,'ACERTO');
+ await page.evaluate(()=>{
+   test.Stage.lastTargets=new Set(['0','1','2','3']);
+   test.Stage.defResult={stamp:2,res:{'0':'miss','1':'hit'}};
+   test.Stage.render();
+ });
+ assert.equal(await page.locator('.osc-def-plate').count(),4);
+ assert.equal(await page.locator('.osc-def-plate.is-miss .osc-bp-kick').textContent(),'ESQUIVA');
+ await page.waitForTimeout(800);
+ await shot('multi');
+ const portraits=await page.locator('.osc-def').boundingBox();
+ const cards=await page.locator('.osc-cards').boundingBox();
+ assert.ok(portraits.x+portraits.width<=cards.x,'Retratos sobre os cartões');
+ await page.evaluate(()=>{test.Stage.lastTargets=new Set();test.Stage.defResult=null;test.Stage.render()});
  assert.equal(await page.locator('.osc-meter b').count(),0);
  await page.evaluate(()=>{
    const cs=game.combat.combatants;

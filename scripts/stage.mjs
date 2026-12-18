@@ -500,13 +500,12 @@ export class Stage {
     const html = allies
       .map((c, i) => {
         const a = c.actor;
-        const color = a.getFlag?.(MODULE_ID, 'color');
+        const color = setting('heroColors') !== false && colorOf(a);
         return `<div class="osc-def-p osc-ally-p" data-cid="${c.id}" style="--i:${i}${color ? `;--pc:${color}` : ''}">
           <div class="osc-def-band"></div>
           <div class="osc-def-win"><img class="osc-def-img" src="${esc(FU.artOf(a, c))}"${frameAttr(a)} alt=""></div>
           <div class="osc-def-flash"></div>
-          <span class="osc-def-tag is-ally">ALIADO</span>
-          <div class="osc-def-plate"><b>${esc((c.token?.name ?? a.name).toUpperCase())}</b></div>
+          ${this.#targetPlate(c, 'ALIADO', 'ally')}
         </div>`;
       })
       .join('');
@@ -767,6 +766,28 @@ export class Stage {
   }
 
   /* ---- busto ---- */
+  static #nameplate(c, status) {
+    // placa: nome e a Identidade da ficha (a frase que define o personagem); sem ela, Tema/Origem
+    const a = c.actor;
+    const r = a.system?.resources ?? {};
+    const identity = String(r.identity?.name ?? '').trim();
+    const lvl = num(a.system?.level?.value);
+    const line = identity
+      ? `“${identity}”`
+      : [r.theme?.name, r.origin?.name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ') || (lvl ? `NÍVEL ${lvl}` : '');
+    const name = c.token?.name ?? a.name;
+    const size = name.length > 16 ? ' is-xs' : name.length > 11 ? ' is-sm' : '';
+    return `<span class="osc-bp-kick">${esc(status)}</span><span class="osc-bp-name osc-rgb${size}" title="${esc(name)}">${esc(name.toUpperCase())}</span>${line ? `<span class="osc-bp-line">${esc(line)}</span>` : ''}`;
+  }
+
+  static #targetPlate(c, status, kind) {
+    if (['arcade','azul'].includes(this.root.dataset.hud2Theme)) {
+      return `<div class="osc-def-plate is-${kind}">${this.#nameplate(c, status)}</div>`;
+    }
+    return `<span class="osc-def-tag is-${kind}">${status}</span>
+      <div class="osc-def-plate"><b>${esc((c.token?.name ?? c.actor.name).toUpperCase())}</b></div>`;
+  }
+
   static #bust(c) {
     const e = this.els;
     if (!c) {
@@ -778,15 +799,8 @@ export class Stage {
     e.bust.hidden = false;
     e.bust.classList.toggle('is-ko', !!c.isDefeated || FU.res(c.actor).hp.value <= 0);
     e.bust.classList.toggle('is-crisis', FU.inCrisis(c.actor) && FU.res(c.actor).hp.value > 0);
-    // placa: nome e a Identidade da ficha (a frase que define o personagem); sem ela, Tema/Origem
     const a = c.actor;
-    const r = a.system?.resources ?? {};
-    const identity = String(r.identity?.name ?? '').trim();
-    const lvl = num(a.system?.level?.value);
-    const line = identity
-      ? `“${identity}”`
-      : [r.theme?.name, r.origin?.name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ') || (lvl ? `NÍVEL ${lvl}` : '');
-    this.#set(e.bustPlate, `<span class="osc-bp-kick">VEZ DE</span><span class="osc-bp-name osc-rgb${(() => { const n = (c.token?.name ?? a.name).length; return n > 16 ? ' is-xs' : n > 11 ? ' is-sm' : ''; })()}" title="${esc(c.token?.name ?? a.name)}">${esc((c.token?.name ?? a.name).toUpperCase())}</span>${line ? `<span class="osc-bp-line">${esc(line)}</span>` : ''}`);
+    this.#set(e.bustPlate, this.#nameplate(c, 'VEZ DE'));
     const fr = (frameAttr(a).match(/"(.*)"/) ?? [])[1] ?? '';
     if (e.bust.dataset.id === c.id && e.bustImg.dataset.source === art) {
       // só mudou o ajuste manual: reenquadra sem refazer a entrada
@@ -889,15 +903,15 @@ export class Stage {
         const k = this.#targetKey(a);
         const r = R?.res?.[k];
         const { hp } = FU.res(a);
-        const color = a.getFlag?.(MODULE_ID, 'color');
-        let tag = '<span class="osc-def-tag is-aim">NA MIRA</span>';
+        const color = setting('heroColors') !== false && colorOf(a);
+        let tag = this.#targetPlate(c, 'NA MIRA', 'aim');
         let cls = '';
         if (r === 'hit') {
           cls = R.crit ? ' is-hit is-crit' : ' is-hit';
-          tag = `<span class="osc-def-tag is-hit">${R.crit ? 'CRÍTICO!' : 'ACERTO'}</span>`;
+          tag = this.#targetPlate(c, R.crit ? 'CRÍTICO!' : 'ACERTO', 'hit');
         } else if (r === 'miss') {
           cls = ' is-miss';
-          tag = `<span class="osc-def-tag is-miss">${R.fumble ? 'FALHOU!' : 'ESQUIVA'}</span>`;
+          tag = this.#targetPlate(c, R.fumble ? 'FALHOU!' : 'ESQUIVA', 'miss');
         }
         if (hp.value <= 0) cls += ' is-ko';
         return `<div class="osc-def-p${cls}" data-key="${esc(k)}" data-cid="${c.id}" style="--i:${i}${color ? `;--pc:${color}` : ''}" data-s="${r ? R.stamp : 0}">
@@ -905,7 +919,6 @@ export class Stage {
           <div class="osc-def-win"><img class="osc-def-img" src="${esc(FU.artOf(a, c))}"${frameAttr(a)} alt=""></div>
           <div class="osc-def-flash"></div>
           ${tag}
-          <div class="osc-def-plate"><b>${esc((c.token?.name ?? a.name).toUpperCase())}</b></div>
         </div>`;
       })
       .join('');
@@ -1156,7 +1169,7 @@ export class Stage {
         const crisis = FU.inCrisis(a);
         const tags = FU.statusTags(a);
         const sel = c.id === this.selectedId && (a.isOwner || game.user.isGM);
-        const isTarget = pick ? pick.ids.has(a.id) : focus.has(this.#targetKey(a));
+        const isTarget = pick ? pick.ids.has(this.#targetKey(a)) : focus.has(this.#targetKey(a));
         const mine = !game.user.isGM && (game.user.character?.id === a.id || a.testUserPermission?.(game.user, 'OWNER'));
         const cls = ['osc-card'];
         if (t.active) cls.push('is-active');
