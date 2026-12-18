@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.0)
+# OtherSide Combat V2 — Cartografia (v0.7.1)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.1: painel compacto de resultados, sem ping, ações duplicadas ou aplicação em ataques que erraram.
 - 0.7.0: PV e PM para heróis e inimigos, seis patentes com Ultima integrada, comandos, retrato e painel do mestre no Neon. Azul 0.27 mantém o leque original.
 - 0.6.0: OtherSide Neon e Azul 0.27, turnos sem inimigos derrotados, alvos, ações do chat, detalhes e modo de transmissão. Escolha o estilo em Ajustes → Personalizar → Estilo da HUD.
 - 0.5.0: Arena e acampamento em cenas próprias, inimigos gerados com PV completos e velocidade dos ataques configurável (55% por padrão).

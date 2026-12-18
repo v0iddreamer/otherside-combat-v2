@@ -732,8 +732,8 @@ function chatNodes(msgId) {
 }
 
 /**
- * Ações de alvo de uma mensagem já desenhada: [{ action, uuid, label, name, result }].
- * Lê o HTML do próprio FU (a mensagem pode ainda não estar no log: devolve []).
+ * Ações aplicáveis e indicação de erro em todos os alvos.
+ * Lê o HTML do próprio FU (a mensagem pode ainda não estar no log).
  */
 function chatButtons(node) {
   return [...node.querySelectorAll('a[data-action]')].filter(a =>
@@ -750,23 +750,33 @@ function buttonKey(a) {
 
 export function chatTargetActions(msgId) {
   const out = [], seen = new Set();
+  let miss = false, other = false;
   for (const node of chatNodes(msgId)) {
+    for (const target of node.querySelectorAll('.targets .target, .flexrow > .target')) {
+      if (target.classList.contains('miss')) miss = true;
+      else other = true;
+    }
     for (const a of chatButtons(node)) {
       const { action, id: uuid, tooltip: tip = '' } = a.dataset;
+      if (action === 'targetSingle') continue; // ping no mapa, sem efeito a aplicar
       const key = buttonKey(a);
       if (seen.has(key)) continue;
       seen.add(key);
-      const target = a.closest('.flexrow')?.querySelector('.target');
+      const target = uuid && a.closest('.flexrow')?.querySelector('.target');
+      if (target?.classList.contains('miss')) continue;
       const doc = uuid ? fromUuidSync(uuid) : null;
       const spend = action === 'applyResourceLoss';
       const label = a.textContent.trim().replace(/\s+/g, ' ') || CHAT_TARGET_ACTIONS[action] || tip || action;
       const name = uuid ? (doc?.actor ?? doc)?.name ?? target?.textContent?.trim()?.split('\n')[0] ?? 'Alvo'
         : spend ? 'Custo' : 'Seleção do Foundry';
-      out.push({ key, action, uuid, label, tip, name, spend,
-        result: target?.classList.contains('hit') ? 'hit' : target?.classList.contains('miss') ? 'miss' : null });
+      out.push({ key, action, uuid, label, tip, name, spend, fields:a.dataset.fields,
+        result: target?.classList.contains('hit') ? 'hit' : null });
     }
   }
-  return out;
+  // A ação global do FU opera na seleção atual, que pode incluir quem esquivou.
+  const rows = out.filter(r => r.uuid || r.spend || (!miss &&
+    !out.some(t => t.uuid && t.action === r.action && t.fields === r.fields)));
+  return { rows, allMiss: miss && !other };
 }
 
 // Encaminha ao mesmo controle autorizado no chat, sem duplicar regras do ProjectFU.

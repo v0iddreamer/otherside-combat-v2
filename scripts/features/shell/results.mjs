@@ -16,6 +16,7 @@ export const Results = {
   root: null,
   cur: null, // { msgId, title, total, crit, fumble, rows:[{action, uuid, label, name, result, done}], t }
   _timer: 0,
+  _dismissed: new Set(),
 
   init(parent) {
     const el = document.createElement('div');
@@ -49,9 +50,12 @@ export const Results = {
     if (setting('enabled') === false || setting('resultPanel') === false) return;
     if (!msg?.id || !this._mine(msg)) return;
     if (Date.now() - (msg.timestamp ?? Date.now()) > 15000) return; // mensagens antigas redesenhadas
-    const rows = FU.chatTargetActions(msg.id);
-    if (!rows.length) return;
+    if (this._dismissed.has(msg.id)) return;
+    if (msg.timestamp && this.cur?.t > msg.timestamp && this.cur.msgId !== msg.id) return;
+    const { rows, allMiss } = FU.chatTargetActions(msg.id);
     const check = msg.getFlag?.('projectfu', 'Check');
+    if (allMiss || check?.fumble) return this.close();
+    if (!rows.length) return;
     const itemUuid = msg.getFlag?.('projectfu', 'Item');
     const item = itemUuid ? fromUuidSync(itemUuid) : null;
     const who = msg.speaker?.alias ?? item?.parent?.name ?? '';
@@ -63,7 +67,7 @@ export const Results = {
       crit: !!check?.critical,
       fumble: !!check?.fumble,
       rows: rows.map((r) => ({ ...r, done: !!prev?.rows.find((p) => p.key === r.key)?.done })),
-      t: Date.now(),
+      t: msg.timestamp ?? Date.now(),
     };
     this.render();
   },
@@ -80,14 +84,22 @@ export const Results = {
     const i = Number(b.dataset.i);
     const r = c.rows[i];
     if (!r || r.done) return;
+    // Uma nova rolagem pode ter alterado o alvo enquanto o painel estava aberto.
+    const latest = FU.chatTargetActions(c.msgId);
+    if (latest.allMiss || !latest.rows.some(row => row.key === r.key)) return this.close();
     const ok = FU.runChatTargetAction(c.msgId, r.key, ev);
     if (!ok) return ui.notifications?.warn('Otherside: não achei o botão no chat. Abra o chat e aplique por lá.');
     r.done = true;
-    if (c.rows.every((x) => x.done)) setTimeout(() => { if (this.cur === c) this.close(); }, 900);
+    if (c.rows.every((x) => x.done)) return this.close();
     this.render();
   },
 
   close() {
+    // O chat pode redesenhar a mesma mensagem ao abrir a barra lateral.
+    if (this.cur?.msgId) {
+      this._dismissed.add(this.cur.msgId);
+      if (this._dismissed.size > 64) this._dismissed.delete(this._dismissed.values().next().value);
+    }
     this.cur = null;
     this.render();
   },
@@ -104,18 +116,23 @@ export const Results = {
     }
     this._timer = setTimeout(() => this.close(), TTL);
     const head = c.crit ? 'CRÍTICO' : c.fumble ? 'FALHA CRÍTICA' : c.total != null ? `RESULTADO ${c.total}` : 'RESULTADO';
+    const costs = [];
     const rows = c.rows
       .map((r, i) => {
         const res = r.result === 'hit' ? '<b class="is-hit">ACERTO</b>' : r.result === 'miss' ? '<b class="is-miss">ERROU</b>' : '';
         const btn = r.done
           ? '<span class="osc-ap-done">✓ ENVIADO</span>'
           : `<button type="button" class="osc-sb is-main" data-res="apply" data-i="${i}" title="${esc(String(r.tip ?? '').replace(/<br\s*\/?\s*>/gi, '\n'))}${r.action === 'applyDamage' ? ' · Shift: ignora resistências' : ''}">${esc(r.label)}</button>`;
+        if (r.spend) {
+          if (!r.done) costs.push(btn);
+          return '';
+        }
         return `<div class="osc-ap-row"><span class="osc-ap-name">${esc(r.name.toUpperCase())}</span>${res}${btn}</div>`;
       })
       .join('');
     el.hidden = false;
-    el.innerHTML = `<div class="osc-ap-head"><span class="osc-ap-title">${esc(c.title)}</span><span class="osc-ap-tag${c.crit ? ' is-crit' : c.fumble ? ' is-fumble' : ''}">${esc(head)}</span></div>
+    el.innerHTML = `<div class="osc-ap-head"><span class="osc-ap-title" title="${esc(c.title)}">${esc(c.title)}</span><span class="osc-ap-tag${c.crit ? ' is-crit' : c.fumble ? ' is-fumble' : ''}">${esc(head)}</span></div>
       <div class="osc-ap-rows">${rows}</div>
-      <div class="osc-ap-foot"><button type="button" class="osc-sb" data-res="chat">VER NO CHAT</button><button type="button" class="osc-sb" data-res="close">FECHAR</button></div>`;
+      <div class="osc-ap-foot">${costs.join('')}<button type="button" class="osc-sb" data-res="chat">VER NO CHAT</button><button type="button" class="osc-sb" data-res="close">FECHAR</button></div>`;
   },
 };

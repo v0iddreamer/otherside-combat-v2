@@ -448,3 +448,35 @@
   & .osc-cards .osc-card :is(.osc-card-endbtn,.osc-card-done,.osc-card-tab) {border:0;border-left:3px solid currentColor;padding:3px 9px;font:17px/1.1 var(--f-px);background:var(--panel-a)}
   & .osc-cards .osc-card .osc-card-endbtn:hover {background:var(--console);color:#10091f}
 }
+
+/* Resultado do combate: manter o centro livre para os alvos. */
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode="combat"] .osc-ap {
+  --console:#bb98ff;
+  width:min(418px,calc(var(--sh-w) - 28px));
+  bottom:calc(var(--sh-b) + clamp(150px,17vh,198px));
+  padding:0;gap:0;overflow:hidden;
+  background:linear-gradient(115deg,#976deb20,transparent 66%),var(--panel-a);
+  border:1px solid #695597;border-left:3px solid var(--console);
+  border-radius:0 0 12px 0;box-shadow:3px 4px #05031799;
+  & .osc-ap-head {
+    padding:6px 11px;gap:8px;align-items:center;flex-wrap:nowrap;
+    background:var(--console-head);font:21px/1.1 var(--f-title);
+  }
+  & .osc-ap-title {white-space:nowrap;letter-spacing:.3px}
+  & .osc-ap-tag {font:17px/1 var(--f-px);letter-spacing:.5px;color:var(--console)}
+  & .osc-ap-rows {padding:7px 9px;gap:4px;max-height:25vh;scrollbar-width:thin}
+  & .osc-ap-rows:empty {display:none}
+  & .osc-ap-row {gap:8px;align-items:center;padding-left:7px;background:#dad2ff0a}
+  & .osc-ap-name {font:19px/1.05 var(--f-px);flex:1 1 7ch}
+  & .osc-ap-row .is-hit, & .osc-ap-done {font:16px/1 var(--f-px);color:#76e7cd}
+  & .osc-ap-foot {align-items:center;padding:6px 9px;gap:5px;border-top:1px solid #655381}
+  & .osc-sb {
+    width:auto;min-width:0;min-height:28px;height:auto;line-height:1;
+    font:17px/1.05 var(--f-px);letter-spacing:.3px;white-space:normal;overflow-wrap:anywhere;
+    background:#dad2ff0d;color:#dfd6f6;border:0;border-left:2px solid #8973ac;
+    border-radius:0;padding:5px 9px;text-transform:uppercase;box-shadow:none;text-shadow:none;
+  }
+  & .osc-sb.is-main {color:#ff9cdf;background:#472350;border-color:#ff36bd}
+  & .osc-ap-foot .osc-sb.is-main {margin-right:auto;color:#9ce4ff;background:#162947;border-color:#60dfff}
+  & .osc-sb:is(:hover,:focus-visible) {background:var(--console);color:#10091f;border-color:white}
+}

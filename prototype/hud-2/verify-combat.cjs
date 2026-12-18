@@ -139,8 +139,40 @@ async function run() {
    test.Results._read({id:'heal',speaker:{alias:'SussuBean'}});
  });
  await click('.osc-ap [data-i="0"]');
- await click('.osc-ap [data-i="2"]');
+ await click('.osc-ap [data-i="1"]');
  assert.deepEqual(await page.evaluate(()=>fired),['updateResource','applyResourceLoss']);
+ assert.equal(await page.locator('.osc-ap').isVisible(),false);
+ await page.evaluate(()=>{
+   window.attack=(id,results,fumble=false)=>{
+     const el=document.createElement('div');
+     el.dataset.messageId=id;
+     el.innerHTML='<section class="targets">'+results.map((result,i)=>
+       `<span class="flexrow"><span class="target total ${result} flexrow">Orc Hunter</span>
+       <span class="pfu-tags"><a data-action="targetSingle" data-id="Actor.${5+i}" data-fields="" data-tooltip="Ping o Personagem Alvo"></a></span>
+       <span class="pfu-tags"><a data-action="applyDamage" data-id="Actor.${5+i}" data-fields="damage"></a></span></span>`).join('')+
+       '</section><div class="pfu-tags"><a data-action="applyDamage" data-fields="damage">Aplicar Dano</a><a data-action="applyResourceLoss" data-resource="mp" data-amount="20">Gastar 20 PM</a></div>';
+     document.body.append(el);
+     el.addEventListener('click',e=>fired.push(e.target.dataset.id||e.target.dataset.action));
+     test.Results._read({id,speaker:{alias:'Cain_13 → Vortex'},getFlag:(_,key)=>key==='Check'?{result:4,fumble}:null});
+   };
+   attack('first',['hit']);
+   attack('miss',['miss']);
+ });
+ assert.equal(await page.locator('.osc-ap').isVisible(),false);
+ assert.equal(await page.locator('[data-message-id="miss"] a').count(),4);
+ await page.evaluate(()=>attack('mixed',['miss','hit']));
+ assert.equal(await page.locator('.osc-ap-row').count(),1);
+ assert.equal(await page.locator('.osc-ap [data-res="apply"]').count(),2);
+ const result=await page.locator('.osc-ap').boundingBox();
+ assert.ok(result.width<=420 && result.height<=150,JSON.stringify(result));
+ await shot('result');
+ await click('.osc-ap-row [data-res="apply"]');
+ await click('.osc-ap-foot [data-res="apply"]');
+ assert.deepEqual(await page.evaluate(()=>fired.slice(-2)),['Actor.6','applyResourceLoss']);
+ await page.evaluate(()=>test.Results._read({id:'mixed'}));
+ assert.equal(await page.locator('.osc-ap').isVisible(),false);
+ await page.evaluate(()=>attack('critical',['hit'],true));
+ assert.equal(await page.locator('.osc-ap').isVisible(),false);
  assert.deepEqual(errors,[]);
  console.log('Combate, ordem dos alvos, rolagem, três estilos, custos e chat OK');
  }finally{if(br)await br.close();srv.close();}
