@@ -444,3 +444,57 @@ body:has(#osc-root[data-hud2-theme="cartografia"]) .osc-fe {
   & .osc-fe-bar button { font: 700 15px/1.3 'OSC Chakra',sans-serif; border: 1px solid #927b58; background: #292f38; color: #fff5de; }
   & .osc-fe-bar button:is(:hover,.is-main) { background: #9b2439; color: white; }
 }
+
+/* O palco fica livre. Retratos e ações ocupam o mesmo espaço, um de cada vez. */
+#osc-root[data-mode="interlude"] .osc-camp {
+  position: absolute;
+  left: calc(var(--sh-l) + 12px);
+  top: calc(var(--sh-t) + 100px);
+  color: #fff1d9;
+  font: 500 14px/1.4 var(--h2-font, sans-serif);
+  & section {
+    box-sizing: border-box;
+    width: min(295px, var(--sh-w) * .36);
+    max-height: calc(100vh - var(--sh-t) - var(--sh-b) - 125px);
+    overflow: auto;
+    pointer-events: auto;
+    padding: 16px;
+    background: linear-gradient(125deg,#151722f5,#241b1ce6);
+    border: 1px solid #bb925d;
+    border-radius: 2px 18px;
+    box-shadow: 0 8px 28px #080a1680,inset 0 0 0 4px #14141c,inset 0 0 0 5px #c8995338;
+  }
+  & .osc-camp-rail:has(+ .osc-camp-sheet) { display:none; }
+  & .osc-camp-sheet { width:min(420px,var(--sh-w) * .54); }
+  & header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+  & strong { color:#ffd491; font: bold 21px/1.25 Georgia,serif; overflow-wrap:anywhere; }
+  & button, & input, & select {
+    width:auto; max-width:100%; height:auto; min-height:31px;
+    padding:5px 9px; font:600 13px/1.3 var(--h2-font,sans-serif);
+    background:#181b23; color:#fff1db; border:1px solid #957750;
+    border-radius:2px 7px; transform:none; box-shadow:none; clip-path:none;
+  }
+  & button { cursor:pointer; }
+  & button:is(:hover,:focus-visible) { background:#8b2836; color:white; outline:1px solid #ffcd81; }
+  & small, & .osc-il-hint { display:block; font-size:13px; color:#e0cdb9; }
+  & .osc-il-heroes { display:block; margin:10px 0; }
+  & .osc-il-hero {
+    display:block; position:relative; width:auto; padding:8px 0 8px 60px;
+    text-align:left; min-height:53px; border:none; border-top:1px solid #eec07c50;
+    background:none; border-radius:0;
+  }
+  & .osc-camp-pick { display:block; padding:3px; min-height:24px; width:100%; text-align:left; background:none; border:none; }
+  & .osc-il-hero img { position:absolute; left:0; top:9px; width:50px; height:50px; border:1px solid #dfa96d; border-radius:50%; }
+  & .osc-il-hero b { overflow-wrap:anywhere; font-size:15px; }
+  & .osc-il-bar { display:inline; background:none; border:0; margin-right:6px; }
+  & .osc-il-bar i, & .osc-il-tags em:not(.ok), & .osc-il-own > .osc-xk { display:none; }
+  & .osc-il-bar span { font:600 12px/1.6 var(--h2-font,sans-serif); color:#ffda95; }
+  & .hp span { color:#ffaaa2; }
+  & .mp span { color:#9cdaf8; }
+  & .osc-il-tags { justify-content:start; margin:2px 0; }
+  & .osc-il-tags em.ok, & .osc-il-done { color:#a3dcc2; border:none; }
+  & :is(.osc-il-gm,.osc-il-own) { margin:10px 0 0; padding:6px 0; background:none; border:0; border-top:1px solid #eec07c50; }
+  & .osc-il-row { gap:8px; margin-top:12px; }
+  & .osc-il-row > span { flex-basis:100%; color:#ffcf84; }
+  & .osc-xk { font:600 14px/1.5 var(--h2-font,sans-serif); color:#ffcf84; letter-spacing:normal; }
+}

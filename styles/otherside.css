@@ -512,7 +512,7 @@ body.osc-hide-foundry #hotbar, body.osc-hide-foundry #players, body.osc-hide-fou
 #osc-stage .osc-card.is-armed { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 /* faixa da habilidade usada */
-.osc-ci-skill .osc-ci-strip { top: 250px; }
+.osc-ci-skill .osc-ci-strip { top: 44px; }
 .osc-ci-skill .osc-ci-strip-in { gap: 22px; padding: 10px 0 14px; }
 .osc-ci-skill .osc-ci-sname { font-size: 54px; }
 .osc-ci-icon { width: 72px; height: 72px; object-fit: contain; border: 3px solid var(--ink); background: var(--panel); box-shadow: -4px 4px 0 var(--accent); }

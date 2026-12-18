@@ -2,6 +2,7 @@
  * O palco: toda a interface de combate, desenhada numa tela de 1280 px de largura (como o mockup)
  * e escalada para caber entre as barras do Foundry. Assim as proporções são sempre as do mockup.
  */
+import { attackRate } from './settings.mjs';
 import { MODULE_ID, esc, num, clamp, setting, glitchName, warn, streamOn, isStreamUser } from './util.mjs';
 import * as FU from './fu.mjs';
 import { pickBattleBg } from './battle-bg.mjs';
@@ -516,7 +517,7 @@ export class Stage {
     clearTimeout(this.#defTimer);
     const hits = new Set(Object.entries(res).filter(([, r]) => r === 'hit').map(([k]) => k));
     this.#defHits = hits;
-    this.#defTimer = setTimeout(() => this.#defLeave(), hits.size ? 12000 : 2600);
+    this.#defTimer = setTimeout(() => this.#defLeave(), hits.size ? 12000 : 2600 / attackRate());
   }
 
   static #defDamaged(actor) {
@@ -525,7 +526,7 @@ export class Stage {
     if (!hits.delete(this.#targetKey(actor)) || hits.size) return;
     clearTimeout(this.#defTimer);
     // deixa o número de dano subir e o card tremer antes de sair
-    this.#defTimer = setTimeout(() => this.#defLeave(), 1800);
+    this.#defTimer = setTimeout(() => this.#defLeave(), 1800 / attackRate());
   }
 
   static #defLeave() {
@@ -1420,7 +1421,7 @@ export class Stage {
       const miss = (t) => t.result === 'miss';
       targets.forEach((t, i) => {
         const dst = this.#anchorOf(combat, t.uuid ? fromUuidSync(t.uuid) : null);
-        if (dst) setTimeout(() => this.#playFx(src, dst, { miss: miss(t), crit: !!check.critical }), i * 140);
+        if (dst) setTimeout(() => this.#playFx(src, dst, { miss: miss(t), crit: !!check.critical }), i * 140 / attackRate());
       });
     } catch (err) {
       warn('fx', err);
@@ -1439,23 +1440,24 @@ export class Stage {
     this.els.stage.appendChild(layer);
     const beam = layer.querySelector('.osc-fx-beam');
     const hit = layer.querySelector('.osc-fx-hit');
-    beam.animate(
+    const speed = attackRate();
+    const trail = beam.animate(
       [
         { clipPath: 'inset(0 100% 0 0)', opacity: 1 },
         { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.45 },
         { clipPath: 'inset(0 0 0 100%)', opacity: 0.2 },
       ],
-      { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' },
+      { duration: 650 / speed, easing: 'linear', fill: 'forwards' },
     );
-    hit.animate(
+    const impact = hit.animate(
       [
         { transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 },
         { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: 0.35 },
         { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 0 },
       ],
-      { duration: 775, delay: 290, easing: 'ease-out', fill: 'both' },
+      { duration: 775 / speed, delay: 290 / speed, easing: 'ease-out', fill: 'both' },
     );
-    setTimeout(() => layer.remove(), 1250);
+    Promise.allSettled([trail.finished, impact.finished]).then(() => layer.remove());
   }
 
   /* ---- dano por elemento: o FU avisa o tipo no evento de dano; quem aplicou repassa pelo socket ---- */

@@ -9,7 +9,7 @@ async function run() {
  const srv=createServer(async(req,res)=>{
   if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
   try { const path=resolve(root,'.'+req.url); if(!path.startsWith(root+'/'))throw Error();
-   res.setHeader('Content-Type',{'.svg':'image/svg+xml','.css':'text/css','.mjs':'text/javascript','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream');
+   res.setHeader('Content-Type',{'.png':'image/png','.svg':'image/svg+xml','.css':'text/css','.mjs':'text/javascript','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream');
    res.end(await readFile(path));
   } catch { res.statusCode=404;res.end(); }
  });
@@ -134,28 +134,33 @@ async function run() {
    id:String(i),name,type:'character',isOwner:true,hasPlayerOwner:true,getFlag:()=>null,img:'/missing.png',
    system:{resources:{hp:{value:31,max:40},mp:{value:40,max:45},ip:{value:6,max:6}}}
   }));
+  game.actors.get=id=>game.actors.find(h=>h.id===id);
   game.settings.set=async(_id,k,v)=>{window.config[k]=v};
   window.Hooks.callAll=()=>{};
   game.socket={on(){}};
   Interlude.init(root);
   Shell.render();
   Interlude.refresh();
+  document.body.style.background='url(/styles/camp.png) center/cover fixed';
   window.rest=Interlude;
  });
  await page.waitForFunction(()=>[...document.querySelectorAll('.osc-il-hero img')].every(i=>i.naturalWidth>0),null,{timeout:3000});
  assert.equal(await page.locator('.osc-il-hero').count(),5);
  assert.equal(await page.locator('#osc-stage').isVisible(),false);
- assert.equal(await page.locator('.osc-il-own:visible').count(),1);
+ assert.equal(await page.locator('.osc-il-own:visible').count(),0);
  assert.equal(await page.locator('.osc-il-bar.hp span').first().innerText(),'PV 31/40');
  if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.rest.png'});
- await page.locator('details[data-section="2"] summary').click({timeout:2500});
+ await page.locator('.osc-camp-pick[data-actor="2"]').click({timeout:2500});
  await page.evaluate(()=>window.rest.refresh());
  assert.equal(await page.locator('[data-box="2"]').isVisible(),true);
  for(const width of [1366,1920,2560]){
   await page.setViewportSize({width,height:width===1366?768:1009});
-  assert.ok(await page.locator('.osc-il-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  assert.ok(await page.locator(".osc-il-panel").evaluate(el=>el.getBoundingClientRect().right<=document.querySelector(".osc-z3").getBoundingClientRect().left));
+  assert.ok(await page.locator('.osc-camp-sheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await page.locator(".osc-camp-sheet").evaluate(el=>el.getBoundingClientRect().right<=document.querySelector(".osc-z3").getBoundingClientRect().left));
  }
+ await page.getByLabel('Fechar ações').click({timeout:2000});
+ await page.locator('[data-actor="exp"]').click({timeout:2000});
+ assert.equal(await page.locator('[data-box="exp"]').isVisible(),true);
  await page.evaluate(async()=>{
   game.user.isGM=false;
   game.actors[0].isOwner=false;

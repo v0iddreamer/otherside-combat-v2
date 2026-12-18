@@ -1,4 +1,4 @@
-import { MODULE_ID } from './util.mjs';
+import { MODULE_ID, setting } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
 
 export const THEMES = {
@@ -51,6 +51,7 @@ export function registerSettings(onChange) {
   client('sfxVolume', 'Volume dos sons da interface (só para você)', 'Sons de menu, confirmar, cancelar, cut-ins e telas de combate. 0 desliga.', Number, 50, { range: { min: 0, max: 100, step: 5 } });
   client('streamMode', 'Modo transmissão (só para este computador)', 'Para o computador que vai para o OBS: esconde toda a interface do Foundry e os botões de ferramenta, aumenta o texto pequeno e engrossa as texturas finas. Para sair: clique duplo no canto de cima à esquerda da tela.', Boolean, false);
   client('bigText', 'Texto grande nos menus e cards (só para você)', 'Menus, descrições, condições e cards dos heróis com letra maior. Desligue para o tamanho compacto.', Boolean, true);
+  client('attackSpeed', 'Velocidade dos ataques (%)', 'Quanto menor, mais lento. 55% é o padrão. 100% mantém a duração original dos golpes.', Number, 55, { range: { min: 30, max: 100, step: 5 } });
   client('reduceFx', 'Reduzir efeitos (só para você)', 'Cut-ins mais curtos, sem tremidas nem flashes. Também liga sozinho se o sistema pedir menos movimento.', Boolean, false);
   client('showCutIns', 'Mostrar cut-ins (só para você)', 'Desligue se preferir não ver os cut-ins nesta tela.', Boolean, true);
   // personalização de cada pessoa (0.18.0): só neste computador, pelo painel 🎨 PERSONALIZAR
@@ -76,3 +77,7 @@ export const reduceFx = () => {
   }
   return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 };
+
+export function attackRate(percent = setting('attackSpeed')) {
+  return Math.max(30, Math.min(100, Number(percent) || 55)) / 100;
+}

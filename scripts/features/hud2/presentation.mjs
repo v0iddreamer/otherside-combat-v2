@@ -28,7 +28,7 @@ export function travelToolbar(items) {
   const labels = {
     roll: 'Rolar viagem',
     period: 'Avançar período',
-    rest: 'Descanso até de manhã',
+    rest: 'Acampar',
     editor: 'Editor do mapa',
   };
   const travel = [];
