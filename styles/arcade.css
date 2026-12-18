@@ -1,0 +1,143 @@
+/* Coordenadas do palco já descontam as barras do Foundry. */
+#osc-root #osc-stage .osc-banner {
+  top: 110px; left: 26px; translate: none; align-items: flex-start;
+}
+#osc-root[data-mode] #osc-stage .osc-banner .osc-minis {
+  padding: 12px 16px; gap: 9px; margin-left:0; max-width: 500px;
+}
+#osc-root[data-mode] #osc-stage .osc-minis .osc-foe.is-small {
+  transform:none;
+  & .osc-foe-name {font-size:20px; white-space:normal; overflow-wrap:anywhere; line-height:1.1}
+  & .osc-foe-plate {flex:1; min-width:185px; flex-wrap:wrap}
+  & .osc-foe-kind {font-size:14px;letter-spacing:1px}
+  & .osc-foe-nums {font-size:16px}
+  & .osc-seg {height:10px}
+}
+#osc-root #osc-stage .osc-foe.is-ko .osc-foe-name {text-decoration:line-through}
+#osc-root #osc-stage .osc-ko-label {
+  position:absolute; top:55%; left:50%; translate:-50% -50%; rotate:-6deg;
+  font: 700 16px/1.35 'OSC Chakra',sans-serif; letter-spacing:1px;
+  background:#100c19ed; color:#ffb5b9; border:2px solid #ff7986;
+  box-shadow:3px 3px #100c19; padding:2px 9px; white-space:nowrap; pointer-events:none;
+}
+#osc-root[data-mode] #osc-stage .osc-cards .osc-card {
+  height:auto; overflow:visible; min-width:198px; width:auto; max-width:260px;
+  border-left:4px solid var(--hero,var(--edge));
+  & .osc-card-head {font-size:20px;line-height:1.15;overflow-wrap:anywhere;white-space:normal}
+  & .osc-card-nums :is(.osc-hpn,.osc-mpn) {font-size:22px}
+  & .osc-card-nums :is(small,.osc-pf) {font-size:16px}
+  &.is-done:not(.is-ko) {opacity:.87; filter:saturate(.62)}
+  &.is-active {border-color:var(--hero,var(--accent));box-shadow:0 0 14px var(--hero,var(--accent))}
+  &.is-target {border-color:var(--ally)}
+}
+#osc-root[data-mode][data-stream="1"] #osc-stage .osc-cards .osc-card {
+  min-width:228px;
+  & .osc-card-head {font-size:23px}
+  & .osc-card-nums :is(.osc-hpn,.osc-mpn) {font-size:27px}
+  & .osc-card-nums :is(small,.osc-pf) {font-size:19px}
+  & :is(.osc-card-mark,.osc-card-tab,.osc-card-done,.osc-cond b) {font-size:18px}
+  & .osc-bar-hp {height:10px}
+  & .osc-bar-mp {height:8px}
+}
+#osc-root #osc-stage .osc-cards:has(> :nth-child(5)) {
+  display:grid; grid-template-columns:repeat(3,auto); row-gap:56px;
+}
+#osc-root[data-mode] #osc-stage .osc-pick:not([hidden]) {
+  width: min(530px, 64%); max-height:none; overflow:visible;
+  bottom:185px; left:min(610px,48%); transform:none;
+  & .osc-pick-in {box-sizing:border-box;max-height:min(640px,calc(var(--stage-height,900px) - 245px));padding:16px;gap:10px}
+  & .osc-pick-title {font-size:23px;line-height:1.2;overflow-wrap:anywhere}
+  & .osc-pick-note {font-size:17px;line-height:1.3}
+  & .osc-tlist {flex:1 1 auto;min-height:0;max-height:410px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;overflow-anchor:none}
+  & .osc-tsec {flex:none}
+  & .osc-tsec-h {font-size:17px;letter-spacing:2px}
+  & .osc-trow {height:auto;min-height:50px;padding:6px 9px}
+  & .osc-trow-name {font-size:19px;white-space:normal;overflow-wrap:anywhere}
+  & .osc-trow small {font-size:16px}
+  & .osc-pick-btns {flex:none;display:flex;flex-wrap:wrap}
+  & .osc-btn {height:auto;width:auto;min-height:42px;flex:1 0 auto;font-size:18px;white-space:normal}
+}
+#osc-root .osc-detail:not([hidden]) {
+  position:fixed; z-index:20; pointer-events:auto; box-sizing:border-box;
+  display:flex;flex-direction:column;max-height:55vh;
+  background:var(--panel,#080714);color:var(--ink);border:2px solid var(--accent);
+  box-shadow:5px 6px 0 #08071480;padding:14px;overflow-wrap:anywhere;
+  & .osc-desc {overflow:auto;min-height:0;max-height:none;padding:0 6px 8px 0; border:none}
+  & .osc-desc-name {font:700 21px/1.2 'OSC Chakra',sans-serif;white-space:normal}
+  & .osc-desc-txt, & .osc-desc-sum {display:block;max-height:none;overflow:visible;font:500 16px/1.4 'OSC Chakra',sans-serif}
+  & .osc-desc-sum {color:var(--gold);margin-block:10px}
+  & footer {display:flex;gap:8px;flex:none;flex-wrap:wrap}
+  & button {height:auto;width:auto;flex:auto;cursor:pointer;padding:8px 5px;background:var(--panel);color:var(--ink);border:1px solid var(--edge);font:bold 15px/1.3 'OSC Chakra',sans-serif}
+  & button:last-child {background:var(--accent);color:var(--cmd-hot-ink,#10111d)}
+  & button:hover {outline:2px solid var(--ink)}
+}
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] {
+  --panel:#0b1535; --panel-a:#0b1535f7; --edge:#fff; --gold:#ffb38a;
+  --life:#ff529d; --mana:#54dbff; --ink:#fff; --ink-dark:var(--panel);
+  --accent:#ff2fb4; --ally:#4ef5ff; --rgb-a:#ff2fb4; --rgb-b:#43ebff;
+  --h2-surface:var(--panel-a); --h2-raised:var(--panel); --h2-accent:var(--accent);
+  --h2-text:white; --h2-line:var(--edge); --h2-radius:0; --rot:1;
+  --f-px:'OSC VT',monospace; --f-title:'OSC Jersey',sans-serif; --f-ui:'OSC Mono',monospace;
+  --cmd-hot-bg:var(--accent); --cmd-hot-ink:#10081c; --ci-band1:var(--accent);
+  --ci-band3:var(--panel); --ci-foe-band3:var(--accent); --ci-foe-band1:white;
+  & .osc-z3 {background:var(--panel-a);border:2px dashed #ae88ff;padding:10px}
+  & .osc-z3 :is(.osc-grow,.osc-sb) {font:400 21px/1.12 var(--f-px);padding:6px 10px;min-height:34px;height:auto;border:1px solid #388f99;background:var(--panel);color:white;white-space:normal;overflow-wrap:anywhere}
+  & .osc-z3 :is(.osc-grow,.osc-sb):is(:hover,.is-open,.is-main) {color:var(--cmd-hot-ink);background:var(--accent)}
+  & .osc-z3 .is-end {color:var(--gold);border-color:var(--gold)}
+  & .osc-z3-slot .osc-gm {border:none;background:none;box-shadow:none}
+  & .osc-gm-in {padding:4px}
+  & .osc-gm-name {font:400 27px/1.1 var(--f-title);overflow-wrap:anywhere}
+  & #osc-stage .osc-cmd {height:auto;width:auto;overflow:visible;line-height:1.1}
+  & #osc-stage .osc-cmd span {font:400 26px/1.1 var(--f-px);padding:4px 14px}
+  & #osc-stage .osc-cmd.is-open span {font:400 italic 35px/1.15 var(--f-title);background:var(--accent);color:var(--cmd-hot-ink)}
+  & #osc-stage .osc-cmd.is-end span {font-size:21px}
+  & #osc-stage .osc-cmd:not(.is-open):hover span {color:#091422;background:#79efa3;border-color:#79efa3}
+  & #osc-stage .osc-sub {left:635px;bottom:148px;max-height:65%;overflow:auto}
+  & #osc-stage .osc-row {height:auto;min-height:34px;white-space:normal}
+  & #osc-stage .osc-row.is-hot {color:var(--panel);background:white}
+  & .osc-desc-txt {font:400 16px/1.35 var(--f-ui)}
+  & .osc-card-head {font-family:var(--f-title);font-weight:400}
+  & .osc-bar-hp i {background:var(--life)}
+  & .osc-bar-mp i {background:var(--mana)}
+  & .osc-card-nums {display:flex;align-items:baseline;gap:3px}
+  & .osc-pf {margin-left:auto}
+  & .osc-card .osc-hpn {color:var(--life)}
+  & .osc-card .osc-mpn {color:var(--mana)}
+  & .osc-foe-plate {font-family:var(--f-title)}
+  & .osc-trow.is-on {outline:2px solid var(--accent);outline-offset:-2px}
+  & .osc-il-row :is(select,input) {flex:1 1 150px}
+  & .osc-il-row:has([name="mode"] option[value="new"]:checked) [name="which"],
+  & .osc-il-row:has([name="mode"] option:not([value="new"]):checked) [name="name"] {display:none}
+  & .osc-camp section {background:var(--panel-a);border-color:var(--accent);border-radius:0}
+}
+#osc-root[data-hud2-theme="arcade"][data-mode] {
+  --panel:#080612; --panel-a:#080612f7; --edge:#0d9bb4; --accent:#ff29bf; --gold:#ffd126;
+  --mana:#4aaeff; --life:#ff3c9a; --track:#282137;
+  --band:linear-gradient(100deg,var(--accent),var(--rgb-b));
+  --neon:0 0 12px #ff29bf40;
+  & #osc-stage .osc-cmd span {font-style:italic;transform:skewX(-6deg);clip-path:polygon(9px 0,100% 0,100% calc(100% - 8px),calc(100% - 9px) 100%,0 100%,0 8px)}
+  & #osc-stage .osc-row.is-hot {background:var(--accent);color:var(--cmd-hot-ink)}
+  & #osc-stage .osc-sub {border:2px solid var(--accent);transform:none}
+  & #osc-stage .osc-sub > .osc-band {display:none}
+  & #osc-stage .osc-bust-frame {transform:skewX(-6deg);border-radius:15px 0;background:repeating-linear-gradient(#0003 0 1px,transparent 1px 5px),linear-gradient(155deg,#080610 50%,color-mix(in srgb,var(--accent) 40%,black))}
+  & #osc-stage .osc-card {border-radius:9px 0;box-shadow:3px 4px #08061599}
+  & .osc-z3 {background:#14131ef7}
+}
+#osc-root[data-foeturn="1"] #osc-stage .osc-cards .osc-card:not(.is-ko) {
+  filter:none; opacity:1;
+}
+#osc-root .osc-z3:has(.osc-tools-fold) {
+  & .osc-z3-bar {display:contents}
+  & .osc-tools-fold {order:2}
+  & summary {cursor:pointer;color:#c7acff;font:20px var(--f-px);padding:6px 0}
+}
+#osc-root .osc-z3-slot .osc-draw {
+  border-top:1px solid #785099;padding:8px 6px;
+  font:18px/1.15 var(--f-px);color:#d3cee5;
+  & .osc-band {display:none}
+  & .osc-pick-in {padding:0;max-height:none}
+  & .osc-pick-title {font-size:19px;overflow-wrap:anywhere}
+  & .osc-cyan {display:block;font:22px var(--f-title);color:#49eaff}
+  & .osc-pick-btns {display:grid;grid-template-columns:1fr;gap:4px}
+  & .osc-btn {font:20px var(--f-px);height:auto;text-align:left;padding:5px 8px}
+}

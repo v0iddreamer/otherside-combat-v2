@@ -343,7 +343,7 @@
 }
 
 /* HUD2 combat: shared action and resource surfaces. Keep existing event bindings. */
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-sub,.osc-pick,.osc-gm,.osc-card) {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-sub,.osc-pick,.osc-gm,.osc-card) {
   background: var(--h2-surface);
   color: var(--h2-text);
   border: 1px solid var(--h2-line);
@@ -353,21 +353,21 @@
   font-family: var(--h2-font);
   text-shadow: none;
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-sub,.osc-pick,.osc-gm) {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-sub,.osc-pick,.osc-gm) {
   transform: none;
   max-height: 48vh;
   overflow: auto;
   overscroll-behavior: contain;
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-sub,.osc-pick,.osc-gm,.osc-card) > .osc-band {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-sub,.osc-pick,.osc-gm,.osc-card) > .osc-band {
   display: none;
 }
-#osc-root[data-hud2-theme] #osc-stage .osc-cmd {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage .osc-cmd {
   margin-left: 0 !important;
   transform: none;
 }
-#osc-root[data-hud2-theme] #osc-stage .osc-cmd span,
-#osc-root[data-hud2-theme] #osc-stage .osc-cmd:is(:hover,.is-open) span {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage .osc-cmd span,
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage .osc-cmd:is(:hover,.is-open) span {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -384,12 +384,12 @@
   clip-path: none;
   white-space: normal;
 }
-#osc-root[data-hud2-theme] #osc-stage .osc-cmd:is(:hover,.is-open) span {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage .osc-cmd:is(:hover,.is-open) span {
   background: var(--h2-accent);
   color: var(--h2-accent-ink);
   border-color: var(--h2-accent);
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-row,.osc-trow,.osc-grow,.osc-btn) {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-row,.osc-trow,.osc-grow,.osc-btn) {
   min-height: 36px;
   height: auto;
   padding: 7px 10px;
@@ -404,28 +404,28 @@
   clip-path: none;
   transform: none;
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-row.is-hot,.osc-trow.is-on,.osc-btn.is-primary) {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-row.is-hot,.osc-trow.is-on,.osc-btn.is-primary) {
   border-color: var(--h2-accent);
   color: var(--h2-accent);
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-row,.osc-trow,.osc-grow,.osc-btn,.osc-cmd,.osc-card):focus-visible {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-row,.osc-trow,.osc-grow,.osc-btn,.osc-cmd,.osc-card):focus-visible {
   outline: 2px solid var(--h2-accent);
   outline-offset: 2px;
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-desc-txt,.osc-desc-sum,.osc-pick-note) {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-desc-txt,.osc-desc-sum,.osc-pick-note) {
   font: 400 14px/1.5 var(--h2-font);
   color: var(--h2-muted);
   overflow-wrap: anywhere;
 }
-#osc-root[data-hud2-theme] #osc-stage :is(.osc-card-head,.osc-card-nums,.osc-sub-head,.osc-pick-title) {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage :is(.osc-card-head,.osc-card-nums,.osc-sub-head,.osc-pick-title) {
   font-family: var(--h2-font);
   line-height: 1.3;
   text-shadow: none;
 }
-#osc-root[data-hud2-theme] #osc-stage .osc-card.is-active {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage .osc-card.is-active {
   border-color: var(--h2-accent);
 }
-#osc-root[data-hud2-theme] #osc-stage .osc-card-nums {
+#osc-root:is([data-hud2-theme="cartografia"],[data-hud2-theme="sinal-partido"]) #osc-stage .osc-card-nums {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

@@ -342,7 +342,7 @@ export const Explore = {
     const g = cv.getContext('2d');
     for (let n = 0; n < 140; n++) {
       const x = Math.random() * 512, y = Math.random() * 512, r = 30 + Math.random() * 90;
-      for (const [dx, dy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) {
+      for (const [dx, dy] of [-512, 0, 512].flatMap(i => [-512, 0, 512].map(j => [i, j]))) {
         const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
         gr.addColorStop(0, 'rgba(214,230,255,0.22)');
         gr.addColorStop(1, 'rgba(214,230,255,0)');
@@ -380,6 +380,7 @@ export const Explore = {
       quiet('explore: sem filtro', err);
     }
     const r = canvas.dimensions.sceneRect;
+    L.fog.mask = g('fogBounds').beginFill(0xffffff).drawRect(r.x, r.y, r.width, r.height).endFill();
     L.clouds = new PIXI.TilingSprite(this._cloudTexture(), r.width, r.height);
     L.clouds.position.set(r.x, r.y);
     L.cloudMask = new PIXI.Graphics();
@@ -405,7 +406,7 @@ export const Explore = {
     const gm = game.user.isGM;
     const all = this._allHexes();
     const rev = this.revealed();
-    const fogA = gm && !this.asPlayer ? 0.42 : 0.82;
+    const fogA = gm && !this.asPlayer ? 0.42 : 1;
     const content = gm ? this.content() : {};
 
     // terreno pintado (só no editor do mestre)
@@ -422,7 +423,7 @@ export const Explore = {
       L.fog.beginFill(0x0a1433, fogA).drawPolygon(p).endFill();
       L.cloudMask.beginFill(0xffffff, 1).drawPolygon(p).endFill();
     }
-    L.clouds.alpha = gm && !this.asPlayer ? 0.5 : 1;
+    L.clouds.alpha = gm && !this.asPlayer ? 0.38 : 0.7;
     // grade fina nos revelados
     L.grid.lineStyle({ width: 1.5, color: 0x0a1433, alpha: 0.4 });
     for (const k of rev) L.grid.drawPolygon(this._poly(k));
@@ -491,6 +492,7 @@ export const Explore = {
   _tick(dt) {
     const L = this.layer;
     if (!L || L.destroyed || !L.visible) return;
+    dt = Number(dt?.deltaTime ?? dt) || 1;
     L.clouds.tilePosition.x += 0.12 * dt;
     L.clouds.tilePosition.y += 0.05 * dt;
   },

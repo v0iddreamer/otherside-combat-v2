@@ -74,7 +74,7 @@ export const Interlude = {
 
   st() {
     const s = setting('interlude') ?? {};
-    return { origin: s.origin, camp: s.camp, on: !!s.on, place: s.place ?? 'ermos', rested: !!s.rested, focus: s.focus ?? null, picks: s.picks ?? {} };
+    return { origin: s.origin, camp: s.camp, on: !!s.on, place: s.place ?? 'ermos', rested: !!s.rested, picks: s.picks ?? {} };
   },
   visible() {
     const s = this.st();
@@ -100,13 +100,13 @@ export const Interlude = {
         const back = game.scenes.get(s.origin);
         if (back && back.id !== origin.id) await enterScene(back);
         this.selection = null;
-        return await this._set({ on: false, focus: null, origin: null, camp: null });
+        return await this._set({ on: false, origin: null, camp: null });
       }
       const camp = await stageScene('camp');
       await enterScene(camp);
       this.selection = null;
       for (const h of this.heroes()) if (h.getFlag(MODULE_ID, FLAG_CAMP)?.length) await h.unsetFlag(MODULE_ID, FLAG_CAMP);
-      await this._set({ on: true, origin: origin.id, camp: camp.id, place: place ?? 'ermos', rested: !!opts?.rested, focus: null, picks: {} });
+      await this._set({ on: true, origin: origin.id, camp: camp.id, place: place ?? 'ermos', rested: !!opts?.rested, picks: {} });
     } catch (err) {
       ui.notifications.error('OtherSide · ' + err.message);
       if (origin && canvas.scene?.id !== origin.id) await enterScene(origin);
@@ -134,8 +134,6 @@ export const Interlude = {
   async _apply(msg) {
     const s = this.st();
     const actor = game.actors.get(msg.actorId);
-    if (msg.op === 'focus') return this._set({ focus: actor ? { actorId: actor.id, text: String(msg.text ?? '').slice(0, 400), at: Date.now() } : null });
-    if (msg.op === 'unfocus') return this._set({ focus: null });
     if (!actor) return;
     if (msg.op === 'pick') {
       const picks = { ...s.picks, [actor.id]: { ...(s.picks[actor.id] ?? {}), [msg.key]: msg.value } };
@@ -180,11 +178,6 @@ export const Interlude = {
       });
     }
     if (a === 'rested' && gm) return this._set({ rested: !this.st().rested });
-    if (a === 'focus' && actor?.isOwner) {
-      const text = box?.querySelector('[name="focus"]')?.value ?? '';
-      return this._req('focus', { actorId: actor.id, text });
-    }
-    if (a === 'unfocus') return this._req('unfocus', {});
     if (a === 'act' && actor?.isOwner) {
       const itemId = box?.querySelector('[name="act"]')?.value;
       const targetId = box?.querySelector('[name="target"]')?.value;
@@ -286,7 +279,6 @@ export const Interlude = {
     return `<div class="osc-il-own" data-box="${h.id}">
       <div class="osc-xk">${esc(h.name).toUpperCase()}</div>
       ${actForm}${bondForm}
-      <div class="osc-il-row"><input name="focus" placeholder="O que diz ou faz?" aria-label="Momento em foco de ${esc(h.name)}"><button class="osc-xb sm" data-il="focus" data-actor="${h.id}">EM FOCO</button></div>
     </div>`;
   },
 
@@ -311,10 +303,6 @@ export const Interlude = {
     const heroes = this.heroes();
     const mine = heroes.filter((h) => h.isOwner && (!gm || h.hasPlayerOwner));
     const sp = { fabula: 0, ultima: 0, ...(setting('sessionPoints') ?? {}) };
-    const f = s.focus ? game.actors.get(s.focus.actorId) : null;
-    const focus = f
-      ? `<div class="osc-il-focus"><img src="${esc(artOf(f))}" alt=""><div class="osc-il-say"><b>${esc(f.name)}</b><p>${esc(s.focus.text)}</p>${gm || f.isOwner ? '<button class="osc-xb sm" data-il="unfocus">ENCERRAR</button>' : ''}</div></div>`
-      : '';
     const restBox = gm
       ? `<div class="osc-il-gm">
           <div class="osc-xk" data-box="exp">FIM DA SESSÃO · LB p.226
@@ -334,11 +322,11 @@ export const Interlude = {
         <header><strong>${s.rested ? 'Grupo descansado' : 'À luz da fogueira'}</strong>
         ${gm ? `<button type="button" data-il="choose" data-actor="exp" aria-expanded="${xp}">Fim da sessão · EXP</button>` : ''}</header>
         <div class="osc-il-heroes">${heroes.map(h => this._heroCard(h, s, mine.includes(h))).join('')}</div>
-        ${mine.length ? '<small>Escolha um retrato para narrar, criar laços ou realizar uma atividade.</small>' : ''}
+        ${mine.length ? '<small>Escolha um retrato para criar laços ou realizar uma atividade.</small>' : ''}
       </section>
       ${controls ? `<section class="osc-camp-sheet"><header><strong>${esc(title)}</strong>
         <button type="button" data-il="choose" aria-label="Fechar ações">✕</button></header>${controls}</section>` : ''}
-    </div>${focus}`;
+    </div>`;
     Shell.center('interlude', null, false);
   },
 };

@@ -62,7 +62,7 @@ export const Results = {
       total: Number.isFinite(Number(check?.result)) ? Number(check.result) : null,
       crit: !!check?.critical,
       fumble: !!check?.fumble,
-      rows: rows.map((r) => ({ ...r, done: !!prev?.rows.find((p) => p.action === r.action && p.uuid === r.uuid)?.done })),
+      rows: rows.map((r) => ({ ...r, done: !!prev?.rows.find((p) => p.key === r.key)?.done })),
       t: Date.now(),
     };
     this.render();
@@ -80,10 +80,10 @@ export const Results = {
     const i = Number(b.dataset.i);
     const r = c.rows[i];
     if (!r || r.done) return;
-    const ok = FU.runChatTargetAction(c.msgId, r.action, r.uuid, { shift: !!ev.shiftKey });
+    const ok = FU.runChatTargetAction(c.msgId, r.key, ev);
     if (!ok) return ui.notifications?.warn('Otherside: não achei o botão no chat. Abra o chat e aplique por lá.');
     r.done = true;
-    if (c.rows.every((x) => x.done)) setTimeout(() => this.close(), 900);
+    if (c.rows.every((x) => x.done)) setTimeout(() => { if (this.cur === c) this.close(); }, 900);
     this.render();
   },
 
@@ -108,7 +108,7 @@ export const Results = {
       .map((r, i) => {
         const res = r.result === 'hit' ? '<b class="is-hit">ACERTO</b>' : r.result === 'miss' ? '<b class="is-miss">ERROU</b>' : '';
         const btn = r.done
-          ? '<span class="osc-ap-done">✓ APLICADO</span>'
+          ? '<span class="osc-ap-done">✓ ENVIADO</span>'
           : `<button type="button" class="osc-sb is-main" data-res="apply" data-i="${i}" title="${esc(String(r.tip ?? '').replace(/<br\s*\/?\s*>/gi, '\n'))}${r.action === 'applyDamage' ? ' · Shift: ignora resistências' : ''}">${esc(r.label)}</button>`;
         return `<div class="osc-ap-row"><span class="osc-ap-name">${esc(r.name.toUpperCase())}</span>${res}${btn}</div>`;
       })

@@ -236,6 +236,8 @@ export const Shell = {
     const groups = explore ? travelToolbar(items).map((g) => `<section class="osc-h2-group"><h3>${esc(g.title)}</h3><div class="osc-h2-actions" data-group="${g.id}">${g.items.map((it) => this.button(it, cur.id)).join('')}</div></section>`).join('') : '';
     const modeHtml = sec ? `<div class="osc-z3-sec" data-sec="${esc(cur.id)}">${explore ? groups : items.map((it) => this.button(it, cur.id)).join('')}</div>` : '';
     const inCombat = cur?.id === 'combat';
+    const compact = inCombat && ['arcade', 'azul'].includes(this.host.dataset.hud2Theme)
+      && game.combat?.isTurnStarted && game.combat.combatant?.actor?.type === 'npc';
     const gear = this.gearOpen
       ? `<div class="osc-z3-sec osc-z3-gear">
           ${this.button({ act: 'personal', label: 'PERSONALIZAR', title: 'Tema, cores, fontes e tamanho só na sua tela' })}
@@ -245,16 +247,18 @@ export const Shell = {
       : '';
     const html = `<div class="osc-z3-head"><span>${esc(sec?.title ?? 'MESA')}</span><span class="osc-seal">MESTRE</span><button type="button" class="osc-z3-fold" data-sh="fold" title="${collapsed ? 'Abrir' : 'Recolher'} a barra do mestre">${collapsed ? '▸' : '▾'}</button></div>
       ${collapsed ? '' : `${modeHtml}
-      <div class="osc-z3-k">mesa</div>
+      ${compact ? '<details class="osc-tools-fold"><summary>MESA</summary>' : '<div class="osc-z3-k">mesa</div>'}
       <div class="osc-z3-sec" data-sec="mesa">
         ${inCombat ? this.button({ act: 'battlebg', label: 'FUNDO', title: 'Fundo de batalha desta cena' }) : ''}
         ${this.button({ act: 'addheroes', label: '+ HERÓIS', title: inCombat ? 'Põe no combate os heróis que ainda estão fora' : 'Cria um combate com os heróis' })}
         ${this.button({ act: 'gcheck', label: 'TESTE P/ TODOS', title: 'Pedir um teste a todos os heróis' })}
         <button type="button" class="osc-sb${this.gearOpen ? ' is-on' : ''}" data-sh="gear">${this.gearOpen ? '⚙ AJUSTES ▾' : '⚙ AJUSTES ▸'}</button>
-      </div>${gear}`}`;
+      </div>${gear}${compact ? '</details>' : ''}`}`;
     const bar = this.els.bar;
     if (bar._h !== html) {
+      const expanded = bar.querySelector('.osc-tools-fold')?.open;
       bar.innerHTML = html;
+      if (expanded) bar.querySelector('.osc-tools-fold')?.setAttribute('open', '');
       bar._h = html;
     }
     el.dataset.collapsed = collapsed ? '1' : '0';

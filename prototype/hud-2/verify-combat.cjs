@@ -1,0 +1,115 @@
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { createServer } = require('node:http');
+const { readFile } = require('node:fs/promises');
+const { resolve, extname } = require('node:path');
+const assert = require('node:assert/strict');
+const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><div id="osc-root"></div>';
+async function run() {
+ const root=resolve(__dirname,'../..');
+ const srv=createServer(async(req,res)=>{
+  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
+  try { const path=resolve(root,'.'+req.url); if(!path.startsWith(root+'/'))throw Error();
+   res.setHeader('Content-Type',{'.png':'image/png','.svg':'image/svg+xml','.css':'text/css','.mjs':'text/javascript','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream');
+   res.end(await readFile(path));
+  } catch { res.statusCode=404;res.end(); }
+ });
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+ let br;
+ try {
+ br=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
+ const page=await br.newPage(), errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:'+srv.address().port);
+ page.on('console',m=>{if(m.type()==='warning')console.log(m.text().slice(0,300))});
+ page.setDefaultTimeout(1800);
+ await page.setViewportSize({width:1920,height:1009});
+ await page.evaluate(async()=>{
+   const {Stage}=await import('/scripts/stage.mjs');
+   const {Shell}=await import('/scripts/features/shell/shell.mjs');
+   const {Results}=await import('/scripts/features/shell/results.mjs');
+   window.config={enabled:true,hud2Theme:'arcade',sfxVolume:0,chatCombat:false,bigText:true};
+   window.CONFIG={statusEffects:[]};
+   window.canvas={ready:true,tokens:{placeables:[],get:()=>null},scene:null};
+   window.Hooks={on(){},callAll(){}};
+   window.foundry={utils:{deepClone:structuredClone}};
+   window.ui={sidebar:{},notifications:{warn:console.warn}};
+   document.body.innerHTML='<div id="sidebar" style="position:fixed;right:0;width:330px;height:100%"></div><div id="scene-controls" style="height:300px;width:86px"></div>';
+   document.body.style.background='url(/styles/arena.png) center/cover fixed';
+   const spell=(name,damage)=>({type:'spell',id:name,name,system:{cost:{amount:10},targeting:{rule:'multiple',max:3},description:'Uma língua de fogo atinge os alvos escolhidos, causando dano de fogo.',rollInfo:{damage:{type:{value:'fire'},hasDamage:{value:damage}}}}});
+   const cs=['Luna_gacha0612','Cain_13','SussuBean','Sorreio','Harpy','Orc Hunter','Harpy','Orc Hunter'].map((name,i)=>{
+     const id=String(i), hero=i<4;
+     const actor={name,id,uuid:'Actor.'+id,type:hero?'character':'npc',isOwner:true,items:[],statuses:new Set(),img:'/styles/portrait.svg',effects:[],
+       getFlag:(_,k)=>k==='color'?['#ff2fb4','#73ec9e','#ffa34c','#a784ff'][i]:null,
+       itemTypes:{spell:[spell('Vortex',true),spell('Cura',false)],basic:[{name:'Garra',id:'attack',type:'basic',system:{description:'Uma garra.'}}]},
+       system:{resources:{hp:{value:i===4?0:41,max:60},mp:{value:51,max:61},ip:{value:6,max:6},fp:{value:2}},rank:{value:'soldier'}}};
+     return {actor,id,name,totalTurns:1,faction:hero?'friendly':'hostile'};
+   });
+   cs.get=id=>cs.find(c=>c.id===id);
+   const combat={id:'test',round:2,started:true,combatants:cs,isTurnStarted:true,combatant:cs[0],countTurnsLeft:()=>Object.fromEntries(cs.map(c=>[c.id,1])),system:{currentTurn:'friendly'}};
+   window.game={combat,user:{id:'test',isGM:true,targets:new Set()},users:[],socket:{on(){},emit(){}},settings:{get:(_,k)=>config[k]},modules:new Map()};
+   window.fromUuidSync=id=>cs.find(c=>c.actor.uuid===id)?.actor;
+   window.test={Stage,Shell,Results};
+   Stage.init();
+   Shell.render();
+   Stage.render();
+ });
+ const click=sel=>page.locator(sel).first().click();
+ const shot=async id=>{if(process.env.HUD_CAPTURE)await page.screenshot({path:process.env.HUD_CAPTURE+id+'.png'})};
+ await page.waitForTimeout(450);
+ await click('[data-cat="spells"]');
+ await page.waitForTimeout(300);
+ await shot('menu');
+ await click('[data-key="Vortex"]');
+ await click('[data-act="executeAction"]');
+ await page.waitForSelector('.osc-tlist');
+ assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'INIMIGOS');
+ await shot('list');
+ const scroll=await page.locator('.osc-tlist').evaluate(e=>{e.scrollTop=999;return e.scrollTop});
+ assert.ok(scroll>0);
+ await page.locator('.osc-trow').last().click();
+ await page.waitForSelector('.osc-trow.is-on');
+ assert.equal(await page.locator('.osc-tlist').evaluate(e=>e.scrollTop),scroll);
+ await click('[data-act="back"]');
+ await click('[data-cat="spells"]');
+ await click('[data-key="Cura"]');
+ await click('[data-act="executeAction"]');
+ await page.waitForSelector('.osc-tlist');
+ assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'ALIADOS');
+ for (const theme of ['azul','cartografia','arcade']) {
+   await page.evaluate(theme=>{config.hud2Theme=theme;test.Shell.render();test.Stage.refresh()},theme);
+   await page.setViewportSize({width:1366,height:768});
+   await page.waitForTimeout(140);
+   const btn=await page.locator('.osc-pick [data-act="confirm"]').boundingBox();
+   const box=await page.locator('.osc-pick').boundingBox();
+   assert.ok(btn.y+btn.height<=box.y+box.height&&box.y+box.height<=768&&box.y>=0);
+ }
+ await click('[data-act="back"]');
+ await page.evaluate(()=>{game.combat.combatant=game.combat.combatants[5];test.Stage.refresh()});
+ await click('[data-act="gmuse"]');
+ await shot('gm');
+ await click('[data-act="dismissAction"]');
+ await page.evaluate(()=>{
+   game.user.isGM=false;config.streamMode=true;test.Stage.refresh();
+ });
+ await page.setViewportSize({width:1920,height:1080});
+ await page.waitForTimeout(250);
+ await shot('obs');
+ await page.evaluate(()=>{
+   config.streamMode=false;game.user.isGM=true;test.Stage.render();
+   const chat=document.createElement('div');
+   chat.dataset.messageId='heal';
+   chat.innerHTML='<a data-action="updateResource" data-id="Actor.1" data-fields="heal"></a><a data-action="updateResource" data-fields="heal">Ganhar 40 PV</a><a data-action="applyResourceLoss" data-amount="20" data-resource="mp">Gastar 20 PM</a>';
+   document.body.append(chat);
+   window.fired=[];
+   chat.addEventListener('click',e=>fired.push(e.target.dataset.action));
+   test.Shell.render();
+   test.Results._read({id:'heal',speaker:{alias:'SussuBean'}});
+ });
+ await click('.osc-ap [data-i="0"]');
+ await click('.osc-ap [data-i="2"]');
+ assert.deepEqual(await page.evaluate(()=>fired),['updateResource','applyResourceLoss']);
+ assert.deepEqual(errors,[]);
+ console.log('Combate, ordem dos alvos, rolagem, três estilos, custos e chat OK');
+ }finally{if(br)await br.close();srv.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -23,7 +23,7 @@ function enabled() {
 function collect() {
   const combat = FU.activeCombat();
   if (!combat || !canvas?.ready || combat.scene?.id && combat.scene.id !== canvas.scene?.id) return [];
-  return FU.foesOf(combat)
+  return FU.foesOf(combat).filter(c => !FU.outOfFight(c))
     .map((c) => c.token?.object ?? canvas.tokens?.get?.(c.tokenId))
     .filter((t) => t?.mesh && !t.document?.hidden);
 }
@@ -166,7 +166,7 @@ export function updateFoeIdle() {
 
 export function initFoeIdle() {
   const later = () => setTimeout(updateFoeIdle, 50);
-  for (const h of ['canvasReady', 'createCombat', 'deleteCombat', 'createCombatant', 'deleteCombatant', 'createToken', 'deleteToken', 'updateToken']) Hooks.on(h, later);
+  for (const h of ['canvasReady', 'createCombat', 'deleteCombat', 'createCombatant', 'deleteCombatant', 'updateCombatant', 'updateActor', 'createToken', 'deleteToken', 'updateToken']) Hooks.on(h, later);
   Hooks.on('canvasTearDown', stop);
   Hooks.on('updateCombat', (combat, changes) => {
     later();

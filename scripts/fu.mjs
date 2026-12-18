@@ -53,7 +53,33 @@ export function turnsLeftMap(combat) {
   }
 }
 
-export const currentSide = (combat) => combat?.getCurrentTurn?.() ?? combat?.system?.currentTurn ?? null;
+const rawSide = combat => combat?.getCurrentTurn?.() ?? combat?.system?.currentTurn ?? null;
+export function outOfFight(c) {
+  const hp = c?.actor?.system?.resources?.hp;
+  return !!c?.isDefeated || (!isHero(c) && hp?.max > 0 && hp.value <= 0);
+}
+
+// O FU pode contar combatentes derrotados quando skipDefeated está desligado.
+// Não consumir turnos nem alterar a configuração global do tracker.
+export function roundState(combat) {
+  const side = rawSide(combat);
+  if (!combat?.started || combat.isTurnStarted) return { side };
+  const left = turnsLeftMap(combat);
+  const alive = [...combat.combatants].filter(c => c.actor && !outOfFight(c));
+  const pending = alive.filter(c => left[c.id] > 0);
+  if (pending.length) return { side: pending.some(c => c.faction === side) ? side : pending[0].faction };
+  const complete = alive.length > 0 && alive.every(c => Number.isFinite(left[c.id]) && left[c.id] <= 0)
+    && combat.currentRoundTurnsTaken?.length > 0;
+  return { side: complete ? null : side, complete };
+}
+export const currentSide = combat => roundState(combat).side;
+const advancing = new WeakSet();
+export async function advanceRound(combat, expected) {
+  if (!game.user.isGM || !combat || combat.round !== expected || advancing.has(combat) || !roundState(combat).complete) return;
+  advancing.add(combat);
+  try { await combat.nextRound(); }
+  finally { advancing.delete(combat); }
+}
 export const activeCombatant = (combat) => (combat?.isTurnStarted ? combat.combatant : null);
 
 /** Estado de turno de um combatente. */
@@ -63,7 +89,7 @@ export function turnInfo(combat, c) {
   const active = activeCombatant(combat)?.id === c.id;
   const busy = !!activeCombatant(combat);
   const side = currentSide(combat);
-  const defeated = !!c.isDefeated;
+  const defeated = outOfFight(c);
   const mine = game.user.isGM || !!c.actor?.isOwner;
   const canStart = !busy && !defeated && left > 0 && side === c.faction && mine;
   return { left, total, active, canStart, defeated, done: left <= 0 && !active, mine };
@@ -72,17 +98,26 @@ export function turnInfo(combat, c) {
 export async function startTurn(combat, c) {
   if (!combat || !c) return;
   try {
-    await combat.startTurn(c);
+    if (turnInfo(combat, c).canStart) await combat.startTurn(c);
   } catch (err) {
     warn('startTurn', err);
     ui.notifications.error('Não consegui iniciar o turno (veja o console, F12).');
   }
 }
 
+export async function finishIfOnlyDefeated(combat, round) {
+  if (!game.user.isGM || combat.round !== round || combat.isTurnStarted) return;
+  const left = combat.currentRoundTurnsLeft;
+  if (left?.length && left.every(outOfFight)) await advanceRound(combat, round);
+}
+
 export async function endTurn(combat, c) {
   if (!combat || !c) return;
   try {
+    if (activeCombatant(combat)?.id !== c.id) return;
+    const round = combat.round;
     await combat.endTurn(c);
+    await finishIfOnlyDefeated(combat, round);
   } catch (err) {
     warn('endTurn', err);
     ui.notifications.error('Não consegui encerrar o turno (veja o console, F12).');
@@ -279,6 +314,14 @@ const DMG_PT = {
 };
 
 /** Linha de resumo do item (rodapé da lista): "Dano de gelo · alvo único · Teste: AST + VON". */
+export function isOffensive(item) {
+  const s = item?.system ?? {};
+  const flag = v => (v?.value ?? v) === true;
+  return ['basic', 'weapon', 'customWeapon'].includes(item?.type) || flag(s.isOffensive)
+    || flag(s.rollInfo?.damage?.hasDamage) || flag(s.damage?.hasDamage)
+    || (item?.type === 'spell' && flag(s.hasRoll) && !flag(s.rollInfo?.resource?.hasResource));
+}
+
 export function summaryOf(item) {
   const s = item?.system ?? {};
   const parts = [];
@@ -692,39 +735,47 @@ function chatNodes(msgId) {
  * Ações de alvo de uma mensagem já desenhada: [{ action, uuid, label, name, result }].
  * Lê o HTML do próprio FU (a mensagem pode ainda não estar no log: devolve []).
  */
+function chatButtons(node) {
+  return [...node.querySelectorAll('a[data-action]')].filter(a =>
+    (Object.hasOwn(CHAT_TARGET_ACTIONS, a.dataset.action) || a.dataset.action === 'applyResourceLoss' ||
+      a.matches('.pfu-tags > a[data-fields]')) &&
+    !a.closest('[hidden], [aria-hidden="true"], [aria-disabled="true"], .disabled') &&
+    getComputedStyle(a).display !== 'none');
+}
+
+function buttonKey(a) {
+  const d = a.dataset;
+  return JSON.stringify([d.action,d.id,d.fields,d.actor,d.item,d.resource,d.amount]);
+}
+
 export function chatTargetActions(msgId) {
-  const out = [];
-  const seen = new Set();
+  const out = [], seen = new Set();
   for (const node of chatNodes(msgId)) {
-    for (const a of node.querySelectorAll('a[data-action][data-id]')) {
-      const action = a.dataset.action;
-      if (!CHAT_TARGET_ACTIONS[action]) continue;
-      const key = `${action}|${a.dataset.id}`;
+    for (const a of chatButtons(node)) {
+      const { action, id: uuid, tooltip: tip = '' } = a.dataset;
+      const key = buttonKey(a);
       if (seen.has(key)) continue;
       seen.add(key);
-      const row = a.closest('.flexrow');
-      const tgt = row?.querySelector?.('.target');
-      const doc = fromUuidSync(a.dataset.id);
-      const actor = doc?.actor ?? doc;
-      out.push({
-        action,
-        uuid: a.dataset.id,
-        label: CHAT_TARGET_ACTIONS[action],
-        tip: a.dataset.tooltip ?? '',
-        name: actor?.name ?? tgt?.textContent?.trim()?.split('\n')[0] ?? '?',
-        result: tgt?.classList.contains('hit') ? 'hit' : tgt?.classList.contains('miss') ? 'miss' : null,
-      });
+      const target = a.closest('.flexrow')?.querySelector('.target');
+      const doc = uuid ? fromUuidSync(uuid) : null;
+      const spend = action === 'applyResourceLoss';
+      const label = a.textContent.trim().replace(/\s+/g, ' ') || CHAT_TARGET_ACTIONS[action] || tip || action;
+      const name = uuid ? (doc?.actor ?? doc)?.name ?? target?.textContent?.trim()?.split('\n')[0] ?? 'Alvo'
+        : spend ? 'Custo' : 'Seleção do Foundry';
+      out.push({ key, action, uuid, label, tip, name, spend,
+        result: target?.classList.contains('hit') ? 'hit' : target?.classList.contains('miss') ? 'miss' : null });
     }
   }
   return out;
 }
 
-/** Aperta o botão do FU no chat. Shift = ignorar resistências (mesma regra do FU). */
-export function runChatTargetAction(msgId, action, uuid, { shift = false } = {}) {
+// Encaminha ao mesmo controle autorizado no chat, sem duplicar regras do ProjectFU.
+export function runChatTargetAction(msgId, key, ev) {
   for (const node of chatNodes(msgId)) {
-    const a = node.querySelector(`a[data-action="${CSS.escape(action)}"][data-id="${CSS.escape(uuid)}"]`);
+    const a = chatButtons(node).find(button => buttonKey(button) === key);
     if (!a) continue;
-    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: shift }));
+    const { shiftKey, ctrlKey, altKey, metaKey } = ev;
+    a.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, shiftKey, ctrlKey, altKey, metaKey }));
     return true;
   }
   return false;

@@ -130,7 +130,7 @@ export function applyPersonal(root) {
     const panel = cs.getPropertyValue('--panel').trim() || '#0a1433';
     v.push(`--panel:color-mix(in srgb, ${panel} ${op}%, transparent)`, `--panel-a:color-mix(in srgb, ${panel} ${Math.round(op * 0.94)}%, transparent)`);
   }
-  styleEl.textContent = v.length ? `html body #osc-root[data-theme]{${v.join(';')}}` : '';
+  styleEl.textContent = v.length ? `html body #osc-root[data-theme][data-mode]{${v.join(';')}}` : '';
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,7 +162,7 @@ export function openPersonalize(refresh) {
   const s0 = { uiScale: Number(setting('uiScale')) || 100, bigText: setting('bigText') !== false, reduceFx: setting('reduceFx') === true, showCutIns: setting('showCutIns') !== false, sfxVolume: Number(setting('sfxVolume') ?? 50) };
   preview = { p: structuredClone(saved), s: { uiScale: s0.uiScale, bigText: s0.bigText } };
   const fx = { ...s0 };
-  const initialHud = setting('hud2Theme') ?? 'cartografia';
+  const initialHud = setting('hud2Theme') ?? 'arcade';
   let hud = initialHud;
   const p = preview.p;
   const tableTheme = setting('theme') || 'otherside';

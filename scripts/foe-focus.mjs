@@ -39,10 +39,13 @@ function remove(obj) {
 }
 
 /** on: liga/desliga o cinza; keep: ids de tokens que continuam coloridos. */
-export function grayCanvas(on, keep = new Set()) {
+export function grayCanvas(on, keep = new Set(), fallen = new Set()) {
   try {
     if (!canvas?.ready) return;
     const want = new Set();
+    for (const t of canvas.tokens?.placeables ?? []) {
+      if (fallen.has(t.id) && t.mesh) want.add(t.mesh);
+    }
     if (on) {
       for (const o of [canvas.primary?.background, canvas.primary?.foreground]) if (o) want.add(o);
       for (const t of canvas.tiles?.placeables ?? []) if (t.mesh) want.add(t.mesh);

@@ -3,7 +3,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
-const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><div id="osc-root"></div>';
+const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><div id="osc-root"></div>';
 async function run() {
  const root=resolve(__dirname,'../..');
  const srv=createServer(async(req,res)=>{
@@ -199,10 +199,10 @@ async function run() {
  assert.equal(await page.locator('.osc-xte-chips button').count(),5);
  assert.ok(await page.locator('.osc-xev').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await page.evaluate(()=>window.testTurn());
- await page.waitForSelector('.osc-atlas-ribbon img',{timeout:3000});
- await page.waitForFunction(()=>document.querySelector('.osc-atlas-ribbon img')?.naturalWidth>0,null,{timeout:2500});
+ await page.waitForSelector('.osc-ci-hero .osc-ci-art img',{timeout:3000});
+ await page.waitForFunction(()=>document.querySelector('.osc-ci-hero .osc-ci-art img')?.naturalWidth>0,null,{timeout:2500});
  assert.ok(await page.locator('.osc-ally-p').evaluateAll(els=>els.length===3&&els.every((el,i)=>!i||el.getBoundingClientRect().left>=els[i-1].getBoundingClientRect().right)));
- await page.waitForFunction(()=>{const e=document.querySelector(".osc-atlas-turn.is-play");return e && +getComputedStyle(e).opacity>.95 && +getComputedStyle(e.querySelector(".osc-atlas-ribbon")).opacity>.95},null,{timeout:2500});
+ await page.waitForFunction(()=>{const e=document.querySelector(".osc-ci-hero.is-play");return e && +getComputedStyle(e).opacity>.95 && +getComputedStyle(e.querySelector(".osc-ci-b1")).opacity>.95},null,{timeout:2500});
  if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.turn.png'});
  console.log('Perigo, aliados e abertura de turno OK');
  assert.deepEqual(errors,[]);

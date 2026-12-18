@@ -1,7 +1,8 @@
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
 import { registerSettings } from './settings.mjs';
-import { patchFaction, patchTargets } from './fu.mjs';
+import { isActiveGM } from './core/bus.mjs';
+import { activeCombat, finishIfOnlyDefeated, patchFaction, patchTargets } from './fu.mjs';
 import { Stage } from './stage.mjs';
 import { CutIn, pickArt, clearArt } from './cutin.mjs';
 import { BattleBg, pickBattleBg } from './battle-bg.mjs';
@@ -196,6 +197,12 @@ function hideFoundryTarget() {
         }
       }
     }, 60);
+  // Também cobre os turnos encerrados por jogadores via socket do ProjectFU.
+  Hooks.on('combatTurnChange', (combat) => {
+    if (isActiveGM() && combat === activeCombat()) {
+      finishIfOnlyDefeated(combat, combat.round).catch(err => console.error('OtherSide | rodada', err));
+    }
+  });
   Hooks.on('deleteCombat', redraw);
   Hooks.on('updateCombat', (_c, ch) => {
     if ('round' in (ch ?? {})) redraw();

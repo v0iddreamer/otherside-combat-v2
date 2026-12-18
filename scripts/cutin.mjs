@@ -255,16 +255,6 @@ export class CutIn {
 
   static #html(kind, d) {
     const scan = '<div class="osc-ci-scan"></div>';
-    if (this.layer?.closest('[data-hud2-theme="cartografia"]') && ['hero', 'foe'].includes(kind)) {
-      const side = kind === 'foe' ? 'Vez do inimigo' : d.mine ? 'Sua vez' : 'Vez do herói';
-      const extra = [d.identity, d.turn, d.ultima != null ? `Ultima · ${d.ultima}` : ''].filter(Boolean).join(' · ');
-      return `<div class="osc-ci osc-atlas-turn">
-        <div class="osc-ci-dim"></div>
-        <div class="osc-atlas-ribbon"><div><span>${side}</span>
-          <strong>${esc(d.name)}</strong><small>${esc(extra)}</small></div>
-          <div class="osc-ci-art"><img src="${esc(d.art)}" ${d.frame ?? ''} alt=""></div>
-        </div></div>`;
-    }
     if (kind === 'hero') {
       const title = d.mine ? 'SUA VEZ' : glitchName(d.name);
       const plate = d.mine ? [d.name, d.cls].filter(Boolean).join(' · ') : ['VEZ DO HERÓI', d.cls].filter(Boolean).join(' · ');
