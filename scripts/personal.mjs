@@ -4,6 +4,7 @@
  * Painel: botão 🎨 PERSONALIZAR, com prévia ao vivo; SALVAR grava, CANCELAR volta como estava.
  */
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
+import { HUD2_THEMES } from './features/hud2/presentation.mjs';
 import { THEMES } from './settings.mjs';
 import { isActiveGM } from './core/bus.mjs';
 import { quiet } from './core/log.mjs';
@@ -161,6 +162,8 @@ export function openPersonalize(refresh) {
   const s0 = { uiScale: Number(setting('uiScale')) || 100, bigText: setting('bigText') !== false, reduceFx: setting('reduceFx') === true, showCutIns: setting('showCutIns') !== false, sfxVolume: Number(setting('sfxVolume') ?? 50) };
   preview = { p: structuredClone(saved), s: { uiScale: s0.uiScale, bigText: s0.bigText } };
   const fx = { ...s0 };
+  const initialHud = setting('hud2Theme') ?? 'cartografia';
+  let hud = initialHud;
   const p = preview.p;
   const tableTheme = setting('theme') || 'otherside';
   const el = document.createElement('div');
@@ -168,7 +171,11 @@ export function openPersonalize(refresh) {
   const draw = () => {
     el.innerHTML = `<div class="osc-pz-head"><b>🎨 PERSONALIZAR HUD</b><small>Só na sua tela. O mestre e o OBS não mudam.</small></div>
     <div class="osc-pz-body">
-      <section><h4>TEMA</h4>
+      <section><h4>Interface</h4>
+        <label><span>Estilo da HUD</span><select data-hud-style>${Object.entries({ ...HUD2_THEMES, legacy: 'HUD clássica' }).map(([id, name]) => opt(id, name, hud)).join('')}</select></label>
+        <small>O estilo da HUD muda ao salvar.</small>
+      </section>
+      <section><h4>Paleta de base</h4>
         <label><span>Tema</span><select data-k="theme">${opt('', `Igual ao da mesa (${(THEMES[tableTheme] ?? '').split(':')[0]})`, p.theme)}${Object.entries(THEMES).map(([id, d]) => opt(id, d.split(':')[0], p.theme)).join('')}</select></label>
       </section>
       <section><h4>CORES</h4>
@@ -209,6 +216,7 @@ export function openPersonalize(refresh) {
 
   el.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.hasAttribute('data-hud-style')) { hud = t.value; return; }
     if (t.dataset.k) {
       const k = t.dataset.k;
       p[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? Number(t.value) : t.value;
@@ -246,6 +254,7 @@ export function openPersonalize(refresh) {
     if (!a) return;
     if (a === 'cancel') return close();
     if (a === 'reset') {
+      hud = 'cartografia';
       preview.p = structuredClone(DEFAULTS);
       preview.s = { uiScale: 100, bigText: true };
       fx.reduceFx = false;
@@ -293,6 +302,7 @@ export function openPersonalize(refresh) {
       preview = null;
       el.remove();
       await game.settings.set(MODULE_ID, 'personal', keep);
+      if (hud !== initialHud) await game.settings.set(MODULE_ID, 'hud2Theme', hud);
       if (s.uiScale !== s0.uiScale) await game.settings.set(MODULE_ID, 'uiScale', s.uiScale);
       if (s.bigText !== s0.bigText) await game.settings.set(MODULE_ID, 'bigText', s.bigText);
       if (fx.reduceFx !== s0.reduceFx) await game.settings.set(MODULE_ID, 'reduceFx', fx.reduceFx);

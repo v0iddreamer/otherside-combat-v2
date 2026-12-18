@@ -109,7 +109,7 @@ export const Results = {
         const res = r.result === 'hit' ? '<b class="is-hit">ACERTO</b>' : r.result === 'miss' ? '<b class="is-miss">ERROU</b>' : '';
         const btn = r.done
           ? '<span class="osc-ap-done">✓ APLICADO</span>'
-          : `<button type="button" class="osc-sb is-main" data-res="apply" data-i="${i}" title="${esc(r.tip)}${r.action === 'applyDamage' ? ' · Shift: ignora resistências' : ''}">${esc(r.label)}</button>`;
+          : `<button type="button" class="osc-sb is-main" data-res="apply" data-i="${i}" title="${esc(String(r.tip ?? '').replace(/<br\s*\/?\s*>/gi, '\n'))}${r.action === 'applyDamage' ? ' · Shift: ignora resistências' : ''}">${esc(r.label)}</button>`;
         return `<div class="osc-ap-row"><span class="osc-ap-name">${esc(r.name.toUpperCase())}</span>${res}${btn}</div>`;
       })
       .join('');

@@ -11,7 +11,7 @@ import { applyHeroColor, pickHeroColor, syncFoeColors } from './hero-color.mjs';
 import { Sync } from './sync.mjs';
 import { grayCanvas } from './foe-focus.mjs';
 import { GroupCheck } from './group-check.mjs';
-import { fitArt, fitAll, frameAttr } from './art-fit.mjs';
+import { fitArt, fitAll, frameAttr, installPortraitFallback } from './art-fit.mjs';
 import { openFrameEditor } from './frame-editor.mjs';
 import { applyPersonal, pset, openPersonalize } from './personal.mjs';
 import { recordHp } from './battle-stats.mjs';
@@ -105,6 +105,7 @@ export class Stage {
     initDamageTypes();
     const root = document.createElement('div');
     root.id = 'osc-root';
+    installPortraitFallback(root);
     root.innerHTML = `
       <div id="osc-stage" hidden>
         <div class="osc-world"></div>
@@ -699,7 +700,7 @@ export class Stage {
       : [r.theme?.name, r.origin?.name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ') || (lvl ? `NÍVEL ${lvl}` : '');
     this.#set(e.bustPlate, `<span class="osc-bp-kick">VEZ DE</span><span class="osc-bp-name osc-rgb${(() => { const n = (c.token?.name ?? a.name).length; return n > 16 ? ' is-xs' : n > 11 ? ' is-sm' : ''; })()}" title="${esc(c.token?.name ?? a.name)}">${esc((c.token?.name ?? a.name).toUpperCase())}</span>${line ? `<span class="osc-bp-line">${esc(line)}</span>` : ''}`);
     const fr = (frameAttr(a).match(/"(.*)"/) ?? [])[1] ?? '';
-    if (e.bust.dataset.id === c.id && e.bustImg.getAttribute('src') === art) {
+    if (e.bust.dataset.id === c.id && e.bustImg.dataset.source === art) {
       // só mudou o ajuste manual: reenquadra sem refazer a entrada
       if ((e.bustImg.dataset.frame ?? '') !== fr) {
         if (fr) e.bustImg.dataset.frame = fr;
@@ -711,6 +712,7 @@ export class Stage {
     e.bust.dataset.id = c.id;
     if (fr) e.bustImg.dataset.frame = fr;
     else delete e.bustImg.dataset.frame;
+    e.bustImg.dataset.source = art;
     e.bustImg.src = art;
     fitArt(e.bustImg);
     e.bust.classList.remove('is-in');

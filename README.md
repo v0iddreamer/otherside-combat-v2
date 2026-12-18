@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.2.0)
+# OtherSide Combat V2 — Cartografia (v0.4.0)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.4.0: Cartografia no interlúdio, eventos, combate e transições. Escolha o estilo em Ajustes → Personalizar → Estilo da HUD e salve.
 - 0.2.0: Cartografia é o padrão para novos clientes. Em Configurações do módulo → Estilo da HUD, escolha Cartografia, Sinal partido ou HUD clássica. A seleção anterior explícita é preservada. Para instalar use https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json em um mundo de teste.
 
 - 0.1.0: Duplicação independente da base original 0.28.0, com manifesto, identidade de módulo e distribuição próprios.

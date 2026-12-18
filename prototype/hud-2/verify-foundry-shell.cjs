@@ -3,13 +3,13 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
-const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><div id="osc-root"></div>';
+const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><div id="osc-root"></div>';
 async function run() {
  const root=resolve(__dirname,'../..');
  const srv=createServer(async(req,res)=>{
   if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
   try { const path=resolve(root,'.'+req.url); if(!path.startsWith(root+'/'))throw Error();
-   res.setHeader('Content-Type',{'.css':'text/css','.mjs':'text/javascript','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream');
+   res.setHeader('Content-Type',{'.svg':'image/svg+xml','.css':'text/css','.mjs':'text/javascript','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream');
    res.end(await readFile(path));
   } catch { res.statusCode=404;res.end(); }
  });
@@ -47,7 +47,7 @@ async function run() {
    game.user.isGM=gm;
    root.style.setProperty('--sh-r',sidebar+'px');
    Shell.render();
-   Results.cur={title:'Um nome de habilidade bem comprido para testar mais de uma linha ao renderizar o resultado da ação',total:13,rows:Array.from({length:12},(_,i)=>({name:'Nome de alvo longo para teste de quebra de linha '+i,result:i%2?'hit':'miss',label:'APLICAR',tip:'',action:'applyDamage'}))};
+   Results.cur={title:'Um nome de habilidade bem comprido para testar mais de uma linha ao renderizar o resultado da ação',total:13,rows:Array.from({length:32},(_,i)=>({name:'Nome de alvo longo para teste de quebra de linha '+i,result:i%2?'hit':'miss',label:'APLICAR',tip:'',action:'applyDamage'}))};
    if (window.travelMode) Results.close();
    else Results.render();
   };
@@ -119,6 +119,87 @@ async function run() {
  await page.evaluate(()=>window.draw(300,{hud2Theme:'legacy'},true));
  assert.equal(await page.locator('.osc-h2-group').count(),0);
  assert.equal(await page.getByRole('button',{name:'AVANÇAR PERÍODO'}).isVisible(),true);
+ await page.setViewportSize({width:1920,height:1009});
+ await page.evaluate(async()=>{
+  const {installPortraitFallback}=await import('/scripts/art-fit.mjs');
+  const {Interlude}=await import('/scripts/features/interlude/interlude.mjs');
+  const {Shell}=await import('/scripts/features/shell/shell.mjs');
+  const root=document.querySelector('#osc-root');
+  installPortraitFallback(root);
+  window.draw(350,{hud2Theme:'cartografia',interlude:{on:true},sfxVolume:0},true);
+  root.style.setProperty('--sh-t','44px');
+  root.style.setProperty('--sh-l','88px');
+  root.insertAdjacentHTML('beforeend','<div id="osc-stage">Combate</div>');
+  game.actors=['Cain_13','L.K.','Luna_gacha0612','Sorreio','SussuBean'].map((name,i)=>({
+   id:String(i),name,type:'character',isOwner:true,hasPlayerOwner:true,getFlag:()=>null,img:'/missing.png',
+   system:{resources:{hp:{value:31,max:40},mp:{value:40,max:45},ip:{value:6,max:6}}}
+  }));
+  game.settings.set=async(_id,k,v)=>{window.config[k]=v};
+  window.Hooks.callAll=()=>{};
+  game.socket={on(){}};
+  Interlude.init(root);
+  Shell.render();
+  Interlude.refresh();
+  window.rest=Interlude;
+ });
+ await page.waitForFunction(()=>[...document.querySelectorAll('.osc-il-hero img')].every(i=>i.naturalWidth>0),null,{timeout:3000});
+ assert.equal(await page.locator('.osc-il-hero').count(),5);
+ assert.equal(await page.locator('#osc-stage').isVisible(),false);
+ assert.equal(await page.locator('.osc-il-own:visible').count(),1);
+ assert.equal(await page.locator('.osc-il-bar.hp span').first().innerText(),'PV 31/40');
+ if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.rest.png'});
+ await page.locator('details[data-section="2"] summary').click({timeout:2500});
+ await page.evaluate(()=>window.rest.refresh());
+ assert.equal(await page.locator('[data-box="2"]').isVisible(),true);
+ for(const width of [1366,1920,2560]){
+  await page.setViewportSize({width,height:width===1366?768:1009});
+  assert.ok(await page.locator('.osc-il-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await page.locator(".osc-il-panel").evaluate(el=>el.getBoundingClientRect().right<=document.querySelector(".osc-z3").getBoundingClientRect().left));
+ }
+ await page.evaluate(async()=>{
+  game.user.isGM=false;
+  game.actors[0].isOwner=false;
+  window.rest.refresh();
+  const {openPersonalize}=await import('/scripts/personal.mjs');
+  openPersonalize(()=>{});
+ });
+ assert.equal(await page.locator('.osc-il-gm,[data-box="0"]').count(),0);
+ await page.getByLabel('Estilo da HUD').selectOption('legacy',{timeout:2500});
+ await page.locator('.osc-pz [data-a="save"]').click({timeout:2500});
+ assert.equal(await page.evaluate(()=>window.config.hud2Theme),'legacy');
+ console.log('Descanso, retratos de reserva, permissões e seletor da HUD OK');
+ await page.setViewportSize({width:1920,height:1009});
+ await page.evaluate(async()=>{
+  const {TravelEvents}=await import('/scripts/features/travel-events/travel-events.mjs');
+  const {CutIn}=await import('/scripts/cutin.mjs');
+  window.config.interlude.on=false;
+  window.rest.refresh();
+  window.draw(350,{hud2Theme:'cartografia'},true);
+  const root=document.querySelector('#osc-root');
+  const event=document.createElement('section');
+  event.className='osc-xev danger osc-z4';
+  event.innerHTML='<div class="osc-xev-band">Teste de viagem</div><div class="osc-xev-title">Perigo!</div>'+TravelEvents.html(TravelEvents.fresh('perigo',game.actors),game.actors,[]);
+  root.append(event);
+  window.testTurn=()=>{
+   event.remove();
+   window.travelMode=false;
+   window.draw(350,{hud2Theme:'cartografia'},true);
+   const stage=document.querySelector('#osc-stage');
+   stage.style.cssText='width:1450px;height:920px;left:88px;top:44px';
+   stage.innerHTML='<div class="osc-ally">'+['Luna','Cain','Maya'].map(name=>'<div class="osc-def-p osc-ally-p"><div class="osc-def-win"></div><span class="osc-def-tag is-ally">ALIADO</span><div class="osc-def-plate"><b>'+name+'</b></div></div>').join('')+'</div>';
+   CutIn.init();
+   CutIn.play('hero',{actor:game.actors[2],id:'hero'});
+  };
+ });
+ assert.equal(await page.locator('.osc-xte-chips button').count(),5);
+ assert.ok(await page.locator('.osc-xev').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await page.evaluate(()=>window.testTurn());
+ await page.waitForSelector('.osc-atlas-ribbon img',{timeout:3000});
+ await page.waitForFunction(()=>document.querySelector('.osc-atlas-ribbon img')?.naturalWidth>0,null,{timeout:2500});
+ assert.ok(await page.locator('.osc-ally-p').evaluateAll(els=>els.length===3&&els.every((el,i)=>!i||el.getBoundingClientRect().left>=els[i-1].getBoundingClientRect().right)));
+ await page.waitForFunction(()=>{const e=document.querySelector(".osc-atlas-turn.is-play");return e && +getComputedStyle(e).opacity>.95 && +getComputedStyle(e.querySelector(".osc-atlas-ribbon")).opacity>.95},null,{timeout:2500});
+ if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.turn.png'});
+ console.log('Perigo, aliados e abertura de turno OK');
  assert.deepEqual(errors,[]);
  console.log(travelCount+' configurações de Exploração: rótulos completos, ações preservadas, papel e opt-out OK');
  console.log(count+' configurações do Shell e Results no Chromium com Foundry simulado; chat, fechamento, opt-out e transmissão OK');

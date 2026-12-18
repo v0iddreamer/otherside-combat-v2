@@ -14,7 +14,7 @@ import { Bus, isActiveGM } from '../../core/bus.mjs';
 import { fail } from '../../core/log.mjs';
 import { Shell } from '../shell/shell.mjs';
 import { Settlements, TENT_IP } from '../settlements/settlement.mjs';
-import { BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, campActivitiesOf, fpOf, isVillain, addExp, res } from '../../fu.mjs';
+import { artOf, BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, campActivitiesOf, fpOf, isVillain, addExp, res } from '../../fu.mjs';
 
 const PLACES = { ermos: 'NOS ERMOS', assentamento: 'NO ASSENTAMENTO' };
 const FLAG_CAMP = 'camp';
@@ -221,7 +221,7 @@ export const Interlude = {
   /* ------------------------------------------------------------ tela */
   _bar(cur, max, cls) {
     const p = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
-    return `<div class="osc-il-bar ${cls}"><i style="width:${p}%"></i><span>${cur}/${max}</span></div>`;
+    return `<div class="osc-il-bar ${cls}"><i style="width:${p}%"></i><span>${({ hp: 'PV', mp: 'PM', ip: 'PI' })[cls]} ${cur}/${max}</span></div>`;
   },
 
   _heroCard(h, s) {
@@ -229,7 +229,7 @@ export const Interlude = {
     const pick = s.picks[h.id] ?? {};
     const camp = h.getFlag(MODULE_ID, FLAG_CAMP) ?? [];
     return `<div class="osc-il-hero">
-      <img src="${esc(h.img)}" alt="">
+      <img src="${esc(artOf(h))}" alt="">
       <b>${esc(h.name)}</b>
       ${this._bar(r.hp.value, r.hp.max, 'hp')}${this._bar(r.mp.value, r.mp.max, 'mp')}${r.ip.max ? this._bar(r.ip.value, r.ip.max, 'ip') : ''}
       <div class="osc-il-tags">${pick.bond ? '<em class="ok">LAÇO ✓</em>' : '<em>LAÇO</em>'}${pick.act ? '<em class="ok">ATIVIDADE ✓</em>' : ''}</div>
@@ -251,7 +251,7 @@ export const Interlude = {
     const bondForm = pick.bond
       ? `<div class="osc-il-done">Laço: ${esc(pick.bond)}</div>`
       : `<div class="osc-il-row"><span>Laço</span><select name="mode"><option value="new">CRIAR</option>${bonds.length ? '<option value="add">ADICIONAR EMOÇÃO</option><option value="swap">TROCAR EMOÇÃO</option>' : ''}</select>
-        <input name="name" placeholder="com quem / o quê (só para CRIAR)">
+        <input name="name" placeholder="Pessoa ou vínculo">
         ${bonds.length ? `<select name="which">${bondList}</select>` : ''}
         <select name="emo">${emoOpts}</select>
         <button class="osc-xb sm" data-il="bond" data-actor="${h.id}">OK</button><button class="osc-xb sm" data-il="bondskip" data-actor="${h.id}">PULAR</button></div>
@@ -259,7 +259,7 @@ export const Interlude = {
     return `<div class="osc-il-own" data-box="${h.id}">
       <div class="osc-xk">${esc(h.name).toUpperCase()}</div>
       ${actForm}${bondForm}
-      <div class="osc-il-row"><input name="focus" placeholder="Momento em Foco: o que ${esc(h.name)} diz ou faz"><button class="osc-xb sm" data-il="focus" data-actor="${h.id}">EM FOCO</button></div>
+      <div class="osc-il-row"><input name="focus" placeholder="O que diz ou faz?" aria-label="Momento em foco de ${esc(h.name)}"><button class="osc-xb sm" data-il="focus" data-actor="${h.id}">EM FOCO</button></div>
     </div>`;
   },
 
@@ -286,7 +286,7 @@ export const Interlude = {
     const sp = { fabula: 0, ultima: 0, ...(setting('sessionPoints') ?? {}) };
     const f = s.focus ? game.actors.get(s.focus.actorId) : null;
     const focus = f
-      ? `<div class="osc-il-focus"><img src="${esc(f.img)}" alt=""><div class="osc-il-say"><b>${esc(f.name)}</b><p>${esc(s.focus.text)}</p>${gm || f.isOwner ? '<button class="osc-xb sm" data-il="unfocus">ENCERRAR</button>' : ''}</div></div>`
+      ? `<div class="osc-il-focus"><img src="${esc(artOf(f))}" alt=""><div class="osc-il-say"><b>${esc(f.name)}</b><p>${esc(s.focus.text)}</p>${gm || f.isOwner ? '<button class="osc-xb sm" data-il="unfocus">ENCERRAR</button>' : ''}</div></div>`
       : '';
     const restBox = gm
       ? `<div class="osc-il-gm">
@@ -298,12 +298,24 @@ export const Interlude = {
           </div>
         </div>`
       : '';
+    const previous = this.root.querySelector('.osc-il-panel');
+    const scroll = previous?.scrollTop ?? 0;
+    const expanded = new Set([...this.root.querySelectorAll('details[open]')].map(d => d.dataset.section));
+    const atlas = setting('hud2Theme') === 'cartografia';
+    const forms = mine.map((h, i) => {
+      const form = this._ownForms(h, s, heroes);
+      if (!atlas) return form;
+      const open = previous ? expanded.has(h.id) : i === 0;
+      return `<details data-section="${h.id}" ${open ? 'open' : ''}><summary>${esc(h.name)} · Laços e atividades</summary>${form}</details>`;
+    }).join('');
     this.root.innerHTML = `<div class="osc-z4 osc-il-panel">
-        <div class="osc-xev-band">INTERLÚDIO · ${PLACES[s.place] ?? ''}</div>
+        <div class="osc-xev-band">${atlas ? (s.rested ? "Descanso concluído" : "Cena de descanso") : "INTERLÚDIO · " + (PLACES[s.place] ?? "")}</div>
         <div class="osc-il-heroes">${heroes.map((h) => this._heroCard(h, s)).join('')}</div>
-        ${restBox}
-        ${mine.map((h) => this._ownForms(h, s, heroes)).join('')}
+        ${forms}
+        ${atlas && gm ? `<details data-section="exp" ${expanded.has('exp') ? 'open' : ''}><summary>Fim da sessão · Experiência</summary>${restBox}</details>` : restBox}
       </div>${focus}`;
-    Shell.center('interlude', this.root.querySelector('.osc-z4'), true);
+    const panel = this.root.querySelector('.osc-z4');
+    Shell.center('interlude', panel, true);
+    panel.scrollTop = scroll;
   },
 };

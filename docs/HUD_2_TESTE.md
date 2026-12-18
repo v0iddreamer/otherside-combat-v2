@@ -43,3 +43,11 @@ aparência anterior é mantida.
 A verificação no navegador usa Shell e CSS reais com Foundry simulado. Testa
 seis combinações de largura/barra lateral em Exploração e preserva os doze
 cenários de Combate. Ainda não substitui validação no mundo do usuário.
+
+## Regressão da versão 0.4.0
+
+Em **Ajustes → Personalizar → Estilo da HUD**, escolha **Cartografia** e salve. Confirme que a opção persiste ao reabrir o painel. A preferência é local.
+
+O teste `CHROMIUM_PATH=/usr/bin/chromium node prototype/hud-2/verify-foundry-shell.cjs` usa Playwright com Foundry simulado. Exercita o interlúdio com cinco heróis, retratos ausentes, permissões, controles de perigo, a escolha de estilo e o cut-in de um herói. Usa uma montagem de três aliados para verificar o espaçamento e 32 linhas de resultado para forçar rolagem.
+
+Na mesa, validar ainda o ciclo completo viagem → perigo → combate → interlúdio, incluindo chat do ProjectFU, atividade e laços de um jogador, imagens reais, movimento de tokens, permissões de aplicação e distribuição de experiência em cópia do mundo. Conferir também masmorra, NPC e assentamento com dados da campanha.
