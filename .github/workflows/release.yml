@@ -1,0 +1,43 @@
+# Publica sozinho: quando o module.json chega na main com uma versão nova, monta o zip e cria a release vX.Y.Z
+# com module.json + otherside-combat-v2.zip. O Foundry lê releases/latest/download/module.json para saber se há atualização.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: ['module.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Checagem (não publica se falhar)
+        run: npm ci && npm run check
+      - name: Versão
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(jq -r .version module.json)"
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "v$V já publicada"; fi
+      - name: Montar zip
+        if: steps.v.outputs.skip != '1'
+        run: |
+          mkdir -p dist/otherside-combat-v2
+          cp -r module.json README.md scripts styles fonts dist/otherside-combat-v2/
+          cd dist && zip -qr otherside-combat-v2.zip otherside-combat-v2
+      - name: Publicar release
+        if: steps.v.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.tag }}"; V="${V#v}"
+          NOTES="$(grep -m1 "^- $V:" README.md || echo 'Nova versão do Otherside.')"
+          gh release create "${{ steps.v.outputs.tag }}" module.json dist/otherside-combat-v2.zip --target "$GITHUB_SHA" --title "Otherside ${{ steps.v.outputs.tag }}" --notes "$NOTES"
