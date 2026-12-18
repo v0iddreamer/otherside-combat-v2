@@ -2,7 +2,7 @@
   "id": "otherside-combat-v2-preview",
   "title": "OtherSide Combat V2 — Prévia HUD (Fabula Ultima)",
   "description": "Canal experimental separado. Use num mundo de teste e não ative junto com outras versões do OtherSide Combat.",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "authors": [
     {
       "name": "Luan"
@@ -38,5 +38,5 @@
   "socket": true,
   "url": "https://github.com/v0iddreamer/otherside-combat-v2",
   "manifest": "https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/hud-2-preview/foundry-preview/module.json",
-  "download": "https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/hud-2-preview/foundry-preview/otherside-combat-v2-preview-0.7.0.zip"
+  "download": "https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/hud-2-preview/foundry-preview/otherside-combat-v2-preview-0.7.1.zip"
 }
