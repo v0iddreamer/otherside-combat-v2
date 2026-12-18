@@ -44,6 +44,9 @@ async function run() {
        system:{resources:{hp:{value:i===4?0:41,max:60},mp:{value:51,max:61},ip:{value:6,max:6},fp:{value:2}},rank:{value:'soldier'}}};
      return {actor,id,name,totalTurns:1,faction:hero?'friendly':'hostile'};
    });
+   cs[5].actor.system.villain={value:'supreme'};cs[5].actor.system.resources.fp.value=15;cs[5].totalTurns=3;
+   cs[6].actor.system.resources.mp.max=0;cs[6].actor.system.rank.value='elite';
+   cs.forEach(c=>c.actor.system.level={value:10});
    cs.get=id=>cs.find(c=>c.id===id);
    const combat={id:'test',round:2,started:true,combatants:cs,isTurnStarted:true,combatant:cs[0],countTurnsLeft:()=>Object.fromEntries(cs.map(c=>[c.id,1])),system:{currentTurn:'friendly'}};
    window.game={combat,user:{id:'test',isGM:true,targets:new Set()},users:[],socket:{on(){},emit(){}},settings:{get:(_,k)=>config[k]},modules:new Map()};
@@ -59,6 +62,9 @@ async function run() {
  await click('[data-cat="spells"]');
  await page.waitForTimeout(300);
  await shot('menu');
+ const menu=await page.locator('.osc-sub').boundingBox();
+ const end=await page.locator('.osc-card-endrow').first().boundingBox();
+ assert.ok(!end || menu.y+menu.height<end.y || menu.x+menu.width<end.x);
  await click('[data-key="Vortex"]');
  await click('[data-act="executeAction"]');
  await page.waitForSelector('.osc-tlist');
@@ -86,7 +92,11 @@ async function run() {
  await click('[data-act="back"]');
  await page.evaluate(()=>{game.combat.combatant=game.combat.combatants[5];test.Stage.refresh()});
  await click('[data-act="gmuse"]');
+ await page.waitForSelector('.osc-detail:not([hidden])');
  await shot('gm');
+ const detail=await page.locator('.osc-detail').boundingBox();
+ const ranks=await page.locator('.osc-roster').boundingBox();
+ assert.ok(detail.x>=ranks.x+ranks.width);
  await click('[data-act="dismissAction"]');
  await page.evaluate(()=>{
    game.user.isGM=false;config.streamMode=true;test.Stage.refresh();
@@ -94,6 +104,29 @@ async function run() {
  await page.setViewportSize({width:1920,height:1080});
  await page.waitForTimeout(250);
  await shot('obs');
+ assert.equal(await page.locator('.osc-meter b').count(),0);
+ await page.evaluate(()=>{
+   const cs=game.combat.combatants;
+   for(const [id,name,rank,villain] of [['8','Capitã Vesna','soldier','major'],['9','Alquimista','soldier','minor'],['10','Golem de Latão','champion','']]){
+     const c=cs[5];
+     cs.push({...c,id,totalTurns:2,actor:{...c.actor,id,name,uuid:'Actor.'+id,system:{...c.actor.system,rank:{value:rank},villain:{value:villain}}}});
+   }
+   config.streamMode=false;game.user.isGM=true;config.glitch=true;test.Stage.render();
+ });
+ assert.equal(await page.locator('.osc-meter.PM').count(),5);
+ assert.equal(await page.locator('.osc-rank.boss').count(),4);
+ assert.equal(await page.locator('.osc-ult').count(),3);
+ assert.equal(await page.locator('.osc-rank.down').count(),1);
+ assert.ok(await page.locator('.osc-rank').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)));
+ await page.evaluate(()=>{game.combat.combatants[5].actor.system.resources.hp.value=16;test.Stage.render()});
+ assert.ok(await page.locator('.supreme.impact .PV .osc-gauge i').evaluate(el=>el.getAnimations().length>0));
+ await page.waitForTimeout(600);
+ await shot('ranks');
+ const widths=await page.locator('.osc-rank:not(.down)').evaluateAll(rows=>rows.map(r=>r.offsetWidth));
+ assert.equal(widths.length,6);
+ assert.ok(widths.every((w,i)=>!i||widths[i-1]>w));
+ await page.evaluate(()=>{config.reduceFx=true;game.combat.combatants[5].actor.system.resources.hp.value=11;test.Stage.render()});
+ assert.equal(await page.locator('.osc-roster').evaluate(el=>el.getAnimations({subtree:true}).length),0);
  await page.evaluate(()=>{
    config.streamMode=false;game.user.isGM=true;test.Stage.render();
    const chat=document.createElement('div');

@@ -433,7 +433,7 @@ export class Stage {
     const bustOf = activeHero;
     applyHeroColor(this.root, activeHero?.actor ?? null);
 
-    this.#set(e.banner, this.#banner(combat));
+    this.#renderRoster(e.banner, combat);
     this.#set(e.strip, this.#strip(combat, party, active));
     this.#bust(bustOf);
     const commanding = !!hero && (hero.actor.isOwner || game.user.isGM);
@@ -462,7 +462,7 @@ export class Stage {
     this.root.dataset.foeturn = foeTurn ? '1' : '0';
     this.#renderDef(combat, party, active && !activeHero ? active : null);
     this.#renderAlly(combat, party, activeHero);
-    this.#set(e.cards, this.#cards(combat, party, active));
+    this.#renderCards(e.cards, this.#cards(combat, party, active));
     this.#guardFx(party, activeHero);
     this.#renderGm(combat);
     this.#renderPick(combat);
@@ -624,6 +624,81 @@ export class Stage {
     if (r === 'champion') return 'champion';
     if (r === 'elite') return 'elite';
     return 'soldier';
+  }
+
+  // A mesma escala de PV para todas as patentes, incluindo chefes derrotados.
+  static #roster(combat) {
+    const ranks = {
+      soldier: ['Soldado', 'M5 9l7 6 7-6'],
+      elite: ['Elite', 'M4 5l8 6 8-6M4 12l8 6 8-6'],
+      champion: ['Campeão', 'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'],
+      minor: ['Vilão menor', 'M12 2l8 10-8 10-8-10zM12 9v6'],
+      major: ['Vilão maior', 'M2 6l5 6 5-8 5 8 5-6-3 12H5z'],
+      supreme: ['Vilão supremo', 'M2 5l5 6 5-9 5 9 5-6-3 12H5zM6 21h12M12 12v1'],
+    };
+    const order = Object.keys(ranks);
+    const active = FU.activeCombatant(combat);
+    const enemies = FU.foesOf(combat).map(c => ({ c, tier: this.#tierOf(c.actor) }))
+      .sort((a,b) => order.indexOf(b.tier) - order.indexOf(a.tier));
+    if (!enemies.length) return '';
+    const rows = enemies.map(({c,tier}) => {
+      const { hp, mp, fp } = FU.res(c.actor);
+      const { level } = c.actor.system;
+      const [title, path] = ranks[tier];
+      const boss = order.indexOf(tier) >= 2;
+      const ko = FU.outOfFight(c);
+      const turns = Math.max(1, num(c.totalTurns));
+      const percent = hp.max ? clamp(100 * hp.value / hp.max, 0, 100) : 0;
+      const name = esc((c.token?.name ?? c.actor.name).toUpperCase());
+      const points = ['minor','major','supreme'].includes(tier)
+        ? `<span class="osc-ult">ULTIMA <b>◆ ${fp}</b></span>` : '';
+      const mana = mp.max > 0 ? clamp(100 * mp.value / mp.max, 0, 100) : 0;
+      const gauge = (kind, resource, value, steps = 1) => `<div class="osc-meter ${kind}">
+        <span>${kind}</span><div class="osc-gauge" style="--steps:${steps}"><i style="width:${value}%"></i></div>
+        ${game.user.isGM ? `<b>${resource.value}/${resource.max}</b>` : ''}
+      </div>`;
+      return `<div data-unit="${esc(c.id)}" data-pv="${percent}" data-pm="${mana}" class="osc-rank ${tier}${boss ? ' boss' : ''}${ko ? ' down' : c.id === active?.id ? ' acting' : ''}">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${path}"/></svg>
+        <div class="osc-rank-meta">${title}${num(level?.value) ? ' · NV ' + num(level.value) : ''}${turns > 1 ? ' · ' + turns + ' TURNOS' : ''}${points}</div>
+        <div class="osc-rank-line"><span>${name}</span>${ko ? '<em>DERROTADO</em>' : ''}</div>
+        ${ko ? '' : gauge('PV',hp,percent,clamp(turns,1,6))}
+        ${!ko && mp.max > 0 ? gauge('PM',mp,mana) : ''}
+      </div>`;
+    });
+    return `<div class="osc-roster${rows.length > 4 ? ' dense' : ''}">${rows.join('')}</div>`;
+  }
+
+  static #renderRoster(el, combat) {
+    const neon = ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
+    const html = neon ? this.#roster(combat) : this.#banner(combat);
+    if (el._h === html) return;
+    const old = new Map([...el.querySelectorAll('.osc-rank')].map(r => [r.dataset.unit, r]));
+    const scroll = el.querySelector('.osc-roster')?.scrollTop ?? 0;
+    this.#set(el, html);
+    const roster = el.querySelector('.osc-roster');
+    if (!roster) return;
+    roster.scrollTop = scroll;
+    const turn = roster.querySelector('.acting');
+    if (turn && !old.get(turn.dataset.unit)?.matches('.acting')) {
+      const bounds = roster.getBoundingClientRect();
+      const row = turn.getBoundingClientRect();
+      if (row.top < bounds.top || row.bottom > bounds.bottom) {
+        roster.scrollTop += (row.top - bounds.top) / (this.scale || 1);
+      }
+    }
+    if (this.root.dataset.calm === '1') return;
+    const fx = this.root.dataset.glitch !== '0';
+    for (const row of el.querySelectorAll('.osc-rank')) {
+      const prev = old.get(row.dataset.unit);
+      if (!prev) continue;
+      for (const stat of ['pv','pm']) {
+        if (prev.dataset[stat] === row.dataset[stat]) continue;
+        row.querySelector('.' + stat.toUpperCase() + ' .osc-gauge i')?.animate(
+          [{width:prev.dataset[stat]+'%'},{width:row.dataset[stat]+'%'}], {duration:520,easing:'ease-out'});
+        if (fx) row.classList.add('impact');
+      }
+      if (fx && row.matches('.acting') && !prev.matches('.acting')) row.classList.add('signal');
+    }
   }
 
   static #foeBar(c, active, big) {
@@ -1050,6 +1125,26 @@ export class Stage {
   }
 
   /* ---- cards do grupo (canto de baixo à direita) ---- */
+  static #renderCards(el, html) {
+    if (el._h === html) return;
+    const motion = this.root.dataset.calm !== '1' && ['arcade','azul'].includes(this.root.dataset.hud2Theme);
+    const old = motion && new Map([...el.children].map(card => [card.dataset.id, card]));
+    this.#set(el, html);
+    if (!old) return;
+    for (const card of el.children) {
+      const prev = old.get(card.dataset.id);
+      if (!prev) continue;
+      if (this.root.dataset.glitch === '1' && card.matches('.is-active') && !prev.matches('.is-active')) card.classList.add('signal');
+      for (const bar of ['.osc-bar-hp i', '.osc-bar-mp i']) {
+        const before = prev.querySelector(bar)?.style.width;
+        const fill = card.querySelector(bar);
+        if (!before || !fill || before === fill.style.width) continue;
+        fill.animate([{width:before},{width:fill.style.width}], {duration:520,easing:'ease-out'});
+        if (this.root.dataset.glitch === '1') card.classList.add('signal');
+      }
+    }
+  }
+
   static #cards(combat, party, _active) {
     const pick = this.picking;
     const focus = this.focusTargets();
@@ -2071,11 +2166,17 @@ export class Stage {
     const x = p && who?.id === p.id && this.#entries(who.actor, p.cat).find(v => v.key === p.key);
     el.hidden = !x;
     if (!x) return;
-    this.#set(el, `<div class="osc-desc">${this.#descHtml(x)}</div>
+    const theme = ['arcade','azul'].includes(this.root.dataset.hud2Theme);
+    const kind = { attack:'Ataque', spells:'Magia', skills:'Habilidade', items:'Item' }[p.cat] ?? 'Ação';
+    el.dataset.owner = p.gm ? 'gm' : 'hero';
+    const header = theme ? `<div class="osc-info-head">${kind}<span>${esc(who.token?.name ?? who.actor.name)}</span></div>` : '';
+    this.#set(el, `${header}<div class="osc-desc">${this.#descHtml(x)}</div>
       <footer><button type="button" data-act="dismissAction">Voltar</button>
       <button type="button" data-act="executeAction">${['none','self'].includes(x.target?.rule ?? 'none') ? 'Usar' : 'Escolher alvos'} ▶</button></footer>`);
     const r = (p.gm ? this.els.gm.closest('.osc-z3') : this.els.fan).getBoundingClientRect();
-    const left = this.offset.x + 8;
+    const roster = theme && p.gm && this.els.banner.querySelector('.osc-roster');
+    const edge = roster && roster.getBoundingClientRect().right + 12;
+    const left = edge && r.left - edge > 270 ? edge : this.offset.x + 8;
     const width = Math.min(365, Math.max(225, r.left - left - 12));
     el.style.width = width + 'px';
     el.style.left = Math.max(left, r.left - width - 12) + 'px';

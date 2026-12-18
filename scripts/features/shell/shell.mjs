@@ -216,7 +216,18 @@ export const Shell = {
       .join('');
     const cls = ['osc-sb', it.main ? 'is-main' : '', it.on ? 'is-on' : '', it.end ? 'is-end' : '', it.gmOnly ? 'is-gm' : ''].filter(Boolean).join(' ');
     void sec;
-    return `<button type="button" class="${cls}"${data}${it.toggle ? ` aria-pressed="${it.on === true}"` : ''}${it.title ? ` title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`;
+    const glyph = {
+      battlebg: 'M3 4h18v16H3zM3 17l6-7 4 5 3-3 5 5M16 8h1',
+      addheroes: 'M3 20v-2a6 6 0 0112 0v2M9 4a4 4 0 100 8 4 4 0 000-8M19 7v8M15 11h8',
+      gcheck: 'M12 2l10 6v9l-10 5-10-5V8zM12 22v-9L2 8M12 13l10-5',
+      personal: 'M3 21l2-6L17 3l4 4L9 19zM14 6l4 4',
+      layout: 'M3 3h8v8H3zM15 3h6v18h-6zM3 15h8v6H3z',
+      settings: 'M2 7h5m4 0h11M2 17h11m4 0h5M7 5h4v4H7zM13 15h4v4h-4z',
+      start: 'M6 3l14 9-14 9z',
+    }[it.act];
+    const icon = glyph && this.host.dataset.mode === 'combat' && ['azul','arcade'].includes(this.host.dataset.hud2Theme)
+      ? `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${glyph}"/></svg>` : '';
+    return `<button type="button" class="${cls}"${data}${it.toggle ? ` aria-pressed="${it.on === true}"` : ''}${it.title ? ` title="${esc(it.title)}"` : ''}>${icon}${esc(it.label)}</button>`;
   },
 
   _renderGm(cur, on) {
