@@ -1,0 +1,132 @@
+/* Paletas só declaram tokens. As regras de layout não conhecem IDs de temas. */
+#osc-root[data-hud2-theme="sinal-partido"] {
+  --h2-surface: #171e36;
+  --h2-raised: #232d4b;
+  --h2-text: #faf5f9;
+  --h2-muted: #bec5dd;
+  --h2-line: #7386ad;
+  --h2-accent: #ff9ec4;
+  --h2-accent-ink: #30182e;
+  --h2-radius: 12px 2px 12px 2px;
+  --h2-font: system-ui, sans-serif;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] :is(.osc-z1, .osc-ap) {
+  background: var(--h2-surface);
+  color: var(--h2-text);
+  font-family: var(--h2-font);
+  border: 1px solid var(--h2-line);
+  border-radius: var(--h2-radius);
+  box-shadow: 0 8px 20px #0003;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-z1 {
+  gap: 12px;
+  padding: 8px 12px;
+  white-space: normal;
+  min-width: 0;
+  width: max-content;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-z1-tabs {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-x: auto;
+  padding: 4px;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-z1 .osc-tab {
+  color: var(--h2-muted);
+  background: var(--h2-raised);
+  border: 1px solid var(--h2-line);
+  transform: none;
+  clip-path: none;
+  white-space: nowrap;
+  font: 650 .875rem/1.3 var(--h2-font);
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-z1 .osc-tab.is-on {
+  color: var(--h2-text);
+  border-color: var(--h2-accent);
+}
+
+#osc-root[data-hud2-theme] .osc-h2-turn {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  font: 650 1rem/1.3 var(--h2-font);
+}
+
+#osc-root[data-hud2-theme] .osc-h2-kicker {
+  color: var(--h2-muted);
+  font-size: .72em;
+  letter-spacing: .13em;
+}
+
+#osc-root[data-hud2-theme] .osc-h2-round { color: var(--h2-text); }
+#osc-root[data-hud2-theme] .osc-h2-side { color: var(--h2-accent); }
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap {
+  clip-path: none;
+  max-height: max(112px, calc(100vh - var(--sh-t) - var(--sh-b) - 270px));
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] :is(.osc-ap-head, .osc-ap-foot, .osc-ap-row) {
+  flex-wrap: wrap;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap-rows {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] :is(.osc-ap-head, .osc-ap-name, .osc-ap .osc-sb) {
+  font-family: var(--h2-font);
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap-title {
+  flex: 1 1 12ch;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap-tag:not(.is-crit, .is-fumble) { color: var(--h2-text); }
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap-row .is-hit { color: var(--h2-accent); }
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap-row .is-miss { color: var(--h2-muted); }
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap-name {
+  flex: 1 1 14ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--h2-text);
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap .osc-sb {
+  max-width: 100%;
+  clip-path: none;
+  transform: none;
+  border: 1px solid var(--h2-line);
+  border-radius: 4px;
+  background: var(--h2-raised);
+  color: var(--h2-text);
+  transition: none;
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap .osc-sb.is-main {
+  border-color: var(--h2-accent);
+  color: var(--h2-accent);
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] .osc-ap .osc-sb:hover {
+  border-color: var(--h2-accent);
+  color: var(--h2-accent-ink);
+  background: var(--h2-accent);
+}
+
+#osc-root[data-hud2-theme][data-mode="combat"] :is(.osc-ap .osc-sb, .osc-z1 .osc-tab):focus-visible {
+  outline: 2px solid var(--h2-accent);
+  outline-offset: 2px;
+}

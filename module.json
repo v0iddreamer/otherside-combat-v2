@@ -30,7 +30,7 @@
   "styles": [
     "styles/tokens.css",
     "styles/otherside.css",
-    "styles/shell.css"
+    "styles/shell.css", "styles/hud2.css"
   ],
   "socket": true,
   "url": "https://github.com/v0iddreamer/otherside-combat-v2",

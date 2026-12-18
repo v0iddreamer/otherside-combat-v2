@@ -151,7 +151,8 @@ export class Stage {
         if (!combat) return null;
         const side = FU.currentSide(combat);
         const sideTxt = side ? (side === FU.FRIENDLY ? 'VEZ DOS HERÓIS' : 'VEZ DAS CRIATURAS') : '';
-        return { label: `RODADA ${num(combat.round)}${sideTxt ? ` · ${sideTxt}` : ''}` };
+        const round = num(combat.round);
+        return { round, side: sideTxt, label: `RODADA ${round}${sideTxt ? ` · ${sideTxt}` : ''}` };
       },
       gm: () => ({ title: 'COMBATE', items: this.layoutMode ? [{ act: 'layout', label: '✓ PRONTO', on: true }, { act: 'layoutreset', label: 'RESTAURAR' }] : [] }),
     });

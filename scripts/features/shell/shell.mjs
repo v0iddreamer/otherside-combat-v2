@@ -14,6 +14,7 @@
  */
 import { MODULE_ID, esc, setting, isStreamUser } from '../../util.mjs';
 import { quiet, fail } from '../../core/log.mjs';
+import { applyHud2Theme, combatRibbon } from '../hud2/presentation.mjs';
 
 /** @typedef {{ act?: string, x?: string, il?: string, v?: string, id?: string, label: string, main?: boolean, on?: boolean, end?: boolean, title?: string }} ShellItem */
 
@@ -22,7 +23,7 @@ const MODES = { combat: 'COMBATE', explore: 'EXPLORAÇÃO', dungeon: 'MASMORRA',
 export const Shell = {
   root: null,
   els: {},
-  /** @type {Map<string, {priority:number, active:()=>boolean, strip?:()=>({label:string, right?:string}|null), gm?:()=>({title:string, items:ShellItem[]}|null), onClick?:(ev:Event)=>unknown}>} */
+  /** @type {Map<string, {priority:number, active:()=>boolean, strip?:()=>({label:string, right?:string, round?:number, side?:string}|null), gm?:()=>({title:string, items:ShellItem[]}|null), onClick?:(ev:Event)=>unknown}>} */
   modes: new Map(),
   queue: [],
   centers: new Map(),
@@ -159,6 +160,7 @@ export const Shell = {
   render() {
     this.measure();
     const on = setting('enabled') !== false;
+    applyHud2Theme(this.host, on ? setting('hud2Theme') : null);
     const cur = on ? this.current() : null;
     this.host.dataset.mode = cur?.id ?? '';
     this.syncChat(cur?.id === 'combat');
@@ -179,6 +181,7 @@ export const Shell = {
     if (!info && !gm) {
       el.hidden = true;
       el.innerHTML = '';
+      el._h = '';
       return;
     }
     // abas só para o mestre: mostram o modo e trocam quando a troca é um botão (mapa, interlúdio)
@@ -192,7 +195,10 @@ export const Shell = {
         </div>`
       : '';
     const label = info?.label ?? (cur ? MODES[cur.id] ?? '' : '');
-    const html = `${tabs}<div class="osc-z1-label">${esc(label)}</div>${info?.right ? `<div class="osc-z1-right">${esc(info.right)}</div>` : ''}`;
+    const experimental = cur?.id === 'combat' && this.host.dataset.hud2Theme && Number.isFinite(info?.round);
+    const status = experimental ? combatRibbon(info) : `<div class="osc-z1-label">${esc(label)}</div>`;
+    const right = info?.right ? `<div class="osc-z1-right">${esc(info.right)}</div>` : '';
+    const html = `${tabs}${status}${right}`;
     el.hidden = false;
     if (el._h !== html) {
       el.innerHTML = html;

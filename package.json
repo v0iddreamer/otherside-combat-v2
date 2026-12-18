@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "lint": "eslint scripts tools",
-    "check": "node tools/check.mjs && eslint scripts tools"
+    "check": "node tools/check.mjs && node --test tools/hud2.test.mjs && eslint scripts tools"
   },
   "devDependencies": {
     "eslint": "^9.39.0",
