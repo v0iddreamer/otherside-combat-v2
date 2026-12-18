@@ -24,3 +24,8 @@ Para testar a mudança, selecione **HUD 2.0 experimental → Sinal partido** e a
 combate. O recorte cobre a faixa de turno e o painel de resultados. **HUD clássica**
 volta à aparência antiga. Os testes de navegador foram feitos com o Foundry
 simulado, não numa mesa real.
+
+
+## Prévia 0.1.0-preview.2
+
+O mesmo manifesto agora instala o código de `b8f7bff9adade0feb3bcf12438533336b150bedf`: a Exploração tem faixa, contexto e painel do mestre próprios do Sinal partido. A versão anterior continua arquivada. Use Atualizar no Foundry para manter a mesma instalação de prévia.
