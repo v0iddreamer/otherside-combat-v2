@@ -1,3 +1,4 @@
+import { buffs } from './features/interlude/camp.mjs';
 /**
  * 0.23.0 — Exploração: regras de Viagem (Livro Básico p.106–109) e poderes dos heróis que mexem nela.
  * Só lê as fichas; quem aplica é explore.mjs, no cliente do mestre.
@@ -36,7 +37,6 @@ const POWERS = {
   wellTraveled: ['well-traveled', 'well-travelled', 'viajante-experiente'],
   treasureHunter: ['treasure-hunter', 'cacador-de-tesouros'],
   resourceful: ['resourceful', 'pratico'],
-  cartography: ['cartography', 'cartografia'],
   cooking: ['cooking','cookery','culinaria'],
   travelCook: ['traveling-cook', 'travelling-cook', 'wandering-chef', 'traveling-chef', 'cozinheiro-viajante'],
   grimoire: ['mysterious-grimoire', 'grimorio-misterioso'],
@@ -85,9 +85,9 @@ export function travelMods(heroes) {
     }
     const rs = findPower(a, 'resourceful');
     if (rs) mods.resourceful.push({ actor: a, level: rs.level });
-    if (findPower(a, 'cartography')) mods.cartography.push(a.name);
+    if (buffs(a).some(b=>b.key==='map')) mods.cartography.push(a.name);
     const ck = findPower(a, 'travelCook');
-    if (ck && findPower(a, 'cooking')) mods.cook.push({ name: a.name, level: ck.level });
+    if (ck && findPower(a, 'cooking')) mods.cook.push({ actor:a, name: a.name, level: ck.level });
     if (findPower(a, 'grimoire')) mods.grimoire.push(a.name);
     // veículo do Piloto (classFeature com multiplicador de distância)
     for (const it of a.items ?? []) {

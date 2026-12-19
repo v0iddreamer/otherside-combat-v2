@@ -9,14 +9,16 @@
  * Estado: setting world 'interlude' (só o mestre ativo grava). Jogadores pedem pelo socket 'ilreq';
  * Laços o próprio dono grava na ficha dele. Contagem de Pontos de Fabula e Ultima gastos: setting 'sessionPoints'.
  */
-import { MODULE_ID, esc, setting } from '../../util.mjs';
+import { MODULE_ID, esc, setting, streamOn } from '../../util.mjs';
 import { colorOf } from '../../hero-color.mjs';
 import { stageScene, enterScene } from '../../scenes.mjs';
 import { Bus, isActiveGM } from '../../core/bus.mjs';
 import { fail } from '../../core/log.mjs';
 import { Shell } from '../shell/shell.mjs';
 import { Settlements, TENT_IP } from '../settlements/settlement.mjs';
-import { artOf, BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, campActivitiesOf, fpOf, isVillain, addExp, res } from '../../fu.mjs';
+import { artOf, BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, fpOf, isVillain, addExp, res } from '../../fu.mjs';
+
+import { activityPanel, buffs, catalog, choices, chooseFlavor, cooking, eligible, ingredients, known, resolveActivity, snapshot, tastes } from './camp.mjs';
 
 const PLACES = { ermos: 'NOS ERMOS', assentamento: 'NO ASSENTAMENTO' };
 const FLAG_CAMP = 'camp';
@@ -39,12 +41,12 @@ export const Interlude = {
       strip: () => ({ label: `INTERLÚDIO · ${PLACES[this.st().place] ?? ''}`, right: this.st().rested ? 'DESCANSO FEITO' : '' }),
       gm: () => {
         const s = this.st();
-        const items = Object.entries(PLACES).map(([k, l]) => ({ il: 'place', v: k, label: l, on: s.place === k }));
+        const items = s.rested ? [] : Object.entries(PLACES).map(([k, l]) => ({ il: 'place', v: k, label: l, on: s.place === k }));
         if (!s.rested) {
-          items.push(
-            { il: 'set-tent', label: `BARRACA MÁGICA · ${TENT_IP} PI` },
+          items.push(...(s.place === 'assentamento' ? [2,3,4].map(level=>({il:'set-inn',v:String(level),label:Settlements.LEVELS[level].label+' · '+Settlements.LEVELS[level].inn+'z por PJ'})) : [
+            { il: 'set-safe', label:'LOCAL SEGURO' },
+            { il: 'set-tent', label: `BARRACA MÁGICA · ${TENT_IP} PI` }]),
             { il: 'set-host', label: 'HOSPITALIDADE' },
-            { il: 'set-safe', label: 'LOCAL SEGURO' },
             { il: 'rested', label: 'JÁ DESCANSARAM', title: 'Ex.: estalagem no card do assentamento' },
           );
         }
@@ -57,7 +59,17 @@ export const Interlude = {
     this.root.className = 'osc-il';
     this.root.hidden = true;
     (stageRoot ?? document.body).appendChild(this.root);
+    this.tray = document.createElement('details');
+    this.tray.className='osc-benefits';
+    (stageRoot ?? document.body).appendChild(this.tray);
+    this.tray.addEventListener('click',ev=>this._onClick(ev).catch(err=>fail('benefício',err)));
     this.root.addEventListener('click', (ev) => this._onClick(ev).catch((err) => fail('interlúdio', err)));
+    this.root.addEventListener('input',ev=>{
+      const box=ev.target.closest('[data-box="exp"]');
+      if(!box) return;
+      const {each,heroes}=this._shares(box);
+      box.querySelector('output').textContent=heroes.length ? each+' EXP cada' : 'Escolha os participantes';
+    });
     this.root.addEventListener('change', ev => {
       if (!ev.target.matches('select[name="mode"]')) return;
       const box = ev.target.closest('[data-box]');
@@ -68,7 +80,7 @@ export const Interlude = {
     });
     this.root.addEventListener('focusout', () => setTimeout(() => this._pending && this.refresh(), 0));
     Bus.on('ilreq', (msg) => {
-      if (isActiveGM()) this._apply(msg).catch((err) => fail('interlúdio: pedido', err));
+      if (isActiveGM()) this._queue(msg).catch((err) => fail('interlúdio: pedido', err));
     });
     Hooks.on('canvasReady', () => this.refresh());
     Hooks.on(`${MODULE_ID}.interlude`, (place, opts) => this.toggle(place, opts));
@@ -76,14 +88,14 @@ export const Interlude = {
     Hooks.on('updateActor', (actor, ch) => {
       const fp = ch?.system?.resources?.fp?.value;
       if (fp !== undefined) this._countFp(actor, Number(fp));
-      if (this.st().on && (ch?.system || ch?.flags?.[MODULE_ID])) this.refresh();
+      if (ch?.flags?.[MODULE_ID] || (this.st().on && ch?.system)) this.refresh();
     });
     this.refresh();
   },
 
   st() {
     const s = setting('interlude') ?? {};
-    return { origin: s.origin, camp: s.camp, on: !!s.on, place: s.place ?? 'ermos', rested: !!s.rested, picks: s.picks ?? {} };
+    return { members:s.members, before:s.before, session:s.session, origin: s.origin, camp: s.camp, on: !!s.on, place: s.place ?? 'ermos', rested: !!s.rested, picks: s.picks ?? {} };
   },
   visible() {
     const s = this.st();
@@ -94,12 +106,14 @@ export const Interlude = {
     await game.settings.set(MODULE_ID, 'interlude', { ...this.st(), ...patch });
   },
 
-  heroes() {
-    return game.actors.filter((a) => a.type === 'character' && a.hasPlayerOwner);
+  heroes(all=false) {
+    const s=this.st();
+    const ids=all || !s.on ? null : s.members;
+    return game.actors.filter(a=>a.type==='character' && a.hasPlayerOwner && (!ids || ids.includes(a.id)));
   },
 
   async toggle(place = null, opts = {}) {
-    if (!game.user.isGM || this.moving) return;
+    if (!game.user.isGM || this.moving || this.resting) return;
     this.moving = true;
     const s = this.st();
     const origin = canvas.scene;
@@ -114,12 +128,37 @@ export const Interlude = {
       const camp = await stageScene('camp');
       await enterScene(camp);
       this.selection = null;
-      for (const h of this.heroes()) if (h.getFlag(MODULE_ID, FLAG_CAMP)?.length) await h.unsetFlag(MODULE_ID, FLAG_CAMP);
-      await this._set({ on: true, origin: origin.id, camp: camp.id, place: place ?? 'ermos', rested: !!opts?.rested, picks: {} });
+      const before = opts.before ?? snapshot(this.heroes());
+      await this._set({ on: true, origin: origin.id, camp: camp.id, place: place ?? 'ermos', rested: false, session:foundry.utils.randomID(), members:Object.keys(before), before, picks: {} });
+      if(opts.rested) await this._confirmRest(opts.before);
     } catch (err) {
       ui.notifications.error('OtherSide · ' + err.message);
       if (origin && canvas.scene?.id !== origin.id) await enterScene(origin);
     } finally { this.moving = false; }
+  },
+
+  async _confirmRest(before) {
+    const s=this.st();
+    if(s.rested) return;
+    for(const h of this.heroes()){
+      if(buffs(h).length) await h.unsetFlag(MODULE_ID,FLAG_CAMP);
+      if(s.place==='assentamento' && cooking(h)){
+        const result=await ingredients(h,cooking(h));
+        await ChatMessage.create({speaker:{alias:'Culinária'},content:esc(h.name+' · '+result)});
+      }
+    }
+    await this._set({rested:true,before:before ?? s.before});
+  },
+  _benefits(){
+    if(!this.tray) return;
+    const rows=[];
+    if(!streamOn() && setting('enabled')!==false) for(const h of this.heroes(true).filter(h=>h.isOwner)){
+      const count=Number(h.getFlag(MODULE_ID,'campFlavors')||0);
+      if(count) rows.push(`<div><b>${esc(h.name)} · ${count} sabores a escolher</b><select aria-label="Sabor">${Object.entries(tastes).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button data-il="taste" data-actor="${h.id}">Receber ingrediente</button></div>`);
+      for(const m of buffs(h)) rows.push(`<div><b>${esc(h.name)} · ${esc(m.name)}</b><p>${esc(m.desc)}</p><small>De ${esc(m.from)}</small>${m.key==='map'?' · Usar na viagem':`<button data-il="used" data-actor="${h.id}" data-v="${esc(m.id)}">Marcar como usado</button>`}</div>`);
+    }
+    this.tray.hidden=!rows.length;
+    this.tray.innerHTML=`<summary>⛺ Acampamento · ${rows.length}</summary>${rows.join('')}`;
   },
 
   /* ------------------------------------------------------------ pontos gastos na sessão */
@@ -136,33 +175,51 @@ export const Interlude = {
 
   /* ------------------------------------------------------------ pedidos */
   _req(op, data) {
-    const msg = { t: 'ilreq', op, ...data, u: game.user.id };
-    if (isActiveGM()) return this._apply(msg);
+    const msg = { t: 'ilreq', op, ...data, session:this.st().session, u: game.user.id };
+    if (isActiveGM()) return this._queue(msg);
     Bus.emit('ilreq', msg);
   },
+  _queue(msg) {
+    const next=(this.pending ?? Promise.resolve()).then(()=>this._apply(msg));
+    this.pending=next.catch(()=>{});
+    return next;
+  },
   async _apply(msg) {
-    const s = this.st();
-    const actor = game.actors.get(msg.actorId);
-    if (!actor) return;
-    if (msg.op === 'pick') {
-      const picks = { ...s.picks, [actor.id]: { ...(s.picks[actor.id] ?? {}), [msg.key]: msg.value } };
-      return this._set({ picks });
+    const s=this.st();
+    const actor=this.heroes(['used','taste'].includes(msg.op)).find(h=>h.id===msg.actorId);
+    const user=game.users.get(msg.u);
+    if(!actor || !user?.active || !(user.isGM || actor.testUserPermission(user,'OWNER'))) return;
+    if(msg.op==='used'){
+      const list=buffs(actor);
+      const index=list.findIndex(b=>b.id===msg.id && b.key!=='map');
+      if(index<0) return;
+      return actor.setFlag(MODULE_ID,FLAG_CAMP,list.filter((_,i)=>i!==index));
     }
-    if (msg.op === 'act') {
-      const target = game.actors.get(msg.targetId) ?? actor;
-      const act = campActivitiesOf(actor).find((x) => x.id === msg.itemId);
-      if (!act) return;
-      const list = [...(target.getFlag(MODULE_ID, FLAG_CAMP) ?? []), { name: act.name, from: actor.name, desc: act.desc.slice(0, 300) }];
-      await target.setFlag(MODULE_ID, FLAG_CAMP, list);
-      await ChatMessage.create({ speaker: { alias: 'Interlúdio' }, content: `<div class="osc-exp-chat"><b>ATIVIDADE DE ACAMPAMENTO</b><p>${esc(actor.name)} fez <b>${esc(act.name)}</b>${target.id !== actor.id ? ` em ${esc(target.name)}` : ''}.</p><p>${esc(act.desc)}</p></div>` });
-      const picks = { ...s.picks, [actor.id]: { ...(s.picks[actor.id] ?? {}), act: `${act.name} → ${target.name}` } };
-      return this._set({ picks });
+    if(msg.op==='taste') return chooseFlavor(actor,msg.taste);
+    if(!s.on || !this.visible() || s.session!==msg.session || this.moving) return;
+    const prev=s.picks[actor.id] ?? {};
+    const save=patch=>this._set({picks:{...s.picks,[actor.id]:{...prev,...patch}}});
+    if(msg.op==='pick' && msg.key==='bond' && !prev.bond) return save({bond:String(msg.value)});
+    if(msg.op==='train' && !prev.act){
+      const current=known(actor);
+      const chosen=catalog.filter(a=>msg.ids?.includes(a.id) && !current.includes(a));
+      if(!chosen.length || chosen.length+current.length!==2) return;
+      if(game.settings.get('projectfu','optionCampingRules')){
+        await actor.createEmbeddedDocuments('Item',chosen.map(a=>({type:'optionalFeature',name:a.name,system:{data:{type:'projectfu.campActivity',description:a.desc}}})));
+      } else await actor.setFlag(MODULE_ID,'campTraining',[...(actor.getFlag(MODULE_ID,'campTraining')??[]),...chosen.map(a=>a.id)]);
+      return save({trained:true});
     }
-    if (msg.op === 'used') {
-      const list = [...(actor.getFlag(MODULE_ID, FLAG_CAMP) ?? [])];
-      list.splice(Number(msg.i), 1);
-      return list.length ? actor.setFlag(MODULE_ID, FLAG_CAMP, list) : actor.unsetFlag(MODULE_ID, FLAG_CAMP);
-    }
+    if(msg.op!=='act' || prev.act || !s.rested) return;
+    const act=known(actor).find(a=>a.id===msg.itemId);
+    if(!act) return;
+    const target=eligible(act,actor,this.heroes()).find(t=>t.id===msg.targetId);
+    const opts=choices(act,actor);
+    const option=opts?.find(o=>o.id===msg.option);
+    if(!target || (opts && !option)) return;
+    const result=await resolveActivity(act,actor,target,option,s.before?.[actor.id]);
+    const title=act.name+(actor.id===target.id?'':' → '+target.name);
+    await save({act:title+' · '+result});
+    await ChatMessage.create({speaker:{alias:actor.name},content:`<b>${esc(title)}</b><p>${esc(result)}</p>`});
   },
 
   /* ------------------------------------------------------------ ações */
@@ -178,21 +235,36 @@ export const Interlude = {
       this.selection = this.selection === id ? null : id;
       return this.refresh();
     }
+    if(a==='members' && gm && !this.st().rested && !this.resting){
+      const members=[...this.root.querySelectorAll('[name="member"]:checked')].map(input=>input.value);
+      if(!members.length) return ui.notifications.warn('Escolha quem vai descansar.');
+      this.selection=null;
+      return this._set({members});
+    }
     if (a === 'close' && gm) return this.toggle();
-    if (a === 'place' && gm) return this._set({ place: b.dataset.v });
-    if (a.startsWith('set-') && gm) {
-      return Settlements.action(a, { level: 0 }, null, this.heroes(), async () => {
-        await this._set({ rested: true });
-        Hooks.callAll(`${MODULE_ID}.interludeRest`, this.st().origin);
-      });
+    if (a === 'place' && gm && !this.st().rested && !this.resting) return this._set({ place: b.dataset.v });
+    if ((a.startsWith('set-') || a==='rested') && gm && !this.st().rested && !this.resting) {
+      this.resting=true;
+      try {
+        if(a==='rested') return await this._confirmRest();
+        const level=this.st().place==='assentamento'?Number(b.dataset.v)||2:0;
+        return await Settlements.action(a,{level},null,this.heroes(),async before=>{
+          await this._confirmRest(before);
+          Hooks.callAll(`${MODULE_ID}.interludeRest`, this.st().origin);
+        });
+      } finally {this.resting=false;}
     }
-    if (a === 'rested' && gm) return this._set({ rested: !this.st().rested });
-    if (a === 'act' && actor?.isOwner) {
-      const itemId = box?.querySelector('[name="act"]')?.value;
-      const targetId = box?.querySelector('[name="target"]')?.value;
-      if (itemId) return this._req('act', { actorId: actor.id, itemId, targetId });
+    if (a==='train' && actor?.isOwner) {
+      const ids=[...box.querySelectorAll('[name="training"]:checked')].map(x=>x.value);
+      if(ids.length+known(actor).length!==2) return ui.notifications.warn('Escolha duas atividades diferentes no total.');
+      return this._req('train',{actorId:id,ids});
     }
-    if (a === 'used' && actor?.isOwner) return this._req('used', { actorId: actor.id, i: b.dataset.v });
+    if (a==='act' && actor?.isOwner) {
+      const el=b.closest('[data-activity]');
+      return this._req('act',{actorId:id,itemId:el.dataset.activity,targetId:el.querySelector('[name="target"]')?.value ?? id,option:el.querySelector('[name="option"]')?.value});
+    }
+    if(a==='taste' && actor?.isOwner) return this._req('taste',{actorId:id,taste:b.parentElement.querySelector('select').value});
+    if(a==='used' && actor?.isOwner) return this._req('used',{actorId:id,id:b.dataset.v});
     if (a === 'bond' && actor?.isOwner) return this._bond(actor, box);
     if (a === 'bondskip' && actor?.isOwner) return this._req('pick', { actorId: actor.id, key: 'bond', value: 'pulou' });
     if (a === 'exp' && gm) return this._exp();
@@ -230,19 +302,28 @@ export const Interlude = {
     return this._req('pick', { actorId: actor.id, key: 'bond', value: text });
   },
 
+  _shares(box) {
+    const heroes=this.heroes(true).filter(h=>box.querySelector(`[name="xpMember"][value="${h.id}"]:checked`));
+    const points=name=>Math.max(0,Math.floor(Number(box.querySelector(`[name="${name}"]`).value)||0));
+    const fab=points('fab'),ult=points('ult');
+    return {heroes,fab,ult,each:5+ult+Math.floor(fab/Math.max(1,heroes.length))};
+  },
   async _exp() {
-    const heroes = this.heroes();
     const box = this.root.querySelector('[data-box="exp"]');
-    const fab = Math.max(0, Number(box?.querySelector('[name="fab"]')?.value) || 0);
-    const ult = Math.max(0, Number(box?.querySelector('[name="ult"]')?.value) || 0);
-    const each = 5 + ult + Math.floor(fab / Math.max(1, heroes.length));
-    const lines = [];
-    for (const h of heroes) {
-      const v = await addExp(h, each);
-      lines.push(`${h.name}: +${each} EXP (agora ${v})${v >= 10 ? ' · pode subir de nível' : ''}`);
-    }
-    await ChatMessage.create({ speaker: { alias: 'Fim da sessão' }, content: `<div class="osc-exp-chat"><b>FIM DA SESSÃO · LB p.226</b><p>5 + ${ult} Ultima + ${fab} Fabula ÷ ${heroes.length} PJ = ${each} EXP cada</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` });
-    await game.settings.set(MODULE_ID, 'sessionPoints', { fabula: 0, ultima: 0 });
+    if(!box || this.awarding) return;
+    const {heroes,fab,ult,each}=this._shares(box);
+    if(!heroes.length) return ui.notifications.warn('Escolha os participantes.');
+    this.awarding=true;
+    try {
+      const lines = [];
+      for (const h of heroes) {
+        const v = await addExp(h, each);
+        lines.push(`${h.name}: +${each} EXP (agora ${v})${v >= 10 ? ' · pode subir de nível' : ''}`);
+      }
+      await ChatMessage.create({ speaker: { alias: 'Fim da sessão' }, content: `<div class="osc-exp-chat"><b>FIM DA SESSÃO · LB p.226</b><p>5 + ${ult} Ultima + ${fab} Fabula ÷ ${heroes.length} PJ = ${each} EXP cada</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` });
+      this.selection=null;
+      await game.settings.set(MODULE_ID, 'sessionPoints', { fabula: 0, ultima: 0 });
+    } finally { this.awarding=false; }
   },
 
   /* ------------------------------------------------------------ tela */
@@ -263,7 +344,7 @@ export const Interlude = {
       ${choose ? '</button>' : ''}
       ${this._bar(r.hp.value, r.hp.max, 'hp')}${this._bar(r.mp.value, r.mp.max, 'mp')}${r.ip.max ? this._bar(r.ip.value, r.ip.max, 'ip') : ''}
       <div class="osc-il-tags">${pick.bond ? '<em class="ok">LAÇO ✓</em>' : '<em>LAÇO</em>'}${pick.act ? '<em class="ok">ATIVIDADE ✓</em>' : ''}</div>
-      ${camp.map((c, i) => `<div class="osc-il-camp" title="${esc(c.desc)}">⛺ ${esc(c.name)} <small>de ${esc(c.from)}</small>${h.isOwner ? `<button class="osc-xb sm" data-il="used" data-actor="${h.id}" data-v="${i}">USADO</button>` : ''}</div>`).join('')}
+      ${camp.length ? `<small>${camp.length} benefício(s)</small>` : ''}
     </div>`;
   },
 
@@ -272,12 +353,7 @@ export const Interlude = {
     const bonds = bondsOf(h);
     const emoOpts = Object.values(BOND_PAIRS).flat().map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
     const bondList = bonds.map((b, i) => `<option value="${i}">${esc(b.name)} (${['admInf', 'loyMis', 'affHat'].map((p) => b[p]).filter(Boolean).map(emotionPt).join(', ') || 'sem emoção'})</option>`).join('');
-    const acts = campActivitiesOf(h);
-    const actForm = acts.length && !pick.act
-      ? `<div class="osc-il-row"><span>Atividade</span><select name="act">${acts.map((x) => `<option value="${x.id}" title="${esc(x.desc)}">${esc(x.name)}</option>`).join('')}</select>
-        <span>em</span><select name="target">${heroes.map((x) => `<option value="${x.id}" ${x.id === h.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-        <button class="osc-xb sm" data-il="act" data-actor="${h.id}">FAZER</button></div>`
-      : pick.act ? `<div class="osc-il-done">Atividade: ${esc(pick.act)}</div>` : '';
+    const actForm=activityPanel(h,heroes,s);
     const bondForm = pick.bond
       ? `<div class="osc-il-done">Laço: ${esc(pick.bond)}</div>`
       : `<div class="osc-il-row"><span>Laço</span><select name="mode"><option value="new">CRIAR</option>${bonds.length ? '<option value="add">ADICIONAR EMOÇÃO</option><option value="swap">TROCAR EMOÇÃO</option>' : ''}</select>
@@ -288,15 +364,16 @@ export const Interlude = {
         <div class="osc-il-hint">Uma escolha por cena de descanso (LB p.91). Máximo ${BOND_MAX} Laços; uma emoção de cada par.</div>`;
     return `<div class="osc-il-own" data-box="${h.id}">
       <div class="osc-xk">${esc(h.name).toUpperCase()}</div>
-      ${actForm ? `<details class="osc-camp-action"><summary>Atividade de acampamento</summary>${actForm}</details>` : ''}${bondForm}
+      ${actForm}<details class="camp-choice"><summary>Laços</summary>${bondForm}</details>
     </div>`;
   },
 
   refresh() {
     if (!this.root) return;
+    this._benefits();
     // não redesenhar enquanto alguém digita num campo do painel (redesenha ao sair dele)
     const act = document.activeElement;
-    if (act && this.root.contains(act) && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) {
+    if (act && this.visible() && this.root.contains(act) && act.type !== 'checkbox' && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) {
       this._pending = true;
       return;
     }
@@ -316,21 +393,25 @@ export const Interlude = {
     const restBox = gm
       ? `<div class="osc-il-gm">
           <div class="osc-xk" data-box="exp">FIM DA SESSÃO · LB p.226
+            <div class="camp-grid">${this.heroes(true).map(h=>`<label><input type="checkbox" name="xpMember" value="${h.id}" ${heroes.includes(h)?'checked':''}>${esc(h.name)}</label>`).join('')}</div>
             <span>Fabula gastos <input type="number" name="fab" min="0" value="${sp.fabula}"></span>
             <span>Ultima gastos <input type="number" name="ult" min="0" value="${sp.ultima}"></span>
-            <span>= ${5 + Number(sp.ultima) + Math.floor(Number(sp.fabula) / Math.max(1, heroes.length))} EXP cada</span>
+            <output>${5 + Number(sp.ultima) + Math.floor(Number(sp.fabula) / Math.max(1, heroes.length))} EXP cada</output>
             <button class="osc-xb sm" data-il="exp">DAR EXP</button>
           </div>
         </div>`
       : '';
     const selected = mine.find(h => h.id === this.selection);
     const xp = gm && this.selection === 'exp';
-    const title = xp ? 'Fim da sessão' : selected?.name;
-    const controls = selected ? this._ownForms(selected, s, heroes) : xp ? restBox : '';
+    const roster=gm && this.selection==='members' && !s.rested;
+    const list=roster ? `<div class="camp-grid">${this.heroes(true).map(h=>`<label><input type="checkbox" name="member" value="${h.id}" ${heroes.includes(h)?'checked':''}>${esc(h.name)}</label>`).join('')}</div><button data-il="members">Confirmar grupo</button>`:'';
+    const title = roster ? 'Quem descansa?' : xp ? 'Fim da sessão' : selected?.name;
+    const controls = roster ? list : selected ? this._ownForms(selected, s, heroes) : xp ? restBox : '';
     this.root.innerHTML = `<div class="osc-camp" data-gm="${gm ? 1 : 0}">
       <section class="osc-camp-rail">
         <header><strong>${s.rested ? 'Grupo descansado' : s.place === 'assentamento' ? 'Na estalagem' : 'À luz da fogueira'}</strong>
-        ${gm ? `<button type="button" data-il="choose" data-actor="exp" aria-expanded="${xp}">Fim da sessão · EXP</button>` : ''}</header>
+        ${gm && !s.rested?'<button type="button" data-il="choose" data-actor="members">Grupo</button>':''}
+        ${gm ? `<button type="button" data-il="choose" data-actor="exp"  aria-expanded="${xp}">Fim da sessão · EXP</button>` : ''}</header>
         <div class="osc-il-heroes">${heroes.map(h => this._heroCard(h, s, mine.includes(h))).join('')}</div>
         ${mine.length ? '<small>Escolha um retrato para criar laços ou realizar uma atividade.</small>' : ''}
       </section>

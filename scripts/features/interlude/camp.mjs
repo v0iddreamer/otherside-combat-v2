@@ -1,0 +1,132 @@
+// Natural Fantasy pp. 130–133. Regras opcionais, sem exigir um compêndio.
+import { MODULE_ID, esc } from '../../util.mjs';
+import { campActivitiesOf, gainIP } from '../../fu.mjs';
+
+const names = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const items = h => Array.from(h.items ?? []);
+const skill = (h, ...keys) => items(h).find(i=>keys.includes(names(i.name)) || keys.includes(names(i.system?.fuid)));
+export const cooking = h => Number(skill(h,'culinaria','cooking','cookery')?.system?.level?.value ?? 0);
+export const buffs = h => h.getFlag?.(MODULE_ID,'camp') ?? [];
+export const catalog = [
+  ['combat','Aulas de Combate','ally','Após um teste de Precisão ou de Magia ofensiva, some 4 ao resultado.'],
+  ['magic','Aulas de Magia','ally','Lance uma vez o feitiço ensinado, pagando os PM e fazendo os testes normais.'],
+  ['map','Cartografia','self','Refaça um teste de viagem pelo painel do mestre. O segundo resultado é obrigatório.'],
+  ['gather','Colheita','chef','Role 1d6 para buscar ingredientes. Com 1, o grupo enfrenta um conflito fácil ao sair.'],
+  ['night','Corujão','self','Avance um projeto em 3 pontos.'],
+  ['dream','Devaneio','self','Reduza à metade uma perda de PV, qualquer que seja a causa.'],
+  ['exercise','Exercícios','self','Ignore todas as condições que receberia de uma mesma fonte.'],
+  ['search','Exploração','any','Role 1d6 para buscar PI e zênites. Com 1, você recupera só metade dos PV e PM perdidos.'],
+  ['forge','Forja de Acampamento','self','Repare, crie um equipamento básico grátis ou recicle uma peça do grupo em material de mesmo custo. Resolva a peça com o mestre.'],
+  ['massage','Massagem','ally','Reduza um gasto de PM à metade. Não vale para rituais.'],
+  ['motivation','Mensagem Motivacional','ally','Dobre uma recuperação de PM.'],
+  ['plan','Planejamento','ally','Some 4 ao resultado de um teste de grupo que liderou ou de um teste para examinar.'],
+  ['double','Porção Dupla','ally','Dobre uma recuperação de PV.'],
+  ['sleep','Sono Profundo','self','No seu turno, faça uma ação extra de Equipamento, Impedimento ou Inventário.'],
+  ['multi','Treinamento Marcial','self','Em um ataque, ganhe multi (2) ou aumente seu multi em 1.']
+].map(([id,name,target,desc])=>({id,name,target,desc}));
+
+export function known(h) {
+  const native = campActivitiesOf(h).map(i=>catalog.find(a=>names(a.name)===names(i.name)) ?? {...i,target:'any'});
+  const selected = h.getFlag?.(MODULE_ID,'campTraining') ?? [];
+  const all = [...native,...catalog.filter(a=>selected.includes(a.id))];
+  return [...new Map(all.map(a=>[a.id,a])).values()];
+}
+export function eligible(a,h,heroes) {
+  return heroes.filter(t=>a.target==='self' ? t.id===h.id : a.target==='ally' ? t.id!==h.id :
+    a.target==='chef' ? !!skill(t,'gourmet','culinaria','cooking','cookery') : true);
+}
+export const choices = (a,h) => {
+  if(a.id==='forge') return ['Reparar','Criar','Reciclar'].map(name=>({id:name,name}));
+  if(a.id==='night') return items(h).filter(i=>i.type==='project' && i.system.progress?.current < i.system.progress?.max);
+  if(a.id==='magic') return items(h).filter(i=>i.type==='spell');
+  return null;
+};
+export const tastes = {bitter:'Amargo',salty:'Salgado',sour:'Azedo',sweet:'Doce',umami:'Umami'};
+const ingredient=(taste,quantity)=>({name:tastes[taste],type:'classFeature',system:{data:{type:'projectfu.ingredient',taste,quantity,cost:10}}});
+const die = async () => Number((await new Roll('1d6').evaluate()).total);
+export async function ingredients(h,n,choose=false) {
+  const keys = Object.keys(tastes);
+  const stock = items(h).filter(i=>i.system?.data?.type==='projectfu.ingredient');
+  const used = stock.reduce((sum,i)=>sum+Number(i.system.data.quantity),0);
+  const space = Math.max(0,10+5*cooking(h)-used-Number(h.getFlag(MODULE_ID,'campFlavors')||0));
+  const result = [];
+  for(let i=0;i<n;i++) result.push(choose ? null : keys[(await die())-1] ?? null);
+  const automatic = result.filter(Boolean).slice(0,space);
+  const create = [];
+  for(const taste of new Set(automatic)){
+    const quantity = automatic.filter(x=>x===taste).length;
+    create.push(ingredient(taste,quantity));
+  }
+  if(create.length) await h.createEmbeddedDocuments('Item',create);
+  const pending = Math.min(space-automatic.length,result.filter(x=>!x).length);
+  if(pending) await h.setFlag(MODULE_ID,'campFlavors',Number(h.getFlag(MODULE_ID,'campFlavors')||0)+pending);
+  const lines=automatic.map(x=>tastes[x]);
+  if(pending) lines.push(pending+' à escolha do gourmet');
+  if(n>space) lines.push((n-space)+' sem espaço • resolver com o mestre');
+  return lines.join(', ');
+}
+export async function chooseFlavor(h,taste) {
+  const count=Number(h.getFlag(MODULE_ID,'campFlavors'));
+  if(!Object.hasOwn(tastes,taste) || !(count>0)) return;
+  const used=items(h).reduce((sum,i)=>sum+(i.system?.data?.type==='projectfu.ingredient'?Number(i.system.data.quantity):0),0);
+  if(used>=10+5*cooking(h)) return ui.notifications.warn('Sem espaço para ingredientes.');
+  await h.createEmbeddedDocuments('Item',[ingredient(taste,1)]);
+  return h.setFlag(MODULE_ID,'campFlavors',count-1);
+}
+export function snapshot(heroes) {
+  return Object.fromEntries(heroes.map(h=>[h.id,Object.fromEntries(['hp','mp'].map(k=>[k,h.system.resources[k].value]))]));
+}
+export async function resolveActivity(a,h,t,option,before) {
+  const detail = option ? ' · '+option.name : '';
+  if(a.id==='night'){
+    const {current,max}=option.system.progress;
+    const value=Math.min(current+3,max);
+    await option.update({'system.progress.current':value});
+    return option.name+' · '+value+'/'+max;
+  }
+  if(a.id==='forge') return option.name+' • '+a.desc;
+  if(a.id==='search' || a.id==='gather'){
+    const d=await die();
+    const prefix='1d6 → '+d+' · ';
+    if(a.id==='gather') return prefix+(d===1?'Ao encerrar, conflito fácil do nível do grupo. O mestre escolhe a ameaça.':await ingredients(t,d===2?2:3,d===6));
+    if(d===1){
+      if(!before) return prefix+'Ajuste com o mestre a recuperação de PV e PM à metade.';
+      const update={};
+      for(const k of ['hp','mp']){
+        const r=h.system.resources[k];
+        update['system.resources.'+k+'.value']=Math.max(0,r.value-Math.ceil(Math.max(0,r.max-before[k])/2));
+      }
+      await h.update(update);
+      return prefix+'Recuperação de PV e PM reduzida à metade para '+h.name;
+    }
+    const amount=await gainIP(t,d===2?2:3);
+    const z=d===6 ? 50*Number(h.system.level.value) : 0;
+    if(z) await h.update({'system.resources.zenit.value':Number(h.system.resources.zenit.value)+z});
+    return prefix+'+'+amount+' PI para '+t.name+(z?' · +'+z+' z para '+h.name:'');
+  }
+  const marker={id:foundry.utils.randomID(),key:a.id,from:h.name,name:a.name+detail,desc:a.desc};
+  await t.setFlag(MODULE_ID,'camp',[...buffs(t),marker]);
+  return 'Até o próximo descanso'+detail+' · '+a.desc;
+}
+
+export function activityPanel(h,heroes,state) {
+  const pick=state.picks[h.id]?.act;
+  if(pick) return '<div class="camp-done">✓ '+esc(pick)+'</div>';
+  const acts=known(h);
+  const options=list=>list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  const limit=Math.max(0,2-acts.length);
+  const setup=limit ? `<details class="camp-setup" ${acts.length?'':'open'}><summary>Escolher atividades · ${acts.length}/2</summary>
+    <p>Escolha ${limit===2?'duas atividades diferentes':'mais uma atividade'} para a ficha. Você poderá fazer uma por descanso e também ajustar um Laço.</p>
+    <div class="camp-grid">${catalog.filter(a=>!acts.includes(a)).map(a=>`<label title="${esc(a.desc)}"><input type="checkbox" value="${a.id}" name="training">${a.name}</label>`).join('')}</div>
+    <button data-il="train" data-actor="${h.id}">Salvar na ficha</button></details>`:'';
+  const cards=acts.map(a=>{
+    const targets=eligible(a,h,heroes);
+    const opts=choices(a,h);
+    return `<details class="camp-choice" data-activity="${esc(a.id)}"><summary>${esc(a.name)} <small>${({self:'Você',ally:'Aliado',any:'Grupo',chef:'Gourmet'})[a.target]}</small></summary>
+      <p>${esc(a.desc)}</p>
+      ${a.target==='self'?'':`<select name="target" aria-label="Beneficiário">${options(targets)||'<option>Sem alvo válido</option>'}</select>`}
+      ${opts?`<select name="option" aria-label="Escolha da atividade">${options(opts)||'<option>Sem opção na ficha</option>'}</select>`:''}
+      <button data-il="act" data-actor="${h.id}" ${!state.rested||!targets.length||opts?.length===0?'disabled':''}>${state.rested?(['search','gather'].includes(a.id)?'Rolar 1d6':'Realizar atividade'):'Aguarde o descanso'}</button></details>`;
+  }).join('');
+  return `<div class="camp-panel"><strong>Acampamento</strong>${cards}${setup}</div>`;
+}

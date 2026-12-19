@@ -6,6 +6,7 @@
  * estalagem por pessoa e noite p.125 (aldeia 5z, vila 10z, cidade 20z).
  * Níveis 0, 1 e 5 são leitura nossa (o livro só tem aldeia, vila e cidade).
  */
+import { snapshot } from '../interlude/camp.mjs';
 import { esc } from '../../util.mjs';
 import { fail } from '../../core/log.mjs';
 import { restHero, spendZenit, zenitOf, loseIP, ipRoom, gainIP } from '../../fu.mjs';
@@ -50,8 +51,8 @@ export const Settlements = {
       <div class="osc-xk">DESCANSAR (PV, PM e condições voltam; PI não) · LB p.90</div>
       <div class="osc-xev-btns">
         ${L.inn ? `<button class="osc-xb sm" data-x="set-inn">ESTALAGEM · ${L.inn * n}z</button>` : ''}
-        ${lv >= 1 ? '<button class="osc-xb sm" data-x="set-host">HOSPITALIDADE · grátis</button>' : ''}
-        <button class="osc-xb sm" data-x="set-tent" ${tentBy.length ? '' : 'disabled'} title="Um herói gasta ${TENT_IP} PI; vale para o grupo todo">BARRACA MÁGICA · ${TENT_IP} PI</button>
+        ${lv >= 1 ? '<button class="osc-xb sm" data-x="set-host">HOSPITALIDADE</button>' : ''}
+        ${lv===0 ? `<button class="osc-xb sm" data-x="set-tent" ${tentBy.length ? '' : 'disabled'} title="Um herói gasta ${TENT_IP} PI; vale para o grupo todo">BARRACA MÁGICA · ${TENT_IP} PI</button>` : ''}
         ${lv === 0 ? '<button class="osc-xb sm" data-x="set-safe">LOCAL SEGURO</button>' : ''}
       </div>
       ${L.shop ? `<div class="osc-xk">SERVIÇOS · LB p.105 e 125</div>
@@ -72,9 +73,10 @@ export const Settlements = {
   },
 
   async _restAll(heroes, how, after) {
+    const before=snapshot(heroes);
     for (const h of heroes) await restHero(h).catch((err) => fail(`descanso: ${h.name}`, err));
     await this._chat('DESCANSO', [how, `${heroes.map((h) => h.name).join(', ')}: PV, PM e condições recuperados.`]);
-    await after?.();
+    await after?.(before);
   },
 
   /** Ações do mestre. after = o que fazer depois do descanso (avançar para a manhã). */
@@ -87,8 +89,8 @@ export const Settlements = {
       return this._restAll(heroes, `Estalagem (${L.label}): ${cost}z pagos.`, after);
     }
     if (a === 'set-host') return this._restAll(heroes, 'Hospitalidade de alguém do lugar.', after);
-    if (a === 'set-safe') return this._restAll(heroes, 'Local seguro, a critério do mestre.', after);
-    if (a === 'set-tent') {
+    if (lv===0 && a === 'set-safe') return this._restAll(heroes, 'Local seguro, a critério do mestre.', after);
+    if (lv===0 && a === 'set-tent') {
       const can = heroes.filter((h) => Number(h.system?.resources?.ip?.value ?? 0) >= TENT_IP);
       const who = await this._pickHero(can, 'Quem monta a barraca mágica? (gasta 4 PI)');
       if (!who) return;

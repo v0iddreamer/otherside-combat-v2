@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.4)
+# OtherSide Combat V2 — Cartografia (v0.7.5)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.5: Interlúdio com as 15 atividades de Natural Fantasy, seleção do grupo, benefícios, Cartografia por personagem e ingredientes na ficha.
 - 0.7.4: retomada da rodada, ataques mais lentos, formação por tamanho e interlúdio com retratos nos temas Neon e Azul. Em Deslocamento, o mestre escolhe entre caminhada (padrão), veículo do grupo e transporte aéreo. Mapas anteriores mantêm as áreas reveladas e passam a traçar a rota a partir do próximo movimento.
 - 0.7.3: viagem conduzida pelo mestre (LB pp. 106–108), faixas e menus unificados, AGIR visível, destaques por autor e encerramento automático.
 - 0.7.2: retratos e cartões de alvo no estilo do turno ativo, comandos na cor do herói e nova faixa superior.
@@ -115,3 +116,11 @@ Tema, cut-ins (todos / só grandes / só heróis / desligados), cut-in grande do
 - 0.26.0: masmorras por cenas ou interlúdio: salas reveladas uma a uma a partir de modelos por terreno, relógios de perigo de 4, 6 e 8, combate, armadilha e tesouro na própria sala, coração com foco, sair volta ao mesmo hexágono. Regras em docs/MASMORRAS.md.
 - 0.28.0: Reconstrução da tela em 5 zonas (faixa de modo, painel de contexto, barra do mestre, janela central com fila, aviso), nada por cima do Foundry. Resultado de cada ação com botão APLICAR por alvo; chat recolhe no combate (opção por pessoa). Painel da criatura na barra do mestre, inimigos no alto ao centro, ENCERRAR dourado, tokens de cor, letra e camada. Regras em docs/LAYOUT_SPEC.md, INTERACTION_GUIDELINES.md e INTEGRATION_MAP.md.
 - 0.27.0: Interlúdio: descanso nos ermos (barraca mágica, hospitalidade, local seguro), Momento em Foco, Atividades de Acampamento com marcador no alvo, escolha de Laço gravada na ficha e EXP de fim de sessão com contagem automática de Pontos de Fabula e Ultima gastos. Regras em docs/INTERLUDIO.md.
+
+## Atividades de acampamento · Natural Fantasy pp. 130–133
+
+1. No Interlúdio, o mestre pode selecionar **Grupo** antes do descanso. Em uma estalagem aberta pelo mapa, participam os heróis atendidos ali. Um descanso pelo mapa avança seis horas. **Já descansaram** confirma um descanso resolvido na mesa sem cobrar ou avançar a hora novamente.
+2. Abra um retrato. As atividades na ficha têm prioridade. Complete a dupla uma vez por personagem. Com a regra opcional ativa no ProjectFU, as escolhas viram itens na ficha. Caso contrário, ficam salvas pelo módulo no personagem.
+3. Depois do descanso, escolha uma atividade e confirme o alvo. A escolha de Laço é independente. Exploração e Colheita rolam 1d6. Corujão avança projetos pessoais. Selecione sabores pendentes em **Acampamento**. O limite de ingredientes é 10 + 5 por nível de Culinária.
+4. Os benefícios ficam em **Acampamento**, inclusive fora do Interlúdio. Resolva os efeitos condicionais na mesa ou no ProjectFU e marque o uso. Aulas de Magia registra o feitiço, sem copiá-lo para a ficha. A Forja, o conflito de Colheita e excedentes de ingredientes ficam a cargo do mestre. Na viagem, use o botão Cartografia do personagem que preparou o benefício. Os marcadores vencem no próximo descanso confirmado do participante.
+5. Em **Fim da sessão**, confira separadamente os participantes da divisão de EXP.

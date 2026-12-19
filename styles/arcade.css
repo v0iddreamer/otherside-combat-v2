@@ -742,3 +742,46 @@
   28%,78% {text-shadow:2px 0 #ff368c,-2px 0 #4beaff;translate:1px 0}
   100% {translate:0 0}
 }
+
+/* Natural Fantasy · atividades e marcadores compartilhados pelos temas */
+#osc-root .osc-benefits {
+  position:absolute;top:calc(var(--sh-t,40px) + 16px);left:calc(var(--sh-l,80px) + 20px);
+  z-index:9;pointer-events:auto;color:white;background:#100e20f7;
+  border-left:3px solid var(--console,#d4a06d);font:18px/1.1 var(--f-px,monospace);
+  max-height:55vh;max-width:290px;overflow:auto;
+  & summary {padding:7px 12px;text-transform:uppercase;cursor:pointer}
+  & > div {padding:10px 14px;border-top:1px solid #ffffff38}
+  & p {margin:6px 0;color:#ddd9ed}
+  & :is(button,select){display:block;margin-top:6px;width:100%;background:#252135;border:1px solid #a998df;color:white;font:inherit}
+  & button:hover {background:#523590}
+}
+#osc-root[data-stream="1"] .osc-benefits, #osc-root .osc-benefits[hidden] {display:none}
+#osc-root[data-mode=interlude] .osc-camp .osc-camp-sheet {
+  overscroll-behavior:contain;scrollbar-width:thin;
+  & .camp-panel > strong {display:block;font:italic 21px var(--f-title,sans-serif);color:var(--console,#ffcf84);text-transform:uppercase;margin:8px 0}
+  & :is(.camp-choice,.camp-setup,.camp-done) {
+    border-left:3px solid var(--console,#d3a260);padding:8px 10px;background:#ffffff0c;margin:7px 0;
+    font:18px/1.1 var(--f-px,monospace);color:#f4f1fc;
+    & summary {cursor:pointer;text-transform:uppercase;line-height:1.25}
+    & small {float:right;color:#dbc5ff}
+    & p {color:#ddd9ee;margin:8px 0}
+    &[open] {background:linear-gradient(110deg,#9579da28,#130f2050)}
+    & > :is(button,select) {width:100%;margin:4px 0 0}
+    & > button:disabled {opacity:.68}
+  }
+  & .camp-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  & .camp-grid label {display:flex;align-items:center;gap:5px;cursor:pointer;padding:5px;background:#0e0c19;min-height:36px;font:17px/1.05 var(--f-px,monospace)}
+  & .camp-grid label:has(:checked) {background:#483061;box-shadow:inset 3px 0 var(--console,#ffcf84)}
+  & .camp-grid input[type=checkbox] {flex:none;width:15px;height:15px;min-height:0;margin:0;padding:0;accent-color:#cf97ff}
+  & .camp-grid label:hover {background:#3b314c}
+}
+#osc-root .osc-benefits {
+  left:calc(var(--sh-l,80px) + var(--sh-w,80vw) * .5);transform:translateX(-50%);
+  top:calc(var(--sh-t,40px) + 68px);z-index:55;
+  & > summary {text-align:center}
+}
+#osc-root[data-mode=interlude] .osc-camp .osc-camp-sheet {
+  & .camp-grid {max-height:32vh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  & .camp-setup > button[data-il=train] {position:sticky;bottom:0;background:var(--console,#ffcf84);color:#100b20;font-weight:bold}
+  & > header {position:sticky;top:0;z-index:2}
+}

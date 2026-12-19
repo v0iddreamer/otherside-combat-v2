@@ -1,3 +1,4 @@
+import { buffs, ingredients } from './features/interlude/camp.mjs';
 /**
  * 0.23.0 — Modo Exploração: mapa de região com grade hexagonal do Foundry.
  *
@@ -130,7 +131,7 @@ export const Explore = {
     }
 
     Hooks.on(`${MODULE_ID}.toggleMap`, (scene) => this.toggle(scene));
-    // 0.27.0: descanso feito no Interlúdio também pula para a manhã no mapa
+    // Um período de repouso no mapa de origem (LB p.90).
     Hooks.on(`${MODULE_ID}.interludeRest`, (id) => {
       const origin = id ? game.scenes.get(id) : canvas.scene;
       if (game.user.isGM && origin?.getFlag(MODULE_ID, FLAG)?.on) this.rest(origin);
@@ -822,14 +823,14 @@ export const Explore = {
         notes.push(`Prático (${esc(actor.name)}): +${v - Number(ip.value ?? 0)} PI`);
       }
     }
-    for (const ck of reroll ? [] : mods.cook) notes.push(`Cozinheiro Viajante (${esc(ck.name)}): +${ck.level * 2} ingredientes (com Culinária)`);
+    for (const ck of reroll ? [] : mods.cook) notes.push(`Cozinheiro Viajante (${esc(ck.name)}): ${esc(await ingredients(ck.actor,ck.level*2))}`);
 
     const head = kind === 'perigo' ? 'PERIGO!' : kind === 'descoberta' ? 'DESCOBERTA!' : 'SEM INCIDENTES';
     await r.toMessage({
       speaker: { alias: 'Teste de Viagem' },
       flavor: `<div class="osc-exp-chat"><b>${head}</b> · ${THREAT[die] ?? ''} d${die}${notes.length ? `<ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}</div>`,
     });
-    return { die, base: baseDie, total, kind, cartoOk: mods.cartography.length > 0 && !this.state().carto, grimoire: mods.grimoire };
+    return { die, base: baseDie, total, kind, cartoOk: !reroll && mods.cartography.length > 0, grimoire: mods.grimoire };
   },
 
   /* ------------------------------------------------------------ evento e cena */
@@ -934,9 +935,6 @@ export const Explore = {
     const { k, ct } = d;
     let dg = foundry.utils.deepClone(d.dg);
     const v = Number(b?.dataset?.v);
-    const fillAll = (n) => {
-      for (const c of dg.clocks) c.filled = Math.max(0, Math.min(c.size, c.filled + n));
-    };
     const full = dg.clocks.filter((c) => c.filled >= c.size).map((c) => c.id);
     if (a === 'dg-next' && dg.rooms[dg.cur + 1]) {
       dg.rooms[dg.cur].done = true;
@@ -964,8 +962,7 @@ export const Explore = {
       ui.notifications.info('Otherside: vasculhar gasta tempo e faz barulho. Se fizer sentido, encha um relógio (+1).');
       return;
     } else if (a === 'dg-rest') {
-      fillAll(1);
-      await ChatMessage.create({ speaker: { alias: 'Masmorra' }, content: '<div class="osc-exp-chat"><b>DESCANSO NA MASMORRA</b><p>Todos os relógios de perigo enchem 1 seção (LB p.111). O descanso só vale com barraca mágica ou lugar seguro (LB p.90).</p></div>' });
+      ui.notifications.info('O mestre decide quais relógios avançam durante o descanso (LB p.111).');
     } else if (a === 'dg-regen') {
       const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Outra masmorra' }, content: '<p>Sortear outra masmorra do mesmo tema? O progresso desta se perde.</p>', rejectClose: false });
       if (!ok) return;
@@ -1038,10 +1035,10 @@ export const Explore = {
     const i = npcs.findIndex((n) => n.id === b.dataset.v);
     if (a === 'set-lv') return this._saveCt({ ...ct, level: Math.max(0, Math.min(5, lv + Number(b.dataset.v))) });
     if (a.startsWith('set-')) {
-      return Settlements.action(a, ct, party, heroes, async () => {
+      return Settlements.action(a, ct, party, heroes, async before => {
         await this.rest();
         this.closeEvent();
-        Hooks.call(`${MODULE_ID}.interlude`, 'assentamento', { rested: true });
+        Hooks.call(`${MODULE_ID}.interlude`, lv===0?'ermos':'assentamento', { rested: true, before });
       });
     }
     if (a === 'npc-add') return this._saveCt({ ...ct, npcs: [...npcs, await NpcGen.generate(lv)] });
@@ -1088,9 +1085,11 @@ export const Explore = {
     else if (a === 'te-table') await TravelEvents.table(te);
     else if (a === 'te-rest' && this.state().dg) return this._dgAction('dg-rest');
     else if (a === 'te-rest') {
-      await this.rest();
-      this.closeEvent();
-      Hooks.call(`${MODULE_ID}.interlude`, 'ermos', { rested: true });
+      await Settlements.action('set-safe',{level:0},null,heroes,async before=>{
+        await this.rest();
+        this.closeEvent();
+        Hooks.call(`${MODULE_ID}.interlude`, 'ermos', {rested:true,before});
+      });
     }
     return this.refresh();
   },
@@ -1139,12 +1138,14 @@ export const Explore = {
     if (emit && game.user.isGM) Bus.emit('xclose', { s: canvas?.scene?.id });
     this.refresh();
   },
-  async rerollCarto() {
+  async rerollCarto(actorId) {
     const e = this.event;
     if (!e?.roll || !game.user.isGM) return;
     clearTimeout(this._autoTimer);
-    await this.save({ carto: true });
     const heroes = this.heroes();
+    const owner=heroes.find(h=>h.id===actorId && buffs(h).some(b=>b.key==='map'));
+    if(!owner) return;
+    await owner.setFlag(MODULE_ID,'camp',buffs(owner).filter(b=>b.key!=='map'));
     const roll = await this.travelRoll(e.roll.base, travelMods(heroes), heroes, true);
     this.closeEvent();
     if (e.ct) return this.openEvent(e.k, e.ct, roll);
@@ -1259,9 +1260,9 @@ export const Explore = {
     if (!game.user.isGM) return;
     const st = this.state(scene);
     const dt = Math.max(0, game.time.worldTime - st.t0);
-    const next = Math.ceil((dt + 1) / (24 * HOUR)) * 24 * HOUR;
+    const next = dt + 6 * HOUR;
     await game.time.advance(next - dt);
-    const log = [...st.log, { d: Math.floor(next / (24 * HOUR)) + 1, p: 0, txt: 'Descanso: começa um novo dia' }].slice(-40);
+    const log = [...st.log, { d: Math.floor(next / (24 * HOUR)) + 1, p: Math.floor((next % (24 * HOUR))/(6*HOUR)), txt: 'Descanso · 6 horas' }].slice(-40);
     await this.save({ carto: false, log, routeDie: 0 }, scene);
   },
 
@@ -1353,9 +1354,9 @@ export const Explore = {
       return this.refresh();
     }
     if (a === 'close') return this.closeEvent(gm);
-    if (a === 'carto' && gm && !this.rolling && this.event?.roll?.cartoOk && !this.state().carto) {
+    if (a === 'carto' && gm && !this.rolling && this.event?.roll?.cartoOk) {
       this.rolling = true;
-      try { await this.rerollCarto(); } finally { this.rolling = false; }
+      try { await this.rerollCarto(b.dataset.v); } finally { this.rolling = false; }
       return;
     }
     if ((a === 'enc-new' || a === 'enc-re') && gm) return this._buildEnc();
@@ -1421,7 +1422,7 @@ export const Explore = {
       mods.stepDown ? `<div><b class="c1">Viajante Experiente</b> · ${esc(mods.stepDown)} · dado −1</div>` : '',
       mods.discoverBy ? `<div><b class="c2">Caçador de Tesouros</b> · ${esc(mods.discoverBy)} · descoberta 1–${mods.discover}</div>` : '',
       mods.resourceful.length ? `<div><b class="c1">Prático</b> · ${mods.resourceful.map((r) => esc(r.actor.name)).join(', ')} · +PI</div>` : '',
-      mods.cartography.length ? `<div><b class="c3">Cartografia</b> · ${esc(mods.cartography[0])} · ${st.carto ? 'usada' : 'pode rolar de novo'}</div>` : '',
+      mods.cartography.length ? `<div><b class="c3">Cartografia</b> · ${esc(mods.cartography[0])} · pode rolar de novo</div>` : '',
       `<label class="osc-transport">Deslocamento<select data-transport>${mode.choices.map(v=>`<option value="${esc(v.id)}" ${v.id===mode.current.id?'selected':''}>${esc(v.label)} · ×${v.mult}</option>`).join('')}</select></label>`,
     ].join('');
     const log = st.log.slice(-4).reverse().map((l) => `<div><span>D${l.d} ${PERIODS[l.p]?.slice(0, 5) ?? ''}</span> ${esc(l.txt)}</div>`).join('') || '<div class="dim">nada ainda</div>';
@@ -1453,7 +1454,7 @@ export const Explore = {
         ${gm ? `<div class="osc-xev-btns">
           ${this.event.canOpen ? '<button class="osc-xb hot" data-x="open">ABRIR CENA</button>' : ''}
           ${e.auto ? '<button class="osc-xb" data-x="hold">SEGURAR</button>' : ''}
-          ${this.event.roll?.cartoOk ? '<button class="osc-xb" data-x="carto">CARTOGRAFIA: ROLAR DE NOVO</button>' : ''}
+          ${this.event.roll?.cartoOk ? heroes.filter(h=>buffs(h).some(b=>b.key==='map')).map(h=>`<button class="osc-xb" data-x="carto" data-v="${h.id}">CARTOGRAFIA · ${esc(h.name)} · ROLAR DE NOVO</button>`).join('') : ''}
           <button class="osc-xb" data-x="close">FECHAR</button></div>` : ''}
         ${gm && this.event.ct?.note ? `<div class="osc-xev-note">${esc(this.event.ct.note)}</div>` : ''}
         ${gm && this.event.ct?.type === 'masmorra' ? `<div class="osc-xev-btns">${this.event.ct.dg && !Dungeons.cleared(this.event.ct.dg) ? '<button class="osc-xb hot" data-x="dg-enter" data-v="cenas">CONTINUAR A MASMORRA</button>' : '<button class="osc-xb hot" data-x="dg-enter" data-v="cenas">ENTRAR · POR CENAS</button><button class="osc-xb" data-x="dg-enter" data-v="interludio">ENTRAR · INTERLÚDIO</button>'}</div>` : ''}

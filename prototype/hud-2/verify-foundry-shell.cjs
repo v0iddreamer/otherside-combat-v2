@@ -144,6 +144,16 @@ async function run() {
   Interlude.refresh();
   document.body.style.background='url(/styles/camp.png) center/cover fixed';
   window.rest=Interlude;
+  game.user.active=true;
+  game.users={activeGM:game.user,get:()=>game.user};
+  window.foundry={utils:{randomID:()=>"test"}};
+  window.ChatMessage={create:async()=>{}};
+  for(const a of game.actors){
+    a.flags={};
+    a.getFlag=(_,k)=>a.flags[k];
+    a.setFlag=async(_,k,v)=>{a.flags[k]=v;Interlude.refresh()};
+  }
+  game.settings.set=async(_,k,v)=>{config[k]=v;Interlude.refresh()};
  });
  await page.waitForFunction(()=>[...document.querySelectorAll('.osc-il-hero img')].every(i=>i.naturalWidth>0),null,{timeout:3000});
  assert.equal(await page.locator('.osc-il-hero').count(),5);
@@ -156,6 +166,10 @@ async function run() {
  if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+".neon.png"});
  const cards=await page.locator(".osc-il-hero").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().y));
  assert.ok(cards.every(y=>y===cards[0] && y>page.viewportSize().height/2));
+ await page.locator('[data-actor="members"]').click({timeout:1800});
+ await page.locator('[name="member"][value="4"]').uncheck({timeout:1800});
+ await page.locator('[data-il="members"]').click({timeout:1800});
+ assert.equal(await page.locator('.osc-il-hero').count(),4);
  await page.locator('.osc-camp-pick[data-actor="2"]').click({timeout:2500});
  await page.evaluate(()=>window.rest.refresh());
  assert.equal(await page.locator('[data-box="2"]').isVisible(),true);
@@ -164,9 +178,29 @@ async function run() {
   assert.ok(await page.locator('.osc-camp-sheet').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.ok(await page.locator(".osc-camp-sheet").evaluate(el=>el.getBoundingClientRect().right<=document.querySelector(".osc-z3").getBoundingClientRect().left));
  }
+ await page.setViewportSize({width:1366,height:768});
+ if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.camp.png'});
+ await page.locator('[name="training"][value="double"]').check({timeout:1800});
+ await page.locator('[name="training"][value="map"]').check({timeout:1800});
+ await page.locator('[data-il="train"]').click({timeout:1800});
+ await page.locator('[data-activity="double"] summary').click({timeout:1800});
+ assert.equal(await page.locator('[data-activity="double"] option').count(),3);
+ assert.equal(await page.locator('[data-activity="double"] [data-il="act"]').isDisabled(),true);
+ await page.locator('[data-il="rested"]').click({timeout:1800});
+ await page.locator('[data-activity="double"] summary').click({timeout:1800});
+ await page.locator('[data-activity="double"] [data-il="act"]').click({timeout:1800});
+ await page.waitForSelector('.camp-done',{timeout:2000});
+ assert.equal(await page.evaluate(()=>game.actors[0].flags.camp[0].key),'double');
+ await page.locator('.osc-benefits summary').click({timeout:1800});
+ await page.locator('.osc-benefits [data-il="used"]').click({timeout:1800});
+ await page.waitForSelector('.osc-benefits',{state:'hidden',timeout:1800});
  await page.getByLabel('Fechar ações').click({timeout:2000});
  await page.locator('[data-actor="exp"]').click({timeout:2000});
  assert.equal(await page.locator('[data-box="exp"]').isVisible(),true);
+ await page.locator('[name="fab"]').fill('8',{timeout:1800});
+ assert.equal(await page.locator('[data-box="exp"] output').innerText(),'7 EXP cada');
+ await page.locator('[name="xpMember"][value="4"]').check({timeout:1800});
+ assert.equal(await page.locator('[data-box="exp"] output').innerText(),'6 EXP cada');
  await page.evaluate(async()=>{
   game.user.isGM=false;
   game.actors[0].isOwner=false;
