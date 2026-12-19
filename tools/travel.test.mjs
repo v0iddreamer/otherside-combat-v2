@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { travelMods, transport } from '../scripts/explore-travel.mjs';
+import { travelMods, transport, travelStep, travelIdea } from '../scripts/explore-travel.mjs';
 import { Explore } from '../scripts/explore.mjs';
 import { services, Settlements } from '../scripts/features/settlements/settlement.mjs';
 
@@ -62,4 +62,52 @@ test('mercado cobra somente o herói autorizado e exige um porte definido',async
   assert.equal(writes.length,0);
   await Settlements.visit('market',{level:2},party,'Porto');
   assert.deepEqual(writes,[{'system.resources.zenit.value':5,'system.resources.ip.value':3}]);
+});
+
+test('quatro passos, relógio, chat, aviso ao grupo e chegada após o perigo',async()=>{
+  const messages=[],notice=[],broadcast=[],arrived=[],dice=[3,6,1];
+  const st={log:[],visited:[],trail:[],routeDie:0};
+  globalThis.canvas={scene:{id:'map'},grid:{getCenterPoint:({i,j})=>({x:i,y:j})}};
+  globalThis.game={user:{isGM:true},time:{worldTime:0,async advance(n){this.worldTime+=n;}},socket:{emit:(_,m)=>broadcast.push(m)}};
+  globalThis.ui={notifications:{info:m=>notice.push(m),warn:assert.fail,error:assert.fail}};
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=dice.shift();return this;}async toMessage(){messages.push(this.formula);}};
+  const token={w:1,h:1,document:{async update(){}}};
+  const x=Object.assign(Object.create(Explore),{
+    state:()=>st,save:async patch=>Object.assign(st,patch),heroes:()=>[],partyHex:()=>st.trail.at(-1)??'0,0',
+    partyToken:()=>token,votes:new Map(),dieOf:k=>k==='2,0'?12:8,terrainOf:()=> 'campo',
+    _emitPan(){},refresh(){},arrive:k=>arrived.push(k)
+  });
+  await Promise.all([x.step('1,0'),x.step('1,0')]);
+  await x.step('2,0');
+  await x.step('3,0');
+  assert.deepEqual(messages,['1d8','1d12']);
+  assert.equal(x.event.kind,'perigo');
+  assert.deepEqual(arrived,['1,0','2,0']);
+  await x._onClick({target:{closest:()=>({dataset:{x:'close'}})}});
+  await x.step('4,0','3,0');
+  assert.equal(game.time.worldTime,86400);
+  assert.deepEqual(arrived,['1,0','2,0','3,0','4,0']);
+  assert.equal(notice.length,2);
+  assert.equal(broadcast.filter(m=>m.t==='xtravel').length,2);
+  assert.equal(st.log.length,6);
+  await x._testTravel('4,0',8);
+  assert.equal(x.event.kind,'descoberta');
+  x.closeEvent();
+  await x.step('5,0');
+  assert.equal(messages.length,3);
+});
+
+test('escala da mesa, transporte aéreo e as duas tabelas do Guia',()=>{
+  const st={};
+  const rolls=[];
+  for(let i=1;i<=7;i++){
+    const step=travelStep(st,3);
+    st.travelLeft=step.travelLeft;
+    if(step.due) rolls.push(i);
+    assert.equal(step.seconds,7200);
+  }
+  assert.deepEqual(rolls,[1,7]);
+  assert.deepEqual(travelStep({hoursPerHex:4,hexPerDay:1},1),{seconds:14400,due:true,travelLeft:0});
+  for(const kind of ['perigo','descoberta']) for(let i=1;i<=20;i++) assert.ok(travelIdea(kind,i));
+  assert.match(travelIdea('perigo',11),/vilão menor/);
 });

@@ -716,7 +716,7 @@
   & .osc-il-row button[data-il="bond"] {background:var(--console);color:#130c22}
 }
 #osc-root[data-mode="explore"] .osc-transport {display:grid;gap:4px;margin-top:6px}
-#osc-root[data-mode="explore"] .osc-transport select {pointer-events:auto;width:100%;min-width:0;background:var(--panel-a);color:var(--ink);font:inherit}
+#osc-root[data-mode="explore"] .osc-transport :is(select,input) {pointer-events:auto;width:100%;min-width:0;background:var(--panel-a);color:var(--ink);font:inherit}
 #osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] {
   & .osc-z5.osc-xvote {padding:8px 18px;line-height:1.1;text-align:center}
   & .osc-xvote b {display:block;text-transform:uppercase;font:italic 21px var(--f-title)}

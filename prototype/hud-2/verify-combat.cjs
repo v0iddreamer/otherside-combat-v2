@@ -31,8 +31,8 @@ async function run() {
    window.CONFIG={statusEffects:[]};
    window.canvas={ready:true,tokens:{placeables:[],get:()=>null},scene:null};
    window.Hooks={on(){},callAll(){}};
-   window.foundry={utils:{deepClone:structuredClone}};
-   window.ui={sidebar:{},notifications:{warn:console.warn}};
+   window.foundry={utils:{deepClone:structuredClone},applications:{api:{}}};
+   window.ui={sidebar:{},notifications:{warn:console.warn,info:msg=>window.notice=msg,error:console.error}};
    document.body.innerHTML='<div id="sidebar" style="position:fixed;right:0;width:330px;height:100%"></div><div id="scene-controls" style="height:300px;width:86px"></div>';
    document.body.style.background='url(/styles/arena.png) center/cover fixed';
    const spell=(name,damage)=>({type:'spell',id:name,name,system:{cost:{amount:10},targeting:{rule:'multiple',max:3},description:'Uma língua de fogo atinge os alvos escolhidos, causando dano de fogo.',rollInfo:{damage:{type:{value:'fire'},hasDamage:{value:damage}}}}});
@@ -245,7 +245,7 @@ async function run() {
    Object.assign(Explore,{root,isMap:()=>true,heroes:()=>[],partyHex:()=>'1,1',terrainOf:()=>'campo',dieOf:()=>8,
      state:()=>({routeDie:12,log:[]}),clock:()=>({day:2,per:0,label:'Manhã'}),save:async()=>{},_voters:()=>[]});
    root.addEventListener('click',ev=>Explore._onClick(ev));
-   window.Roll=class {constructor(formula){window.lastRoll=formula;this.total=formula==='1d4'?2:6}async evaluate(){return this}async toMessage(){}};
+   window.Roll=class {constructor(formula){window.lastRoll=formula;this.total=formula==='1d20'?11:6}async evaluate(){return this}async toMessage(){}};
    Explore._registerShell();test.Shell.render();
    await Explore._onClick({target:{closest:()=>({dataset:{x:'roll'}})}});
  });
@@ -254,18 +254,48 @@ async function run() {
  await click('[data-x="travel-die"].hot');
  assert.equal(await page.evaluate(()=>window.lastRoll),'1d12');
  assert.equal(await page.locator('.osc-xev-title').textContent(),'PERIGO');
- assert.equal(await page.locator('.osc-xidea,.osc-xte,[data-x="enc-new"]').count(),0);
+ assert.equal(await page.locator('.osc-xidea,.osc-xte').count(),0);
+ assert.match(await page.evaluate(()=>window.notice),/d12 → 6 · Perigo/);
+ await click('[data-x="enc-new"]');
+ assert.equal(await page.locator('[data-x="enc-diff"]').count(),3);
  await page.waitForTimeout(600);
  await shot('danger');
  await click('[data-x="travel-tools"]');
  assert.equal(await page.locator('.osc-xte').count(),1);
  await click('[data-x="situation"]');
- assert.match(await page.locator('.osc-xev-note').innerText(),/Algo segue/);
+ assert.match(await page.locator('.osc-xev-note').innerText(),/vilão menor/);
  assert.equal(await page.evaluate(()=>travel._bare().idea),undefined);
  await click('[data-x="share-idea"]');
- assert.match(await page.locator('.osc-xev-sub').first().innerText(),/Algo segue/);
+ assert.match(await page.locator('.osc-xev-sub').first().innerText(),/vilão menor/);
  await click('[data-x="close"]');
  assert.equal(await page.locator('.osc-travel-last').count(),1);
+ await page.evaluate(async()=>{
+   const oldApi=foundry.applications.api.DialogV2;
+   let result;
+   foundry.applications.api.DialogV2={wait:async cfg=>{
+     const element=document.createElement('form');
+     element.innerHTML=cfg.content;
+     cfg.render({}, {element});
+     const type=element.elements.type;
+     const level=element.elements.level.closest('label');
+     const before=level.hidden;
+     type.value='ruina';
+     type.dispatchEvent(new Event('change'));
+     result=[before,level.hidden,element.elements.once.closest('label').hidden];
+     return {type:type.value,name:'Ruína de Vesper',level:'2'};
+   }};
+   const editor=Object.assign(Object.create(travel),{content:()=>null,saveKeys:async()=>{},setContent:async(k,ct)=>result.push(ct.type,ct.level,ct.once)});
+   await editor.contentDialog('9,20',true);
+   foundry.applications.api.DialogV2=oldApi;
+   window.ruinForm=result;
+   travel.content=()=>null;
+   travel.terrainOf=()=>'ruina';
+   await travel.arrive('1,1');
+ });
+ assert.deepEqual(await page.evaluate(()=>window.ruinForm),[false,true,true,'ruina',null,false]);
+ assert.equal(await page.locator('[data-x="ruin-camp"]').count(),1);
+ assert.equal(await page.locator('[data-x="set-inn"]').count(),0);
+ await click('[data-x="close"]');
  await page.evaluate(async()=>{
    travel.content=()=>({type:'assentamento',level:4,name:'Porto',npcs:[],note:'segredo'});
    travel.partyToken=()=>null;

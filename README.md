@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.7)
+# OtherSide Combat V2 — Cartografia (v0.7.8)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.8: viagem automática, notificações para o grupo, preparação de combate em perigos e acampamento em ruínas.
 - 0.7.7: revisão de assentamentos, acampamento, alvos, viagem, encontros, masmorras, recompensas e EXP. Veja [Regras e limites da automação](docs/REGRAS.md).
 - 0.7.6: retratos e cores no acampamento, descrição ao lado da atividade, lembretes na ficha, serviços por assentamento e resultado de viagem no mapa.
 - 0.7.5: Interlúdio com as 15 atividades de Natural Fantasy, seleção do grupo, benefícios, Cartografia por personagem e ingredientes na ficha.
@@ -118,6 +119,13 @@ Tema, cut-ins (todos / só grandes / só heróis / desligados), cut-in grande do
 - 0.26.0: masmorras por cenas ou interlúdio: salas reveladas uma a uma a partir de modelos por terreno, relógios de perigo de 4, 6 e 8, combate, armadilha e tesouro na própria sala, coração com foco, sair volta ao mesmo hexágono. Regras em docs/MASMORRAS.md.
 - 0.28.0: Reconstrução da tela em 5 zonas (faixa de modo, painel de contexto, barra do mestre, janela central com fila, aviso), nada por cima do Foundry. Resultado de cada ação com botão APLICAR por alvo; chat recolhe no combate (opção por pessoa). Painel da criatura na barra do mestre, inimigos no alto ao centro, ENCERRAR dourado, tokens de cor, letra e camada. Regras em docs/LAYOUT_SPEC.md, INTERACTION_GUIDELINES.md e INTEGRATION_MAP.md.
 - 0.27.0: Interlúdio: descanso nos ermos (barraca mágica, hospitalidade, local seguro), Momento em Foco, Atividades de Acampamento com marcador no alvo, escolha de Laço gravada na ficha e EXP de fim de sessão com contagem automática de Pontos de Fabula e Ultima gastos. Regras em docs/INTERLUDIO.md.
+
+## Viagem automática e ruínas
+
+- Cada movimento para um hexágono vizinho por voto, clique do mestre ou arraste do grupo fora do editor avança o relógio. Por padrão são 6 horas por hexágono e 2 hexágonos por dia de viagem a pé. O mestre pode alterar os dois valores no painel do mapa. O transporte ajusta a duração e a distância.
+- O teste ocorre no primeiro passo de cada trecho, inclusive no início da jornada. A rolagem usa a maior ameaça conhecida entre origem e destino desse passo. Se já conhecer um risco maior mais adiante, use **Rolar viagem** antes de sair e escolha o dado do trecho inteiro. O teste manual cobre o próximo trecho. O resultado aparece no mapa, em notificação, no diário e no chat.
+- Ao tirar 6 ou mais, o mestre pode escolher **Preparar combate** e a dificuldade, resolver com testes ou conduzir a situação por narração. **Sortear situação** consulta as sugestões do Guia do Mestre, pp. 24–27. A situação fica privada até ser revelada. Não há percentual extra de combate.
+- No editor, escolha **Ruína / acampamento** em **Tipo** ou use o pincel de ruína. Ao chegar, **Acampar nos ermos** abre o Interlúdio sem estalagem nem cobrança. O mestre decide se há um local seguro, hospitalidade ou necessidade de barraca mágica (Livro Básico, p. 90).
 
 ## Atividades de acampamento · Natural Fantasy pp. 130–133
 

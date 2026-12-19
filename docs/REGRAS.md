@@ -1,4 +1,4 @@
-# Auditoria de regras · OtherSide 0.7.7
+# Auditoria de regras · OtherSide 0.7.8
 
 Esta revisão cobre decisões de jogo tomadas pelo módulo. As páginas são as impressas na edição em português. A mesa pode conferir cada comportamento usando a referência indicada. A revisão não certifica o código de terceiros, compêndios, macros, fichas modificadas ou todas as combinações de habilidades.
 
@@ -17,10 +17,10 @@ Esta revisão cobre decisões de jogo tomadas pelo módulo. As páginas são as 
 
 | Assunto | Fonte | Aplicação e limite |
 |---|---|---|
-| Jornada | Livro Básico, pp. 106–107 | A mesa define a escala. Sem horas por hexágono, o tempo é manual. O mestre solicita um teste por dia de viagem, incluindo fração final. A maior ameaça percorrida é sugerida. O mestre pode escolher outro dado. Resultado 1 indica descoberta e 6 ou mais indica perigo, salvo poderes. |
+| Jornada | Livro Básico, pp. 106–107 | A mesa define a escala. A configuração inicial usa 6 horas por hexágono e 2 hexágonos por dia de viagem a pé. O teste automático ocorre no início de cada trecho, com a maior ameaça entre origem e destino do passo. Se o trajeto previsto tiver uma ameaça superior, o mestre pode rolar antes de partir, com o dado adequado ao dia inteiro. Resultado 1 indica descoberta e 6 ou mais indica perigo, salvo poderes. |
 | Transporte | Livro Básico, p. 125. Techno Fantasy, pp. 165–168 | O mestre escolhe o meio válido. O multiplicador reduz o tempo configurado por hexágono. O módulo não verifica lotação nem se a mesa possui, alugou ou está pilotando o veículo. |
 | Andarilho | Livro Básico, p. 177 | Viajante Experiente reduz um passo até d6, sem somar cópias. Caçador de Tesouros usa NP + 1. Prático recupera NP de PI. Confira poderes renomeados e efeitos de terceiros. |
-| Perigo e descoberta | Livro Básico, pp. 50, 108–109 e 264. Natural Fantasy, p. 124 | Dano fraco, forte e intenso por faixa de nível. O mestre escolhe alvos, consequências e quantidades. Testes sem ND ficam para interpretação. A ideia narrativa sorteada é conteúdo auxiliar privado, sem efeito de regra. O Grimório Misterioso é um lembrete. A mesa controla as perguntas. |
+| Perigo e descoberta | Livro Básico, pp. 50, 108–109 e 264. Natural Fantasy, p. 124 | Dano fraco, forte e intenso por faixa de nível. O mestre escolhe alvos, consequências e quantidades. Testes sem ND ficam para interpretação. O mestre pode preparar combate diante de um perigo. O sorteio opcional usa as sugestões em d20 do Guia do Mestre, pp. 24–27. O mestre decide se revela a situação e como resolvê-la. O Grimório Misterioso é um lembrete. A mesa controla as perguntas. |
 | Assentamentos | Livro Básico, pp. 90, 105 e 124–125 | Aldeia, vila e cidade têm estalagem de referência por 5, 10 e 20 zênites por pessoa e noite. Há hospitalidade e recarga de PI por 10 zênites onde houver suprimentos. Não há progressão de serviços ou população por nível. Veja [assentamentos](ASSENTAMENTOS.md). |
 | Prosperidade | Natural Fantasy, p. 168 | A habilidade heroica Por um Futuro Melhor tem pré-requisitos e efeitos próprios. A mesa controla a prosperidade e aplica os modificadores antes de pagar ou determinar a ameaça. |
 | Encontros | Livro Básico, pp. 293–295 | O mestre escolhe fácil, normal ou difícil. A sugestão usa o maior nível dos PJs, fichas desse nível até cinco acima e equivalências em soldados. Outras faixas de ameaça, aliados relevantes e exceções podem ser montados manualmente. Não há ajuste automático de ficha ou dificuldade pelo dado. |

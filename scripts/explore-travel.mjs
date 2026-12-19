@@ -119,3 +119,42 @@ export function transport(mods,id) {
   const choices = [{id:'walk',label:'A pé',mult:1},...mods.vehicles,{id:'air',label:'Transporte aéreo',mult:3}];
   return { choices, current:choices.find(v => v.id === id) ?? choices[0] };
 }
+
+// Escala da mesa, restaurada do mapa anterior. LB 106 deixa a distância a cargo do grupo.
+export function travelStep(st,mult){
+  const distance=1/mult;
+  const left=Number(st.travelLeft)||0;
+  return {
+    due:left<1e-8,
+    travelLeft:Math.max(0,(left<1e-8 ? st.hexPerDay||2 : left)-distance),
+    seconds:Math.round((st.hoursPerHex ?? 6)*3600*distance)
+  };
+}
+
+// Índice curto para a consulta do mestre, Guia do Mestre pp. 24–27. Nada é aplicado pelo sorteio.
+const ideas={
+  perigo:[
+    'Distorção mágica na paisagem','Avaria no transporte','Avanço de um plano do vilão',
+    'Roubo de um objeto essencial','Ataque de feras ou plantas · lutar ou acalmá-las',
+    'Bloqueio da passagem','Aparição na névoa','Infestação nos suprimentos',
+    'Perseguição por uma patrulha','Envenenamento de um herói',
+    'Confronto com um vilão menor','Montarias assustadas','Pedido de socorro de um fugitivo',
+    'Caçadores de recompensas no encalço','Teste da nova arma de um vilão',
+    'Mortos-vivos no antigo campo de batalha','Provação imposta por uma entidade local',
+    'Povoado sob ataque','Região corrompida ou assombrada','Abusos cometidos por aliados'
+  ],
+  descoberta:[
+    'Mina abandonada com materiais','Águas ligadas ao rio das almas','Mercador itinerante com desconto',
+    'Atalho em uma antiga construção','Ajuda de um admirador','Criatura sábia em busca de histórias',
+    'Estalagem à beira da estrada','Montaria perdida ou veículo abandonado','Rebeldes iniciantes',
+    'Ruína com um tesouro','Aldeia de um ferreiro excepcional','Caravana de artistas ou mercadores',
+    'Hospitalidade de uma bruxa','Destroços de aeronave','Fadas que protegem a região',
+    'Encontro com uma cartógrafa','Comunidade de constructos','Espírito de um guerreiro ermitão',
+    'Reencontro com um conhecido','Viajantes de uma terra voadora'
+  ]
+};
+export function travelIdea(kind,n){
+  const title=ideas[kind]?.[n-1];
+  if(!title) return '';
+  return 'd20 → '+n+' · '+title+' · Guia do Mestre, p. '+((kind==='perigo'?24:26)+(n>10?1:0));
+}

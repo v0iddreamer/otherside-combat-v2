@@ -13,7 +13,7 @@ import { buffs, ingredients } from './features/interlude/camp.mjs';
  */
 import { Shell } from './features/shell/shell.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
-import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport } from './explore-travel.mjs';
+import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelStep, travelIdea } from './explore-travel.mjs';
 import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { Encounters, DUNGEON } from './features/encounters/encounter.mjs';
@@ -32,6 +32,7 @@ const TYPES = {
   masmorra: 'Masmorra',
   npc: 'NPC',
   assentamento: 'Assentamento',
+  ruina: 'Ruína / acampamento',
   local: 'Local / descoberta',
 };
 const VOTE_DELAY = 3000;
@@ -79,7 +80,8 @@ export const Explore = {
     this.root.addEventListener('click', (ev) => this._onClick(ev));
     // 0.24.0: campos do card de perigo/descoberta guardados ao mudar (o card é redesenhado com frequência)
     this.root.addEventListener('change', (ev) => {
-      if(ev.target?.matches('[data-hex-hours]') && game.user.isGM && ev.target.validity.valid) this.save({hoursPerHex:Number(ev.target.value)});
+      if(ev.target?.matches('[data-hex-hours]') && game.user.isGM && ev.target.validity.valid) this.save({hoursPerHex:Number(ev.target.value)||6});
+      if(ev.target?.matches('[data-day-hex]') && game.user.isGM && ev.target.validity.valid) this.save({hexPerDay:Number(ev.target.value)||2,travelLeft:0});
       if (ev.target?.matches('[data-transport]') && game.user.isGM) this.save({transport:ev.target.value});
       if (ev.target?.dataset?.te && this._te()) TravelEvents.read(this.root, this._te());
       if (ev.target?.dataset?.dg === 'gm') this._dgNote(ev.target.value);
@@ -137,7 +139,7 @@ export const Explore = {
       const origin = id ? game.scenes.get(id) : canvas.scene;
       if (game.user.isGM && origin?.getFlag(MODULE_ID, FLAG)?.on) this.rest(origin);
     });
-    Bus.on(['xvote', 'xcount', 'xclear', 'xevent', 'xclose', 'xpan'], (msg) => this._onSocket(msg));
+    Bus.on(['xvote', 'xcount', 'xclear', 'xevent', 'xtravel', 'xclose', 'xpan'], (msg) => this._onSocket(msg));
     Hooks.on('userConnected', () => {
       if (!this.isMap()) return;
       const active = new Set(this._voters().map(u=>u.id));
@@ -150,6 +152,7 @@ export const Explore = {
       this.planning = false;
       this.event = null;
       this.lastTravel=null;
+      this._tokenHex=this.isMap()?this.partyHex():null;
       this.votes.clear();
       this.countdown = null;
       this._drawLayer();
@@ -159,18 +162,17 @@ export const Explore = {
       if (scene.id !== canvas?.scene?.id) return;
       if (ch?.flags?.[MODULE_ID] || 'grid' in (ch ?? {})) this.refresh(true);
     });
-    Hooks.on('updateToken', (doc,change) => {
-      if (!this.isMap() || doc.parent?.id!==canvas.scene.id || doc.id!==this.partyToken()?.id) return;
-      const moved=change.x!==undefined || change.y!==undefined;
-      const manual=moved && !this._stepping && isActiveGM() && !this.editor;
-      setTimeout(()=>{
-        if(!this.isMap() || doc.parent.id!==canvas.scene.id) return;
-        this.refresh(true);
-        if(manual && !this.event && !this.rolling && !this.planning && !this.state().dg){
-          const k=keyOf(canvas.grid.getOffset({x:doc.x+this.partyToken().w/2,y:doc.y+this.partyToken().h/2}));
-          this.arrive(k,true).catch(err=>console.error('OtherSide | chegada',err));
-        }
-      },60);
+    Hooks.on('updateToken', (doc,change,options) => {
+      if (!this.isMap() || doc.parent?.id!==canvas.scene.id || (change.x===undefined && change.y===undefined)) return;
+      const token=this.partyToken();
+      if(doc.id!==token?.id) return;
+      const from=this._tokenHex ?? this.state().trail.at(-1) ?? this.partyHex();
+      const k=keyOf(canvas.grid.getOffset({x:doc.x+token.w/2,y:doc.y+token.h/2}));
+      this._tokenHex=k;
+      setTimeout(()=>this.refresh(true),60);
+      if(options?.oscTravel || this._stepping || !isActiveGM() || this.editor || !from || k===from) return;
+      if(this.neighbors(from).includes(k)) this.step(k,from);
+      else if(!this.event && !this.rolling && !this.planning && !this.state().dg) this.arrive(k,true).catch(err=>console.error('OtherSide | chegada',err));
     });
     Hooks.on('updateWorldTime', () => this.refresh());
     for (const h of ['createCombat', 'deleteCombat', 'updateCombat']) Hooks.on(h, () => this.refresh());
@@ -198,7 +200,9 @@ export const Explore = {
       party: s.party ?? null,
       t0: Number.isFinite(s.t0) ? s.t0 : 0,
       lastDay: s.lastDay ?? 0,
-      hoursPerHex: Number(s.hoursPerHex)||0,
+      hoursPerHex: Number(s.hoursPerHex)>0 ? Number(s.hoursPerHex) : 6,
+      hexPerDay: Number(s.hexPerDay)>=1 ? Number(s.hexPerDay) : 2,
+      travelLeft: Number(s.travelLeft)||0,
       transport: s.transport ?? 'walk',
       lastTravel:s.lastTravel,
       routeDie: Number(s.routeDie) || 0,
@@ -496,7 +500,7 @@ export const Explore = {
     }
     // conteúdo (só o mestre vê)
     if (gm && !this.asPlayer) {
-      const col = { combate: 0xff2fb4, masmorra: 0xb07cff, npc: 0x59d8ff, assentamento: 0xffb38a, local: 0xc6ff3d };
+      const col = { combate: 0xff2fb4, masmorra: 0xb07cff, npc: 0x59d8ff, assentamento: 0xffb38a, ruina: 0xb07cff, local: 0xc6ff3d };
       for (const [k, c] of Object.entries(content)) {
         if (!this._inside(k)) continue;
         const p = canvas.grid.getCenterPoint(parse(k));
@@ -584,9 +588,9 @@ export const Explore = {
     if (!this._inside(k)) return;
     const st = this.state();
     if (this.tool === 'paint') {
-      if(this.brush==='assentamento'){
+      if(this.brush==='assentamento' || this.brush==='ruina'){
         this._painting=false;
-        if(!drag) return this.contentDialog(k,true);
+        if(!drag) return this.contentDialog(k,true,this.brush==='ruina');
         return;
       }
       this._paintBuf ??= {};
@@ -639,16 +643,17 @@ export const Explore = {
     const c = canvas.grid.getCenterPoint(parse(k));
     await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 }, { animate: false });
     const st = this.state();
-    await this.save({ party: t.id, trail:[k], visited: st.visited.includes(k) ? st.visited : [...st.visited, k] });
+    await this.save({ party: t.id, travelLeft:0,routeDie:0,trail:[k], visited: st.visited.includes(k) ? st.visited : [...st.visited, k] });
   },
-  async contentDialog(k,town=false) {
+  async contentDialog(k,town=false,ruinBrush=false) {
     const c = this.content(k) ?? { type: 'combate', name: '', ref: '', actors: [], once: true, note: '' };
     const isTown=town || (!this.content(k) && this.terrainOf(k)==='assentamento');
-    if(town && this.content(k) && c.type!=='assentamento'){
+    if(town && this.content(k) && !['ruina','assentamento'].includes(c.type)){
       ui.notifications.warn('Este hexágono já tem um evento. Altere o tipo no editor de conteúdo para substituí-lo.');
       return;
     }
-    const opts = Object.entries(TYPES).map(([v, l]) => `<option value="${v}" ${v === (isTown?'assentamento':c.type) ? 'selected' : ''}>${l}</option>`).join('');
+    const ruin=town?ruinBrush:c.type==='ruina'||(!this.content(k) && this.terrainOf(k)==='ruina');
+    const opts = Object.entries(TYPES).map(([v, l]) => `<option value="${v}" ${v === (ruin?'ruina':isTown?'assentamento':c.type) ? 'selected' : ''}>${l}</option>`).join('');
     const html = `<div class="osc-exp-form">
       <p class="hint">Hexágono ${esc(k)} · ${esc(TERRAINS[this.terrainOf(k)]?.label)}. Arraste da barra lateral para os campos.</p>
       <label>Tipo <select name="type">${opts}</select></label>
@@ -662,7 +667,7 @@ export const Explore = {
     </div>`;
     const DialogV2 = foundry.applications.api.DialogV2;
     const res = await DialogV2.wait({
-      window: { title: isTown?'Configurar assentamento':'Conteúdo do hexágono' },
+      window: { title: isTown?'Configurar local':'Conteúdo do hexágono' },
       content: html,
       buttons: [
         { action: 'save', label: 'Salvar', default: true, callback: (_e, btn) => new foundry.applications.ux.FormDataExtended(btn.form).object },
@@ -676,7 +681,10 @@ export const Explore = {
           const show=()=>{
             for(const name of ['actors','once','level']){
               const row=el.querySelector('[name="'+name+'"]')?.closest('label');
-              if(row) row.hidden=name==='level'?type.value!=='assentamento':type.value==='assentamento';
+              if(row){
+                row.hidden=name==='level'?type.value!=='assentamento':['assentamento','ruina'].includes(type.value);
+                row.style.display=row.hidden?'none':'';
+              }
             }
           };
           type.addEventListener('change',show);
@@ -697,7 +705,7 @@ export const Explore = {
     });
     if (!res) return;
     if(res==='del'){
-      if(this.terrainOf(k)==='assentamento') await this.saveKeys('terrain',{[k]:DEFAULT_TERRAIN});
+      if(['assentamento','ruina'].includes(this.terrainOf(k))) await this.saveKeys('terrain',{[k]:DEFAULT_TERRAIN});
       return this.setContent(k,null);
     }
     const data = {
@@ -706,13 +714,13 @@ export const Explore = {
       ref: String(res.ref ?? '').trim(),
       actors: String(res.actors ?? '').split(/\s+/).map((s) => s.trim()).filter(Boolean),
       note: String(res.note ?? ''),
-      once: res.type === 'assentamento' || res.type === 'npc' ? false : !!res.once,
+      once: ['assentamento','ruina','npc'].includes(res.type) ? false : !!res.once,
       done: res.reset ? false : !!c.done,
-      level: Number(res.level ?? 2),
+      level: res.type==='assentamento'?Number(res.level ?? 2):null,
       npcs: c.npcs,
     };
-    if(data.type==='assentamento') await this.saveKeys('terrain',{[k]:'assentamento'});
-    else if(this.terrainOf(k)==='assentamento') await this.saveKeys('terrain',{[k]:DEFAULT_TERRAIN});
+    if(['assentamento','ruina'].includes(data.type)) await this.saveKeys('terrain',{[k]:data.type});
+    else if(['assentamento','ruina'].includes(this.terrainOf(k))) await this.saveKeys('terrain',{[k]:DEFAULT_TERRAIN});
     await this.setContent(k, data);
   },
   async battleDialog() {
@@ -796,11 +804,12 @@ export const Explore = {
       this.step(win);
     }, VOTE_DELAY);
   },
-  async step(k) {
+  async step(k,dragFrom=null) {
     if (!game.user.isGM || this._stepping || this.planning || this.event || this.rolling) return;
     const t = this.partyToken();
-    const from = this.partyHex();
+    const from = dragFrom ?? this.partyHex();
     if (!t || !from) return ui.notifications.warn('Defina o token do grupo no editor (ferramenta GRUPO).');
+    if(from===k || this.state().dg) return;
     this._stepping = true;
     clearTimeout(this._voteTimer);
     this.votes.clear();
@@ -811,20 +820,44 @@ export const Explore = {
       const before = this.clock();
       const heroes = this.heroes();
       const mods = travelMods(heroes);
-      const routeDie = Math.max(st.routeDie, this.dieOf(from), this.dieOf(k));
+      const progress=travelStep(st,transport(mods,st.transport).current.mult);
+      const routeDie = Math.max(this.dieOf(from),this.dieOf(k));
       const c = canvas.grid.getCenterPoint(parse(k));
-      await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 });
+      if(!dragFrom) await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 },{oscTravel:true});
+      this._tokenHex=k;
       const visited = [...st.visited.filter((v) => v !== k), k];
       const terr = TERRAINS[this.terrainOf(k)]?.label ?? '';
       const log = [...st.log, { d: before.day, p: before.per, txt: `→ ${terr}` }].slice(-40);
       const trail = st.trail.at(-1) === from ? st.trail : [from];
-      await this.save({ visited, log, routeDie, trail:[...trail,k].slice(-128) });
-      if(st.hoursPerHex>0) await game.time.advance((st.hoursPerHex / transport(mods,st.transport).current.mult) * HOUR);
-      this._emitPan(c, 1);
-      await this.arrive(k);
+      await this.save({visited,log,routeDie:progress.due?routeDie:Math.max(st.routeDie||0,routeDie),travelLeft:progress.travelLeft,trail:[...trail,k].slice(-128)});
+      try { await game.time.advance(progress.seconds); }
+      catch(err){console.warn('OtherSide | Relógio',err);ui.notifications.warn('O relógio não avançou. Confira o horário do mundo.');}
+      try { this._emitPan(c, 1); } catch(err){ console.warn('OtherSide | Câmera',err); }
+      if(progress.due) await this._testTravel(k,routeDie,true);
+      if(!this.event) await this.arrive(k);
+    } catch(err){
+      console.error('OtherSide | Movimento',err);
+      ui.notifications.error('Movimento · '+err.message);
     } finally {
       this._stepping = false;
     }
+  },
+  async _testTravel(k,die,automatic=false){
+    if(this.rolling || this.event || !game.user.isGM) return;
+    this.rolling=true;
+    try{
+      const heroes=this.heroes();
+      await this.travelRoll(die,travelMods(heroes),heroes,false,async roll=>{
+        if(!automatic || roll.kind || roll.cartoOk){
+          await this.openEvent(k,null,roll);
+          if(automatic && this.event?.roll===roll) this.event.arrival=k;
+        }
+        await this._logRoll(roll,false,!automatic);
+      });
+    }catch(err){
+      console.error('OtherSide | Viagem',err);
+      ui.notifications.error('Viagem · '+err.message);
+    }finally{this.rolling=false;}
   },
   async arrive(k,townsOnly=false) {
     if(!game.user.isGM || !k) return;
@@ -832,12 +865,22 @@ export const Explore = {
     if(!ct && this.terrainOf(k)==='assentamento'){
       ct={type:'assentamento',name:'Assentamento',level:null,ref:'',actors:[],note:'',once:false,done:false};
     }
-    if(!ct || (townsOnly && ct.type!=='assentamento')) return;
-    if(!ct.done || ['assentamento','npc'].includes(ct.type)) return this.openEvent(k,ct,null);
+    if(!ct && this.terrainOf(k)==='ruina') ct={type:'ruina',name:'Ruína',once:false};
+    if(!ct || (townsOnly && !['assentamento','ruina'].includes(ct.type))) return;
+    if(!ct.done || ['assentamento','ruina','npc'].includes(ct.type)) return this.openEvent(k,ct,null);
   },
-  async _logRoll(r, reroll = false) {
+  _notifyRoll({die,total,kind,reroll}){
+    if(!DICE.includes(die)||!Number.isInteger(total)||total<1||total>die) return;
+    this.lastTravel=(reroll?'Cartografia':'Viagem')+' d'+die+' → '+total+' · '+(kind==='perigo'?'Perigo':kind==='descoberta'?'Descoberta':'Sem incidentes');
+    globalThis.ui?.notifications?.info?.(this.lastTravel);
+    this.refresh();
+  },
+  async _logRoll(r, reroll = false, manual=false) {
+    const notice={s:canvas.scene.id,die:r.die,total:r.total,kind:r.kind,reroll};
+    Bus.emit('xtravel',notice);
+    this._notifyRoll(notice);
     const txt = `${reroll ? 'Cartografia' : 'Viagem'} d${r.die} → ${r.total} · ${r.kind ?? 'sem incidentes'}`;
-    try { await this.save({lastTravel:txt,routeDie:0, log:[...this.state().log,{...this._now(),txt}].slice(-40)});
+    try { await this.save({lastTravel:txt,routeDie:0,...(manual?{travelLeft:this.state().hexPerDay||2}:{}), log:[...this.state().log,{...this._now(),txt}].slice(-40)});
     } catch(err){
       console.warn("OtherSide | Diário",err);
       ui.notifications.warn("Viagem · Não foi possível salvar a rolagem no diário.");
@@ -889,6 +932,7 @@ export const Explore = {
     let sub = ct ? TYPES[ct.type] : kind === 'perigo' ? 'Como o grupo pode evitar o perigo?' : kind === 'descoberta' ? 'O que o grupo encontrou pelo caminho?' : 'O grupo pode seguir viagem.';
     if (ct?.type === 'assentamento') sub = Settlements.pub(ct).label;
     // 0.24.0: combate ligado sem fichas e sem cena = encontro gerado pelo terreno (o mestre confere antes)
+    if(kind==='ruina') sub='Acampamento nos ermos · o mestre avalia se há abrigo sem risco de ataque.';
     const genFight = ct?.type === 'combate' && !ct.actors?.length && !ct.ref;
     const canOpen = !!ct && !genFight && (!!ct.ref || (ct.type === 'combate' && ct.actors?.length));
     // 0.25.0: assentamento e NPC não abrem a cena sozinhos (o card é o lugar)
@@ -1161,7 +1205,7 @@ export const Explore = {
     const { k, ct } = e;
     const origin = canvas.scene;
     const log = [...this.state().log, { ...this._now(), txt: `Combate: ${[...new Set(enc.entries.map((x) => x.name))].join(', ')}` }].slice(-40);
-    await game.settings.set(MODULE_ID, 'exploreReturn', { scene: origin.id, k });
+    await game.settings.set(MODULE_ID, 'exploreReturn', { scene: origin.id, k, arrival:e.arrival??null });
     this.closeEvent();
     await this._startCombat({ type: 'combate', name: 'Encontro', actors, generated: true, place: enc.place, night: enc.night }, null, k);
     if (ct && ct.once !== false) await this.setContent(k, { ...ct, done: true }, origin);
@@ -1193,6 +1237,7 @@ export const Explore = {
     await this.travelRoll(e.roll.base,travelMods(heroes),heroes,true,async roll=>{
       await owner.setFlag(MODULE_ID,'camp',buffs(owner).filter(b=>b.key!=='map'));
       await this.openEvent(e.k,null,roll);
+      if(this.event) this.event.arrival=e.arrival;
       await this._logRoll(roll,true);
     });
   },
@@ -1287,6 +1332,7 @@ export const Explore = {
     await game.settings.set(MODULE_ID, 'exploreReturn', {});
     const t = this.partyToken();
     if (t) this._emitPan(t.center, 1);
+    if(ret.arrival && ret.arrival===this.partyHex()) await this.arrive(ret.arrival);
   },
   _now() {
     const c = this.clock();
@@ -1307,7 +1353,7 @@ export const Explore = {
     const next = dt + 6 * HOUR;
     await game.time.advance(next - dt);
     const log = [...st.log, { d: Math.floor(next / (24 * HOUR)) + 1, p: Math.floor((next % (24 * HOUR))/(6*HOUR)), txt: 'Descanso · 6 horas' }].slice(-40);
-    await this.save({ carto: false, log, routeDie: 0 }, scene);
+    await this.save({ carto: false, log, routeDie: 0, travelLeft:0 }, scene);
   },
 
   /* ------------------------------------------------------------ socket */
@@ -1324,6 +1370,8 @@ export const Explore = {
         this.votes.clear();
         this.countdown = null;
         return this.refresh(true);
+      case 'xtravel':
+        return this._notifyRoll(msg);
       case 'xevent':
         return this._showEvent(msg);
       case 'xclose':
@@ -1364,13 +1412,20 @@ export const Explore = {
     if (a === 'battle' && gm) return this.battleDialog();
     if (a === 'lock' && gm) return this.save({ locked: !this.state().locked });
     if (a === 'period' && gm) return this.advance(6);
+    if(a==='ruin-camp' && gm && this.event?.kind==='ruina'){
+      this.closeEvent();
+      return Hooks.callAll(`${MODULE_ID}.interlude`, 'ermos');
+    }
     if (a === 'rest' && gm) {
+      if(this.event?.kind==='ruina') this.closeEvent();
+      if(this.event?.roll) return ui.notifications.info('Conclua o teste de viagem antes de acampar.');
       const k=this.partyHex();
       if(k && (this.content(k)?.type==='assentamento'||this.terrainOf(k)==='assentamento')) return this.arrive(k,true);
       return Hooks.callAll(`${MODULE_ID}.interlude`, 'ermos');
     }
     if (a === 'interlude' && gm) return Hooks.call(`${MODULE_ID}.interlude`, this.partyHex() && this.terrainOf(this.partyHex()) === 'assentamento' ? 'assentamento' : 'ermos');
-    if (a === 'roll' && gm && !this.event && !this.rolling) {
+    if (a === "roll" && gm) {
+      if(this.event || this.rolling) return ui.notifications.info("Conclua o evento atual antes de rolar outra viagem.");
       if (!this.partyHex()) return ui.notifications.warn('Defina o grupo no mapa antes de viajar.');
       this.planning = !this.planning;
       return this.refresh();
@@ -1379,28 +1434,13 @@ export const Explore = {
       const die = Number(b.dataset.v);
       const here = this.partyHex();
       if (!here || !DICE.includes(die)) return;
-      this.rolling = true;
-      try {
-        const heroes = this.heroes();
-        await this.travelRoll(die,travelMods(heroes),heroes,false,async roll=>{
-          await this.openEvent(here,null,roll);
-          await this._logRoll(roll);
-        });
-      } catch(err){
-        console.error('OtherSide | Viagem',err);
-        ui.notifications.error('Viagem · '+err.message);
-      } finally { this.rolling = false; }
-      return;
+      return this._testTravel(here,die);
     }
     if(a==='situation' && gm && this.event?.roll?.kind){
       const event=this.event;
-      const prompts=event.kind==='perigo' ?
-        ['O caminho cede. Como o grupo chega ao outro lado?', 'Algo segue o grupo. Como despistá-lo?', 'Uma passagem está bloqueada. Qual é o preço do desvio?', 'O terreno põe as provisões em risco. O que pode ser salvo?'] :
-        ['Um ponto alto revela uma rota desconhecida.', 'Há vestígios de um acampamento recente.', 'Uma inscrição indica um local próximo.', 'Um viajante oferece uma informação em troca de ajuda.'];
-      // Inspiração narrativa, sem modificar o teste de viagem.
-      const die=await new (globalThis.foundry?.dice?.Roll ?? globalThis.Roll)('1d4').evaluate();
+      const die=await new (globalThis.foundry?.dice?.Roll ?? globalThis.Roll)('1d20').evaluate();
       if(this.event!==event) return;
-      event.idea=prompts[die.total-1];
+      event.idea=travelIdea(event.kind,die.total);
       return this.refresh();
     }
     if(a==='share-idea' && gm && this.event?.idea){
@@ -1424,7 +1464,12 @@ export const Explore = {
       Bus.emit('xevent', this._bare());
       return this.refresh();
     }
-    if (a === 'close') return this.closeEvent(gm);
+    if(a==='close'){
+      const arrival=this.event?.arrival;
+      this.closeEvent(gm);
+      if(gm && arrival) return this.arrive(arrival);
+      return;
+    }
     if (a === 'carto' && gm && !this.rolling && this.event?.roll?.cartoOk) {
       this.rolling = true;
       try { await this.rerollCarto(b.dataset.v); } finally { this.rolling = false; }
@@ -1494,7 +1539,9 @@ export const Explore = {
       mods.discoverBy ? `<div><b class="c2">Caçador de Tesouros</b> · ${esc(mods.discoverBy)} · descoberta 1–${mods.discover}</div>` : '',
       mods.resourceful.length ? `<div><b class="c1">Prático</b> · ${mods.resourceful.map((r) => esc(r.actor.name)).join(', ')} · +PI</div>` : '',
       mods.cartography.length ? `<div><b class="c3">Cartografia</b> · ${esc(mods.cartography[0])} · pode rolar de novo</div>` : '',
-      `<label class="osc-transport">Horas por hexágono a pé<input data-hex-hours type="number" min="0" step="any" value="${st.hoursPerHex||''}" placeholder="Tempo manual"></label>`,
+      `<label class="osc-transport">Horas por hexágono a pé<input data-hex-hours type="number" min="0.01" step="any" value="${st.hoursPerHex||6}"></label>
+       <label class="osc-transport">Hexágonos por dia a pé<input data-day-hex type="number" min="1" step="1" value="${st.hexPerDay||2}"></label>
+       <div>${st.travelLeft>0?'Até o próximo teste · '+Number(st.travelLeft.toFixed(2))+' hex. a pé':'Teste no próximo passo'}</div>`,
       `<label class="osc-transport">Deslocamento<select data-transport>${mode.choices.map(v=>`<option value="${esc(v.id)}" ${v.id===mode.current.id?'selected':''}>${esc(v.label)} · ×${v.mult}</option>`).join('')}</select></label>`,
     ].join('');
     const log = st.log.slice(-4).reverse().map((l) => `<div><span>D${l.d} ${PERIODS[l.p]?.slice(0, 5) ?? ''}</span> ${esc(l.txt)}</div>`).join('') || '<div class="dim">nada ainda</div>';
@@ -1524,6 +1571,7 @@ export const Explore = {
         <div class="osc-xev-sub">${esc(e.sub ?? '')}${e.auto ? ` · abrindo em <span data-cd="ev">${left}</span> s` : ''}</div>
         ${e.grimoire?.length ? `<div class="osc-xev-sub">Grimório Misterioso (${esc(e.grimoire.join(', '))}): pode fazer uma pergunta ao mestre</div>` : ''}
         ${gm ? `<div class="osc-xev-btns">
+          ${e.kind==='ruina'?'<button class="osc-xb hot" data-x="ruin-camp">Acampar nos ermos</button>':''}
           ${this.event.canOpen ? '<button class="osc-xb hot" data-x="open">ABRIR CENA</button>' : ''}
           ${e.auto ? '<button class="osc-xb" data-x="hold">SEGURAR</button>' : ''}
           ${this.event.roll?.cartoOk ? heroes.filter(h=>buffs(h).some(b=>b.key==='map')).map(h=>`<button class="osc-xb" data-x="carto" data-v="${h.id}">CARTOGRAFIA · ${esc(h.name)} · ROLAR DE NOVO</button>`).join('') : ''}
@@ -1533,11 +1581,11 @@ export const Explore = {
         ${gm && this.event.ct?.type === 'assentamento' ? Settlements.gmHtml(this.event.ct, this.partyToken()?.actor, this.heroes()) : ''}
         ${gm && (this.event.ct?.type === 'assentamento' || this.event.ct?.type === 'npc') ? `<details class="osc-town-npcs"><summary>Moradores</summary>${NpcGen.gmHtml(this.event.ct.npcs)}</details>` : ''}
         ${!gm && e.pub ? `${Settlements.pubHtml(e.pub.set,!isStreamUser())}${NpcGen.pubHtml(e.pub.npcs)}` : ''}
-        ${gm && e.roll?.kind ? `<div class="osc-xev-btns"><button class="osc-xb" data-x="situation">Sortear ideia narrativa</button><button class="osc-xb" data-x="travel-tools">${e.expanded ? 'RECOLHER' : e.kind === 'perigo' ? 'TESTE E CONSEQUÊNCIAS' : 'RECOMPENSAS'}</button></div>` : ''}
+        ${gm && e.roll?.kind ? `<div class="osc-xev-btns"><button class="osc-xb" data-x="situation">Sortear situação · d20</button><button class="osc-xb" data-x="travel-tools">${e.expanded ? 'RECOLHER' : e.kind === 'perigo' ? 'TESTE E CONSEQUÊNCIAS' : 'RECOMPENSAS'}</button></div>` : ''}
         ${gm && e.idea ? `<div class="osc-xev-note"><b>Só para o mestre</b> · ${esc(e.idea)} <button class="osc-xb" data-x="share-idea">Revelar</button></div>` : ''}
         ${gm && e.expanded && this.event.te ? TravelEvents.html(this.event.te, this.heroes(), this._teTables ?? []) : ''}
         ${gm && this.event.enc ? Encounters.html(this.event.enc, TERRAINS[this.event.enc.place]?.label ?? 'Masmorra') : ''}
-        ${gm && !this.event.enc && e.kind === 'combate' && !this.event.canOpen ? '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">PREPARAR ENCONTRO</button></div>' : ''}
+        ${gm && !this.event.enc && ['combate','perigo'].includes(e.kind) && !this.event.canOpen ? '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">PREPARAR COMBATE</button></div>' : ''}
       </div>`;
     }
     // 0.26.0: masmorra em andamento ocupa o lugar do card (quando não há outro card aberto)
