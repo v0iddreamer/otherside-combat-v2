@@ -6,14 +6,13 @@
  *   fica num diário só do mestre, que os jogadores não recebem.
  * - Névoa própria: o grupo vê o hexágono onde está, os vizinhos e o que já visitou.
  * - Jogadores votam no vizinho; maioria move o token do grupo em 3 s. O mestre desempata clicando.
- * - Cada hexágono = 6 h (um período). Teste de Viagem no 1º passo de cada dia, rolado pelo mestre,
- *   com os poderes dos heróis aplicados. Hexágono com conteúdo: zoom, card e a cena abre sozinha.
+ * - Cada hexágono = 6 h (um período). O mestre decide quando testar a Viagem,
+ *   com os poderes dos heróis aplicados. Hexágono com conteúdo: a cena só abre por escolha do mestre.
  * Quem escreve em documentos é sempre o cliente do mestre; os outros só pedem pelo socket.
  */
 import { Shell } from './features/shell/shell.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
-import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, hazardDamage } from './explore-travel.mjs';
-import { ideaTable, HAZARD_RULE, DISCOVERY_RULE } from './explore-tables.mjs';
+import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie } from './explore-travel.mjs';
 import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { Encounters, DUNGEON, diffForDie } from './features/encounters/encounter.mjs';
@@ -35,7 +34,7 @@ const TYPES = {
   local: 'Local / descoberta',
 };
 const VOTE_DELAY = 3000;
-const AUTO_OPEN = 4000;
+
 
 const keyOf = (o) => `${o.i},${o.j}`;
 const parse = (k) => {
@@ -174,7 +173,7 @@ export const Explore = {
       party: s.party ?? null,
       t0: Number.isFinite(s.t0) ? s.t0 : 0,
       lastDay: s.lastDay ?? 0,
-      legs: Number(s.legs) || 0, // hexágonos andados desde o último teste (2 = 1 dia de Viagem)
+      routeDie: Number(s.routeDie) || 0,
       carto: !!s.carto,
       locked: !!s.locked,
       log: Array.isArray(s.log) ? s.log : [],
@@ -690,7 +689,7 @@ export const Explore = {
   _clickHex(k) {
     const here = this.partyHex();
     const st = this.state();
-    if (!here || st.locked || this.event || st.dg) return;
+    if (!here || st.locked || this.event || this.planning || this.rolling || st.dg) return;
     if (!this.neighbors(here).includes(k)) return;
     if (game.user.isGM) return this.step(k); // mestre desempata / força
     if (isStreamUser()) return;
@@ -729,7 +728,7 @@ export const Explore = {
     if (win) this._voteTimer = setTimeout(() => this.step(win), VOTE_DELAY);
   },
   async step(k) {
-    if (!game.user.isGM || this._stepping) return;
+    if (!game.user.isGM || this._stepping || this.planning || this.event || this.rolling) return;
     const t = this.partyToken();
     const from = this.partyHex();
     if (!t || !from) return ui.notifications.warn('Defina o token do grupo no editor (ferramenta GRUPO).');
@@ -743,16 +742,13 @@ export const Explore = {
       const before = this.clock();
       const heroes = this.heroes();
       const mods = travelMods(heroes);
-      // 0.23.6: teste de Viagem a cada dia de Viagem = 2 hexágonos (no 1º passo de cada par), não por dia do calendário
-      let roll = null;
-      if (st.legs % 2 === 0) roll = await this.travelRoll(Math.max(this.dieOf(from), this.dieOf(k)), mods, heroes);
+      const routeDie = Math.max(st.routeDie, this.dieOf(from), this.dieOf(k));
       const c = canvas.grid.getCenterPoint(parse(k));
       await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 });
       const visited = [...st.visited.filter((v) => v !== k), k];
       const terr = TERRAINS[this.terrainOf(k)]?.label ?? '';
       const log = [...st.log, { d: before.day, p: before.per, txt: `→ ${terr}` }].slice(-40);
-      if (roll) log.push({ d: before.day, p: before.per, txt: `Viagem d${roll.die} → ${roll.total}${roll.kind ? ` · ${roll.kind === 'perigo' ? 'PERIGO' : 'DESCOBERTA'}` : ''}` });
-      await this.save({ visited, log: log.slice(-40), legs: (st.legs + 1) % 2 });
+      await this.save({ visited, log, routeDie });
       await game.time.advance((6 / Math.max(1, mods.mult)) * HOUR);
       this._emitPan(c, 1);
       const after = this.clock();
@@ -762,8 +758,7 @@ export const Explore = {
       // evento do hexágono
       let ct = this.content(k);
       const place = ct?.type === 'assentamento' || ct?.type === 'npc';
-      if (ct && (!ct.done || place)) return this.openEvent(k, ct, roll);
-      if (roll?.kind) return this.openEvent(k, null, roll);
+      if (ct && (!ct.done || place)) return this.openEvent(k, ct, null);
       // 0.25.0: hexágono pintado como Assentamento abre o card do lugar mesmo sem conteúdo ligado
       if (!ct && this.terrainOf(k) === 'assentamento') {
         ct = { type: 'assentamento', name: 'Assentamento', level: 2, ref: '', actors: [], note: '', once: false, done: false };
@@ -773,6 +768,10 @@ export const Explore = {
     } finally {
       this._stepping = false;
     }
+  },
+  async _logRoll(r, reroll = false) {
+    const txt = `${reroll ? 'Cartografia' : 'Viagem'} d${r.die} → ${r.total} · ${r.kind ?? 'sem incidentes'}`;
+    await this.save({routeDie:0, log:[...this.state().log,{...this._now(),txt}].slice(-40)});
   },
   async travelRoll(baseDie, mods, heroes, reroll = false) {
     const die = finalDie(baseDie, mods);
@@ -785,7 +784,7 @@ export const Explore = {
     if (mods.multBy) notes.push(`${esc(mods.multBy)}: ×${mods.mult} de distância`);
     if (reroll) notes.push('Cartografia: rolagem refeita, vale a nova');
     // Prático: recupera NP Pontos de Inventário depois de cada teste de Viagem
-    for (const { actor, level } of mods.resourceful) {
+    for (const { actor, level } of reroll ? [] : mods.resourceful) {
       const ip = actor.system?.resources?.ip;
       if (!ip) continue;
       const v = Math.min(Number(ip.max ?? 0), Number(ip.value ?? 0) + level);
@@ -795,12 +794,11 @@ export const Explore = {
       }
     }
     for (const ck of mods.cook) notes.push(`Cozinheiro Viajante (${esc(ck.name)}): +${ck.level * 2} ingredientes (com Culinária)`);
-    const level = Math.max(1, ...heroes.map((a) => Number(a.system?.level?.value ?? 1)));
-    const dmg = hazardDamage(level);
+
     const head = kind === 'perigo' ? 'PERIGO!' : kind === 'descoberta' ? 'DESCOBERTA!' : 'SEM INCIDENTES';
     await r.toMessage({
       speaker: { alias: 'Teste de Viagem' },
-      flavor: `<div class="osc-exp-chat"><b>${head}</b> · ${THREAT[die] ?? ''} d${die}${notes.length ? `<ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}${kind === 'perigo' ? `<p>Dano de perigo (nível ${level}): ${dmg.join(' / ')}</p>` : ''}</div>`,
+      flavor: `<div class="osc-exp-chat"><b>${head}</b> · ${THREAT[die] ?? ''} d${die}${notes.length ? `<ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}</div>`,
     });
     return { die, base: baseDie, total, kind, cartoOk: mods.cartography.length > 0 && !this.state().carto, grimoire: mods.grimoire };
   },
@@ -808,9 +806,9 @@ export const Explore = {
   /* ------------------------------------------------------------ evento e cena */
   async openEvent(k, ct, roll) {
     const kind = ct ? ct.type : roll?.kind;
-    const title = ct ? ct.name : roll?.kind === 'perigo' ? 'PERIGO!' : 'DESCOBERTA!';
-    const top = ct ? (roll?.kind === 'perigo' ? 'PERIGO!' : ct.type === 'assentamento' ? 'VOCÊS CHEGARAM A' : 'VOCÊS ENCONTRARAM') : roll?.kind === 'perigo' ? `TESTE DE VIAGEM d${roll.die} → ${roll.total}` : `TESTE DE VIAGEM d${roll.die} → ${roll.total}`;
-    let sub = ct ? TYPES[ct.type] : 'o mestre descreve o que acontece';
+    const title = ct ? ct.name : kind === 'perigo' ? 'PERIGO' : kind === 'descoberta' ? 'DESCOBERTA' : 'SEM INCIDENTES';
+    const top = ct ? (ct.type === 'assentamento' ? 'VOCÊS CHEGARAM A' : 'VOCÊS ENCONTRARAM') : `VIAGEM · d${roll.die} → ${roll.total}`;
+    let sub = ct ? TYPES[ct.type] : kind === 'perigo' ? 'Como o grupo pode evitar o perigo?' : kind === 'descoberta' ? 'O que o grupo encontrou pelo caminho?' : 'O grupo pode seguir viagem.';
     if (ct?.type === 'assentamento') sub = `Nível ${levelOf(ct)} · ${Settlements.LEVELS[levelOf(ct)].label}`;
     // 0.24.0: combate ligado sem fichas e sem cena = encontro gerado pelo terreno (o mestre confere antes)
     const genFight = ct?.type === 'combate' && !ct.actors?.length && !ct.ref;
@@ -818,18 +816,14 @@ export const Explore = {
     // 0.25.0: assentamento e NPC não abrem a cena sozinhos (o card é o lugar)
     const place = ct?.type === 'assentamento' || ct?.type === 'npc';
     if (place && game.user.isGM) ct = await this._ensureNpcs(k, ct);
-    const ev = { t: 'xevent', s: canvas.scene.id, k, kind, title, top, sub, auto: canOpen && !place && ct?.type !== 'masmorra' ? Date.now() + AUTO_OPEN : 0, grimoire: roll?.grimoire ?? [], pub: place ? this._pub(ct) : null };
-    // 0.23.7: sem conteúdo ligado, o mestre recebe uma sugestão das tabelas de perigo/descoberta (só ele vê)
-    const idea = !ct && (kind === 'perigo' || kind === 'descoberta') ? await this._rollIdea(kind) : null;
-    // 0.24.0: perigo e descoberta sem conteúdo ganham as ações do mestre (teste em grupo, dano, recompensa)
-    const te = !ct && (kind === 'perigo' || kind === 'descoberta') ? TravelEvents.fresh(kind, this.heroes()) : null;
-    if (te?.kind === 'descoberta') this._teTables = await TravelEvents.tables();
-    this.event = { ...ev, ct, roll, canOpen, idea, enc: null, te };
+    const ev = { t: 'xevent', s: canvas.scene.id, k, kind, title, top, sub, auto: 0, grimoire: roll?.grimoire ?? [], pub: place ? this._pub(ct) : null };
+    this.planning = false;
+    this.event = { ...ev, ct, roll, canOpen, enc:null, te:null };
     Bus.emit(ev.t, ev);
     this._showEvent(ev);
-    if (genFight && game.user.isGM) await this._buildEnc();
+
     clearTimeout(this._autoTimer);
-    if (ev.auto) this._autoTimer = setTimeout(() => this.openScene(), AUTO_OPEN);
+
   },
 
   /* ------------------------------------------------------------ 0.26.0: masmorra por cenas */
@@ -1002,7 +996,7 @@ export const Explore = {
     this.refresh();
   },
   _bare() {
-    return { ...this.event, ct: undefined, roll: undefined, idea: undefined, enc: undefined, te: undefined };
+    return { ...this.event, ct: undefined, roll: undefined, enc: undefined, te: undefined };
   },
   async _placeAction(a, b) {
     const e = this.event;
@@ -1046,46 +1040,6 @@ export const Explore = {
   },
   async _log(txt) {
     await this.save({ log: [...this.state().log, { ...this._now(), txt }].slice(-40) });
-  },
-  async _rollIdea(kind, n = null) {
-    const rows = ideaTable(kind);
-    if (!n) n = (await new Roll('1d20').evaluate()).total;
-    const row = rows[n - 1] ?? rows[0];
-    const heroes = this.heroes();
-    const level = Math.max(1, ...heroes.map((a) => Number(a.system?.level?.value ?? 1)));
-    return { kind, n, title: row.title, text: row.text, level, dmg: kind === 'perigo' ? hazardDamage(level) : null };
-  },
-  async _pickIdea() {
-    const kind = this.event?.idea?.kind;
-    if (!kind) return;
-    const rows = ideaTable(kind);
-    const DialogV2 = foundry.applications.api.DialogV2;
-    const list = rows.map((r, i) => `<button type="button" class="osc-xidea-pick" data-n="${i + 1}"><b>${i + 1}</b> ${esc(r.title)}<span>${esc(r.text)}</span></button>`).join('');
-    let n = null;
-    await DialogV2.wait({
-      window: { title: kind === 'perigo' ? 'Perigos de Viagem (d20)' : 'Descobertas de Viagem (d20)' },
-      position: { width: 560 },
-      content: `<div class="osc-xidea-list">${list}</div>`,
-      buttons: [{ action: 'cancel', label: 'Cancelar', callback: () => null }],
-      render: (_ev, dlg) => {
-        const el = dlg?.element ?? _ev?.target?.element;
-        el?.querySelectorAll('.osc-xidea-pick').forEach((b) => b.addEventListener('click', () => {
-          n = Number(b.dataset.n);
-          dlg.close();
-        }));
-      },
-    }).catch((err) => quiet('explore: lista de sugestões', err));
-    if (!n || !this.event?.idea) return;
-    this.event = { ...this.event, idea: await this._rollIdea(kind, n) };
-    this.refresh();
-  },
-  _showIdea() {
-    const i = this.event?.idea;
-    if (!i || !game.user.isGM) return;
-    this.event = { ...this.event, title: i.title, sub: i.text, idea: { ...i, shown: true } };
-    const { ct: _c, roll: _r, idea: _i, enc: _n, te: _t, ...pub } = this.event;
-    Bus.emit('xevent', pub);
-    this.refresh();
   },
   async _teAction(a, b) {
     const te = TravelEvents.read(this.root, this._te());
@@ -1165,7 +1119,8 @@ export const Explore = {
     const roll = await this.travelRoll(e.roll.base, travelMods(heroes), heroes, true);
     this.closeEvent();
     if (e.ct) return this.openEvent(e.k, e.ct, roll);
-    if (roll.kind) return this.openEvent(e.k, null, roll);
+    await this._logRoll(roll, true);
+    return this.openEvent(e.k, null, roll);
   },
   async openScene() {
     const e = this.event;
@@ -1277,7 +1232,7 @@ export const Explore = {
     const next = Math.ceil((dt + 1) / (24 * HOUR)) * 24 * HOUR;
     await game.time.advance(next - dt);
     const log = [...st.log, { d: Math.floor(next / (24 * HOUR)) + 1, p: 0, txt: 'Descanso: começa um novo dia' }].slice(-40);
-    await this.save({ carto: false, log, legs: 0 }, scene);
+    await this.save({ carto: false, log, routeDie: 0 }, scene);
   },
 
   /* ------------------------------------------------------------ socket */
@@ -1333,11 +1288,33 @@ export const Explore = {
     if (a === 'period' && gm) return this.advance(6);
     if (a === 'rest' && gm) return Hooks.callAll(`${MODULE_ID}.interlude`, 'ermos');
     if (a === 'interlude' && gm) return Hooks.call(`${MODULE_ID}.interlude`, this.partyHex() && this.terrainOf(this.partyHex()) === 'assentamento' ? 'assentamento' : 'ermos');
-    if (a === 'roll' && gm) {
-      const here = this.partyHex();
-      const heroes = this.heroes();
-      if (here) return this.travelRoll(this.dieOf(here), travelMods(heroes), heroes).then((r) => this.save({ legs: 1 }).then(() => (r.kind ? this.openEvent(here, null, r) : null)));
+    if (a === 'roll' && gm && !this.event && !this.rolling) {
+      if (!this.partyHex()) return ui.notifications.warn('Defina o grupo no mapa antes de viajar.');
+      this.planning = !this.planning;
+      return this.refresh();
     }
+    if (a === 'travel-die' && gm && this.planning && !this.event && !this.rolling) {
+      const die = Number(b.dataset.v);
+      const here = this.partyHex();
+      if (!here || !DICE.includes(die)) return;
+      this.rolling = true;
+      try {
+        const heroes = this.heroes();
+        const roll = await this.travelRoll(die,travelMods(heroes),heroes);
+        this.planning = false;
+        await this._logRoll(roll);
+        await this.openEvent(here,null,roll);
+      } finally { this.rolling = false; }
+      return;
+    }
+    if (a === 'travel-tools' && gm && this.event?.roll?.kind) {
+      const event = this.event;
+      if (event.kind === 'descoberta') this._teTables = await TravelEvents.tables();
+      event.te ??= TravelEvents.fresh(event.kind,this.heroes());
+      event.expanded = !event.expanded;
+      return this.refresh();
+    }
+    if (a === 'cancel-plan' && gm) { this.planning = false; return this.refresh(); }
     if (a === 'open' && gm) return this.openScene();
     if (a === 'hold' && gm) {
       clearTimeout(this._autoTimer);
@@ -1346,14 +1323,11 @@ export const Explore = {
       return this.refresh();
     }
     if (a === 'close') return this.closeEvent(gm);
-    if (a === 'carto' && gm) return this.rerollCarto();
-    if (a === 'idea-re' && gm && this.event?.idea) {
-      return this._rollIdea(this.event.idea.kind).then((idea) => {
-        this.event = { ...this.event, idea };
-        this.refresh();
-      });
+    if (a === 'carto' && gm && !this.rolling && this.event?.roll?.cartoOk && !this.state().carto) {
+      this.rolling = true;
+      try { await this.rerollCarto(); } finally { this.rolling = false; }
+      return;
     }
-    if (a === 'idea-list' && gm) return this._pickIdea();
     if ((a === 'enc-new' || a === 'enc-re') && gm) return this._buildEnc();
     if (a === 'enc-diff' && gm) return this._buildEnc({ diff: b.dataset.v });
     if (a === 'enc-place' && gm) return this._buildEnc({ place: this.event?.enc?.place === DUNGEON ? this.terrainOf(this.event.k) : DUNGEON });
@@ -1369,26 +1343,9 @@ export const Explore = {
     if (a.startsWith('dg-') && gm) return this._dgAction(a, b);
     if ((a.startsWith('set-') || a.startsWith('npc-')) && gm && this.event?.ct) return this._placeAction(a, b);
     if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places());
-    if (a === 'idea-show' && gm) return this._showIdea();
     if (a === 'back' && gm) return this.goBack();
   },
 
-  _ideaHtml(i) {
-    const rule = i.kind === 'perigo' ? HAZARD_RULE : DISCOVERY_RULE;
-    const dmg = i.dmg ? `<div class="osc-xidea-dmg">DANO (nível ${i.level}) · fraco ${i.dmg[0]} · forte ${i.dmg[1]} · intenso ${i.dmg[2]}</div>` : '';
-    return `<div class="osc-xidea">
-      <div class="osc-xk">SÓ VOCÊ VÊ · SUGESTÃO d20 → ${i.n}</div>
-      <div class="osc-xidea-t">${esc(i.title)}</div>
-      <div class="osc-xidea-p">${esc(i.text)}</div>
-      ${dmg}
-      <div class="osc-xidea-r">${esc(rule)}</div>
-      <div class="osc-xev-btns">
-        <button class="osc-xb sm" data-x="idea-re">OUTRA</button>
-        <button class="osc-xb sm" data-x="idea-list">ESCOLHER DA LISTA</button>
-        ${i.shown ? '' : '<button class="osc-xb sm" data-x="idea-show">MOSTRAR AOS JOGADORES</button>'}
-      </div>
-    </div>`;
-  },
   refresh(redraw = false) {
     if (!this.root) return;
     Shell.refresh();
@@ -1425,10 +1382,10 @@ export const Explore = {
     const heroes = this.heroes();
     const mods = travelMods(heroes);
     const base = here ? this.dieOf(here) : 8;
-    const fin = finalDie(base, mods);
+    const fin = finalDie(Math.max(st.routeDie,base), mods);
     const pips = PERIODS.map((p, i) => `<span class="osc-xpip ${i === clk.per ? 'on' : i < clk.per ? 'past' : ''}"><i></i>${p.slice(0, 7)}</span>`).join('');
     const sun = clk.per <= 1 ? '☀' : '☾';
-    const nextTest = st.legs % 2 === 0 ? 'NO PRÓXIMO PASSO' : 'DAQUI A 2 PASSOS';
+    const suggested = Math.max(st.routeDie,base);
     const modsHtml = [
       mods.stepDown ? `<div><b class="c1">Viajante Experiente</b> · ${esc(mods.stepDown)} · dado −1</div>` : '',
       mods.discoverBy ? `<div><b class="c2">Caçador de Tesouros</b> · ${esc(mods.discoverBy)} · descoberta 1–${mods.discover}</div>` : '',
@@ -1469,13 +1426,20 @@ export const Explore = {
         ${gm && this.event.ct?.type === 'assentamento' ? Settlements.gmHtml(this.event.ct, this.partyToken()?.actor, this.heroes()) : ''}
         ${gm && (this.event.ct?.type === 'assentamento' || this.event.ct?.type === 'npc') ? NpcGen.gmHtml(this.event.ct.npcs) : ''}
         ${!gm && e.pub ? `${Settlements.pubHtml(e.pub.set)}${NpcGen.pubHtml(e.pub.npcs)}` : ''}
-        ${gm && this.event.idea ? this._ideaHtml(this.event.idea) : ''}
-        ${gm && this.event.te ? TravelEvents.html(this.event.te, this.heroes(), this._teTables ?? []) : ''}
+        ${gm && e.roll?.kind ? `<div class="osc-xev-btns"><button class="osc-xb" data-x="travel-tools">${e.expanded ? 'RECOLHER' : e.kind === 'perigo' ? 'TESTE E CONSEQUÊNCIAS' : 'RECOMPENSAS'}</button></div>` : ''}
+        ${gm && e.expanded && this.event.te ? TravelEvents.html(this.event.te, this.heroes(), this._teTables ?? []) : ''}
         ${gm && this.event.enc ? Encounters.html(this.event.enc, TERRAINS[this.event.enc.place]?.label ?? 'Masmorra') : ''}
-        ${gm && !this.event.enc && (e.kind === 'perigo' || e.kind === 'combate') && !this.event.canOpen ? '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">GERAR COMBATE</button></div>' : ''}
+        ${gm && !this.event.enc && e.kind === 'combate' && !this.event.canOpen ? '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">PREPARAR ENCONTRO</button></div>' : ''}
       </div>`;
     }
     // 0.26.0: masmorra em andamento ocupa o lugar do card (quando não há outro card aberto)
+    if (!ev && gm && this.planning && !st.dg) {
+      ev = `<div class="osc-xev"><div class="osc-xev-band">VIAGEM · AMEAÇA DO DIA</div>
+        <div class="osc-xev-sub">Escolha a ameaça para rolar. Maior ameaça do trecho percorrido · d${suggested}</div>
+        <div class="osc-xev-btns">${DICE.map(d => `<button class="osc-xb ${d === suggested ? 'hot' : ''}" data-x="travel-die" data-v="${d}">${THREAT[d]} · d${d}${d !== finalDie(d,mods) ? ' → d'+finalDie(d,mods) : ''}</button>`).join('')}</div>
+        <div class="osc-xev-sub">Até ${mods.discover} · descoberta　 6+ · perigo</div>
+        <div class="osc-xev-btns"><button class="osc-xb" data-x="cancel-plan">VOLTAR</button></div></div>`;
+    }
     if (!ev && st.dg) {
       const d = gm ? this._dgCt() : null;
       ev = d ? Dungeons.gmHtml(d.dg, d.ct.name, this._dgRoomExtra(d.dg), d.dg.rooms[d.dg.cur]?.kind === 'tesouro' || d.dg.rooms[d.dg.cur]?.kind === 'foco' ? this._dgReward() : '') : Dungeons.pubHtml(st.dg);
@@ -1519,8 +1483,8 @@ export const Explore = {
           <div class="osc-xpn">
             <div class="osc-xk">HEXÁGONO ATUAL</div>
             <div class="osc-xterr">${terr ? `${esc(terr.label).toUpperCase()} · ${THREAT[base] ?? ''}` : 'SEM GRUPO NO MAPA'}</div>
-            <div class="osc-xk">TESTE DE VIAGEM · ${nextTest}</div>
-            <div class="osc-xdie">${fin !== base ? `<s>d${base}</s> → ` : ''}<b>d${fin}</b></div>
+            <div class="osc-xk">AMEAÇA DO TRECHO</div>
+            <div class="osc-xdie">${fin !== suggested ? `<s>d${suggested}</s> → ` : ''}<b>d${fin}</b></div>
             <div class="osc-xmods">${modsHtml || '<div class="dim">nenhum poder de viagem no grupo</div>'}</div>
           </div>
           ${editor || `<details class="osc-xpn osc-xlogbox"${this._logOpen ? ' open' : ''}>

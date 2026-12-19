@@ -1,3 +1,4 @@
+import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
 import { registerSettings } from './settings.mjs';
@@ -73,6 +74,7 @@ Hooks.once('ready', () => {
   Hooks.on('canvasReady', frameStage);
   Hooks.on("canvasReady", hideFoundryNumbers);
   Stage.init();
+  initBattleStats();
   CutIn.init();
   setAnchorProvider((actor) => Stage.screenAnchor(actor));
   initAzureBridge();

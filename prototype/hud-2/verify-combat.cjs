@@ -215,6 +215,45 @@ async function run() {
  assert.equal(await page.locator('.osc-ap').isVisible(),false);
  await page.evaluate(()=>attack('critical',['hit'],true));
  assert.equal(await page.locator('.osc-ap').isVisible(),false);
+ await page.evaluate(()=>{
+   config.hud2Theme='arcade';game.combat.isTurnStarted=false;game.combat.combatant=null;
+   test.Stage.armed={id:'0',until:Date.now()+4000};test.Stage.render();
+ });
+ const armed=page.locator('.osc-card-tab.is-armed').first();
+ assert.equal(await armed.textContent(),'AGIR?');
+ assert.ok(await armed.evaluate(el=>getComputedStyle(el).color!==getComputedStyle(el).backgroundColor));
+ await shot('agir');
+ await page.evaluate(async()=>{
+   const {CutIn}=await import('/scripts/cutin.mjs');
+   CutIn.init();
+   CutIn.play('hero',game.combat.combatants[0]);
+ });
+ await page.waitForTimeout(940);
+ await shot('banner');
+ await page.waitForTimeout(1400);
+ await page.evaluate(async()=>{
+   const {Explore}=await import('/scripts/explore.mjs');
+   window.travel=Explore;
+   game.combat=null;test.Stage.render();canvas.scene={id:'map',getFlag:()=>null};canvas.grid={getCenterPoint:()=>({x:0,y:0})};
+   canvas.animatePan=()=>{};canvas.stage={scale:{x:1}};
+   const root=document.createElement('div');root.className='osc-exp';document.querySelector('#osc-root').append(root);
+   Object.assign(Explore,{root,isMap:()=>true,heroes:()=>[],partyHex:()=>'1,1',terrainOf:()=>'campo',dieOf:()=>8,
+     state:()=>({routeDie:12,log:[]}),clock:()=>({day:2,per:0,label:'Manhã'}),save:async()=>{},_voters:()=>[]});
+   root.addEventListener('click',ev=>Explore._onClick(ev));
+   window.Roll=class {constructor(formula){window.lastRoll=formula;this.total=6}async evaluate(){return this}async toMessage(){}};
+   Explore._registerShell();test.Shell.render();
+   await Explore._onClick({target:{closest:()=>({dataset:{x:'roll'}})}});
+ });
+ assert.equal(await page.locator('[data-x="travel-die"]').count(),5);
+ await shot('travel');
+ await click('[data-x="travel-die"].hot');
+ assert.equal(await page.evaluate(()=>window.lastRoll),'1d12');
+ assert.equal(await page.locator('.osc-xev-title').textContent(),'PERIGO');
+ assert.equal(await page.locator('.osc-xidea,.osc-xte,[data-x="enc-new"]').count(),0);
+ await page.waitForTimeout(600);
+ await shot('danger');
+ await click('[data-x="travel-tools"]');
+ assert.equal(await page.locator('.osc-xte').count(),1);
  assert.deepEqual(errors,[]);
  console.log('Combate, ordem dos alvos, rolagem, três estilos, custos e chat OK');
  }finally{if(br)await br.close();srv.close();}

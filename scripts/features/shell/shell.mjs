@@ -225,7 +225,7 @@ export const Shell = {
       settings: 'M2 7h5m4 0h11M2 17h11m4 0h5M7 5h4v4H7zM13 15h4v4h-4z',
       start: 'M6 3l14 9-14 9z',
     }[it.act];
-    const icon = glyph && this.host.dataset.mode === 'combat' && ['azul','arcade'].includes(this.host.dataset.hud2Theme)
+    const icon = glyph && ['azul','arcade'].includes(this.host.dataset.hud2Theme)
       ? `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${glyph}"/></svg>` : '';
     return `<button type="button" class="${cls}"${data}${it.toggle ? ` aria-pressed="${it.on === true}"` : ''}${it.title ? ` title="${esc(it.title)}"` : ''}>${icon}${esc(it.label)}</button>`;
   },

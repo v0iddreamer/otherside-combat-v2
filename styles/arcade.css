@@ -187,7 +187,7 @@
 #osc-root[data-glitch="1"] .osc-rank.boss:not(.down) .osc-rank-line span {text-shadow:-1px 0 #ff2098,1px 0 #32cfff}
 
 /* Console do mestre */
-#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode="combat"] .osc-z3 {
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] .osc-z3 {
   --console:#bb98ff;
   padding:0 12px 12px;gap:6px;border:1px solid #695597;border-top:3px solid var(--console);
   background:linear-gradient(130deg,#976deb1c,transparent 60%),var(--panel-a);
@@ -293,7 +293,7 @@
   &.dense .boss:not(.supreme) {padding-block:8px}
 }
 /* Menus de combate com cabeçalho, ações e borda lateral. */
-#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode="combat"] {
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] {
   --console:#bb98ff;
   --console-head:repeating-linear-gradient(118deg,transparent 0 5px,#b29afa16 5px 8px),linear-gradient(110deg,#482f79,#201638);
   & .osc-z3 .osc-z3-head {background:var(--console-head)}
@@ -603,4 +603,80 @@
   & .osc-cmd:is(:hover,:focus-visible) span :is(.osc-ico,.osc-cmd-label) {color:inherit}
   & .osc-cmd.is-dim:not(:hover) span {color:#c7bed0;background:var(--panel-a);border-color:var(--turn-fill)}
   & .osc-cmd.is-end:not(:hover) span {border-color:var(--gold);color:var(--gold)}
+}
+
+/* A mesma hierarquia visual acompanha o grupo em cada cena. */
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] {
+  & #osc-stage .osc-cards .osc-card.is-armed {
+    outline:2px solid var(--rim);overflow:visible;
+    & .osc-card-tab.is-armed {
+      color:#10091f;background:color-mix(in srgb,var(--rim) 55%,white);border-color:white;
+      font:italic 21px/1 var(--f-title);letter-spacing:1px;text-shadow:none;animation:none;
+    }
+  }
+  & .osc-z3 .osc-sb:is(.is-main,.is-on) {color:white;background:var(--console-head);border-left:3px solid var(--console)}
+  & .osc-z3 .osc-sb:is(:hover,:focus-visible) {background:var(--console);color:#10091f}
+  & .osc-z3 .osc-h2-actions {grid-template-columns:1fr}
+  & :is(.osc-z2 .osc-xpn,.osc-z4.osc-xev,.osc-camp section,.osc-z5.osc-xvote) {
+    background:linear-gradient(130deg,#976deb1c,transparent 60%),var(--panel-a);
+    border:1px solid #695597;border-top:3px solid var(--console);border-radius:0 0 14px 0;
+    box-shadow:4px 5px #05031799;color:#faf6ff;font:19px/1.15 var(--f-px);
+  }
+  & .osc-z2 .osc-xpn .osc-xk, & .osc-z4 .osc-xk {font:18px/1.15 var(--f-px);color:var(--console);letter-spacing:1.5px}
+  & .osc-z2 .osc-xpn .osc-xdie b {color:white;background:#482f79;border:0}
+  & .osc-camp section {padding:0 12px 12px}
+  & .osc-camp header, & .osc-z4 .osc-xev-band {
+    background:var(--console-head);padding:9px 12px;color:white;font:22px/1.1 var(--f-px);letter-spacing:1px;
+  }
+  & .osc-camp header {margin:0 -12px 10px}
+  & .osc-camp header strong {font:italic 24px/1 var(--f-title);color:white;text-transform:uppercase}
+  & .osc-camp :is(small,.osc-il-hint) {color:#d9d2ed;font:17px/1.1 var(--f-px)}
+  & .osc-camp .osc-il-hero {border-color:#695597}
+  & .osc-camp .osc-il-hero img {border-radius:0 0 8px 0;border-color:var(--console)}
+  & .osc-camp .osc-il-hero b {font:20px var(--f-title);color:white}
+  & .osc-z4 .osc-xev-title {font:italic 38px var(--f-title);text-shadow:2px 2px #53367c}
+  & .osc-z4 .osc-xev-sub {font:20px/1.1 var(--f-px);color:#e5def6}
+  & .osc-z4 .osc-xev-btns {padding:0 10px}
+  & .osc-z4.osc-xev button.osc-xb.hot {background:#d4bcff;color:#160f27;border-color:white}
+  & :is(.osc-camp section,.osc-xev,.osc-xed) :is(button.osc-xb,button[data-il],input,select) {
+    color:white;clip-path:none;transform:none;border:0;border-left:2px solid #9071cf;
+    background:#252036;padding:6px 10px;min-height:34px;height:auto;font:19px/1.1 var(--f-px);
+    border-radius:0;box-shadow:none;text-shadow:none;white-space:normal;
+  }
+  & :is(.osc-camp section,.osc-xev,.osc-xed) button:is(.hot,.on,[aria-expanded="true"]) {background:var(--console-head);border-color:var(--console)}
+  & :is(.osc-camp section,.osc-xev,.osc-xed) button:enabled:is(:hover,:focus-visible) {background:var(--console);color:#10091f;outline:none}
+  & #osc-cutin .osc-ci {
+    --stripe:repeating-linear-gradient(118deg,transparent 0 5px,#ffffff0c 5px 8px),linear-gradient(110deg,color-mix(in srgb,var(--scene-tone) 36%,#100c20),#100c20 70%);
+    --bs:var(--scene-tone);
+    &:is(.is-lose,.osc-ci-foe) {--scene-tone:#ff697e}
+    & .osc-ci-dim {background:radial-gradient(ellipse,#130e2455,#080519d9)}
+    & :is(.osc-ci-s1,.osc-ci-s2,.osc-bs-bars) {display:none}
+    & .osc-ci-b1 {background:var(--scene-tone);box-shadow:none;height:246px;top:222px}
+    & .osc-ci-b2 {display:none}
+    & .osc-ci-b3 {background:var(--stripe);height:236px;top:227px}
+    & .osc-ci-text {
+      top:calc(345px + var(--rot) * 110px);max-width:620px;
+      transform:translateY(-50%) rotate(calc(var(--rot) * -10deg));
+    }
+    &.osc-ci-hero .osc-ci-art:has(img[src$="/portrait.svg"]) {
+      background:url('./hood.svg') center bottom/85% auto no-repeat;
+      & img {visibility:hidden}
+    }
+    & .osc-ci-text :is(.osc-ci-title,.osc-ci-plate) {max-width:100%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+    &.osc-ci-foe .osc-ci-text {top:calc(345px + var(--rot) * 92px);transform:translateY(-50%) rotate(calc(var(--rot) * 10deg))}
+    & .osc-ci-art img {filter:drop-shadow(-5px 0 var(--scene-tone)) drop-shadow(0 6px 10px #05031588)}
+    & :is(.osc-bs-band,.osc-ci-strip) {background:var(--stripe);border-block:3px solid var(--scene-tone);box-shadow:0 6px #05031788}
+    & :is(.osc-bs-band,.osc-ci-strip) > .osc-band {background:none;height:3px}
+    & :is(.osc-ci-title,.osc-bs-title,.osc-ci-sname) {
+      color:white;font-style:italic;letter-spacing:1px;text-shadow:-2px 0 var(--scene-tone),2px 2px #10091f;-webkit-text-stroke:0;
+    }
+    & .osc-ci-title {font-size:74px}
+    & .osc-ci-title.is-name {font-size:60px}
+    & .osc-ci-plate {background:#100c20;border-left:4px solid var(--scene-tone);color:white;font:22px/1.1 var(--f-px);letter-spacing:2px;padding:5px 12px}
+    & .osc-bs-title {font-size:96px}
+    & .osc-bs-kick, & .osc-ci-kick {color:color-mix(in srgb,var(--scene-tone) 60%,white);letter-spacing:3px}
+    & .osc-bs-sub {letter-spacing:2px;font-size:24px}
+    & .osc-bs-row {border-left:3px solid var(--scene-tone);background:var(--stripe);border-radius:0 0 10px 0}
+    & .osc-bs-row small {letter-spacing:1px;color:#eee7ff}
+  }
 }

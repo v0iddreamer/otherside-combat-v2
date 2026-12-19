@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.2)
+# OtherSide Combat V2 — Cartografia (v0.7.3)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.3: viagem conduzida pelo mestre (LB pp. 106–108), faixas e menus unificados, AGIR visível, destaques por autor e encerramento automático.
 - 0.7.2: retratos e cartões de alvo no estilo do turno ativo, comandos na cor do herói e nova faixa superior.
 - 0.7.1: painel compacto de resultados, sem ping, ações duplicadas ou aplicação em ataques que erraram.
 - 0.7.0: PV e PM para heróis e inimigos, seis patentes com Ultima integrada, comandos, retrato e painel do mestre no Neon. Azul 0.27 mantém o leque original.
@@ -50,8 +51,8 @@ Foundry VTT v14 + sistema Fabula Ultima (projectfu) 5.x.
 1. Crie uma cena com a imagem do mapa e ponha nela o token do ator **Grupo** do projectfu.
 2. Na faixa de ferramentas do mestre (canto de cima à direita, fora do combate), clique **MAPA** (ou clique direito na cena → **Otherside: usar como mapa de região**, se o seu Foundry mostrar). Se a grade não for hexagonal, o módulo oferece trocar; ajuste o tamanho do hexágono na configuração da cena (2 hexágonos = 1 dia de Viagem, 6 h cada).
 3. No painel do mapa, **✎ EDITOR**: PINCEL (terreno, já com o dado de Viagem), AMEAÇA (troca o dado de um hexágono), CONTEÚDO (combate, masmorra, NPC, assentamento ou local; arraste Cena, Diário ou Atores para os campos), REVELAR, GRUPO (põe o token). **CENAS DE BATALHA** escolhe a cena de combate de cada terreno.
-4. Jogadores clicam num hexágono vizinho para votar; a maioria anda em 3 s. O mestre clica para desempatar. O teste de Viagem sai sozinho a cada 2 hexágonos (1 dia de Viagem), com Viajante Experiente, Caçador de Tesouros, Prático, Cartografia, Cozinheiro Viajante, Grimório Misterioso e veículo do Piloto.
-5. Hexágono com conteúdo: zoom, card para todos e a cena abre em 4 s (SEGURAR para esperar). Combate: monta os tokens, cria o combate com os heróis e começa. Ao terminar, volta ao mapa sozinho (ou ⟲ VOLTAR AO MAPA).
+4. Jogadores clicam num hexágono vizinho para votar; a maioria anda em 3 s. O mestre clica para desempatar. O mestre abre **Rolar viagem** uma vez por dia de viagem e escolhe o dado. A HUD destaca a maior ameaça percorrida desde o último teste e mostra a redução por Viajante Experiente. Perigos e descobertas abrem com o resultado. Use as opções de teste ou recompensa somente quando fizerem sentido na história.
+5. Ao chegar a um hexágono preparado, o mestre decide quando abrir a cena. Um encontro sem fichas pode ser montado em **Preparar encontro**. Um perigo aleatório não gera combate. Se todo um lado cair, o combate termina após 2,3 segundos e a arena de viagem retorna ao mapa depois do resumo.
 O conteúdo fica num diário só do mestre ("Otherside · conteúdo · nome da cena").
 
 ## Configurações

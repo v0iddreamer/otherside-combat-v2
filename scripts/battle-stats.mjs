@@ -1,58 +1,136 @@
-/**
- * Destaques da luta (0.19.0): cada tela soma sozinha o que vê acontecer nos PV.
- * Dano e cura vão para quem está na vez (no Fabula Ultima, quase sempre é quem causou).
- */
-const runs = new Map(); // combatId -> { dealt: Map, healed: Map, taken: Map, names: Map, start }
+import { MODULE_ID, setting } from './util.mjs';
+import { isHero, res, activeCombat, activeCombatant } from './fu.mjs';
+import { isActiveGM } from './core/bus.mjs';
 
-function run(combat) {
-  if (!combat) return null;
-  let r = runs.get(combat.id);
-  if (!r) {
-    r = { dealt: new Map(), healed: new Map(), taken: new Map(), names: new Map(), heroes: new Set(), start: Date.now() };
-    runs.set(combat.id, r);
-  }
-  return r;
+// O mestre grava totais no combate. A janela curta liga a variação real de PV
+// à mensagem do ProjectFU, inclusive se quem aplicou foi outro cliente.
+const runs = new Map();
+const key = actor => actor.uuid || actor.id;
+const members = combat => [...combat.combatants].filter(c => c.actor);
+const down = c => c.isDefeated || c.defeated || (res(c.actor).hp.max > 0 && res(c.actor).hp.value <= 0);
+export function outcomeOf(combat) {
+  const all = members(combat);
+  const party = all.filter(isHero);
+  const foes = all.filter(c => !isHero(c));
+  if (!party.length || !foes.length || all.length !== (combat.combatants.size ?? combat.combatants.length)) return null;
+  return foes.every(down) ? 'win' : party.every(down) ? 'lose' : null;
 }
 
-const add = (m, k, v) => m.set(k, (m.get(k) ?? 0) + v);
-
-export function recordHp(combat, actor, delta, isHero) {
-  const r = run(combat);
-  if (!r || !actor || !delta) return;
-  const src = combat.combatant?.actor ?? null;
-  r.names.set(actor.id, actor.name);
-  if (isHero(actor)) r.heroes.add(actor.id);
-  if (delta < 0) {
-    add(r.taken, actor.id, -delta);
-    if (src && src.id !== actor.id) {
-      r.names.set(src.id, src.name);
-      if (isHero(src)) r.heroes.add(src.id);
-      add(r.dealt, src.id, -delta);
-    }
-  } else if (src) {
-    r.names.set(src.id, src.name);
-    if (isHero(src)) r.heroes.add(src.id);
-    add(r.healed, src.id, delta);
-  }
-}
-
-/** Os destaques dos heróis: maior dano, mais cura, quem mais aguentou. */
-export function highlights(combat) {
-  const r = runs.get(combat?.id);
-  if (!r) return { rows: [], minutes: 0 };
-  const best = (m) => {
-    let top = null;
-    for (const [id, v] of m) if (r.heroes.has(id) && (!top || v > top[1])) top = [id, v];
-    return top ? { name: r.names.get(top[0]) ?? '?', value: top[1] } : null;
+// O endCombat padrão pede confirmação. Preservar o evento de fim do ProjectFU
+// após o mesmo delete usado pelo Foundry, incluindo as automações registradas.
+async function finishBattle(combat) {
+  const event = {
+    type:'FU.EndOfCombat', round:combat.round, combatants:combat.combatants,
+    actors:members(combat).map(c => c.actor),
   };
-  const rows = [
-    ['MAIOR DANO', best(r.dealt)],
-    ['MAIS CURA', best(r.healed)],
-    ['LINHA DE FRENTE', best(r.taken)],
-  ].filter(([, v]) => v);
-  return { rows, minutes: Math.max(1, Math.round((Date.now() - r.start) / 60000)) };
+  if (!await combat.delete()) return;
+  const callbacks = [];
+  Hooks.callAll('projectfu.events.combat',event,fn => callbacks.push(fn));
+  for (const fn of callbacks) {
+    try { await fn(event); } catch (err) { console.warn('OtherSide | Fim do ProjectFU',err); }
+  }
+}
+
+function observe() {
+  const combat = activeCombat();
+  if (!combat || !isActiveGM() || setting('enabled') === false) return;
+  let run = runs.get(combat.id);
+  if (!run) {
+    const saved = combat.getFlag(MODULE_ID,'battleStats');
+    run = { totals: structuredClone(saved ?? { start:Date.now(), heroes:{} }), hp:new Map(), pending:[], writes:Promise.resolve() };
+    runs.set(combat.id,run);
+  }
+  const seen = new Set();
+  for (const c of members(combat)) {
+    const id = key(c.actor);
+    const hp = res(c.actor).hp;
+    if (seen.has(id) || hp.max <= 0) continue;
+    seen.add(id);
+    const before = run.hp.get(id);
+    const value = Math.max(0,hp.value);
+    run.hp.set(id,value);
+    if (before == null || value === before) continue;
+    const change = { target:c.actor, delta:value-before, fallback:activeCombatant(combat)?.actor };
+    run.pending.push(change);
+    change.timer = setTimeout(() => settle(combat,run,change),1500);
+  }
+  if (!outcomeOf(combat)) {
+    clearTimeout(run.end);
+    run.end = null;
+  } else if (!run.end) {
+    run.end = setTimeout(async () => {
+      try {
+        for (const change of [...run.pending]) settle(combat,run,change);
+        await run.writes;
+        if (activeCombat() === combat && isActiveGM() && setting('enabled') !== false && outcomeOf(combat)) await finishBattle(combat);
+      } catch (err) {
+        console.error('OtherSide | Encerrar combate',err);
+      } finally { run.end = null; }
+    },2300);
+  }
+}
+
+function settle(combat,run,change,source) {
+  clearTimeout(change.timer);
+  run.pending.splice(run.pending.indexOf(change),1);
+  const {target,delta,fallback} = change;
+  const credit = (actor,field) => {
+    if (actor?.type !== 'character') return;
+    const row = run.totals.heroes[actor.id] ??= { dealt:0, healed:0, taken:0 };
+    row.name = actor.name;
+    row[field] += Math.abs(delta);
+  };
+  if (delta < 0) {
+    credit(target,'taken');
+    const attacker = source ?? fallback;
+    if (attacker && key(attacker) !== key(target)) credit(attacker,'dealt');
+  } else credit(source,'healed');
+  const snapshot = structuredClone(run.totals);
+  run.writes = run.writes.then(() => {
+    if (isActiveGM() && runs.has(combat.id)) return combat.setFlag(MODULE_ID,'battleStats',snapshot);
+  }).catch(err => console.error('OtherSide | Salvar destaques',err));
+}
+
+export function initBattleStats() {
+  for (const event of ['canvasReady','updateCombat','createCombatant','updateCombatant','updateActor','updateToken','updateActorDelta']) Hooks.on(event,observe);
+  Hooks.on('projectfu.events.resource',({resource,source,amount,renderData}) => {
+    if (resource !== 'hp' || !source?.actor || !renderData || !activeCombat()) return;
+    renderData.flags ??= {};
+    renderData.flags[MODULE_ID] = { hpSource:key(source.actor), sign:Math.sign(amount) };
+  });
+  Hooks.on('createChatMessage',msg => {
+    const combat = activeCombat();
+    if (!combat || !isActiveGM()) return;
+    const data = msg.flags?.[MODULE_ID];
+    const src = data?.hpSource ?? msg.flags?.projectfu?.Source?.actorUuid;
+    if (!src || (!data && !msg.flags?.projectfu?.Damage)) return;
+    observe();
+    const run = runs.get(combat.id);
+    const source = members(combat).find(c => key(c.actor) === src)?.actor;
+    const speaker = msg.speaker;
+    const change = run?.pending.find(p => Math.sign(p.delta) === (data?.sign ?? -1) &&
+      (speaker?.token && p.target.token ? speaker.token === p.target.token.id : speaker?.actor === p.target.id));
+    if (source && change) settle(combat,run,change,source);
+  });
+  observe();
+}
+
+export function highlights(combat) {
+  const run = runs.get(combat.id);
+  if (run) for (const change of [...run.pending]) settle(combat,run,change);
+  const totals = run?.totals ?? combat.getFlag?.(MODULE_ID,'battleStats');
+  const scores = Object.values(totals?.heroes ?? {});
+  const rows = [];
+  for (const [label,field] of [['DANO TOTAL','dealt'],['CURA REALIZADA','healed'],['LINHA DE FRENTE','taken']]) {
+    const best = scores.sort((a,b) => b[field]-a[field])[0];
+    if (best?.[field]) rows.push([label,{name:best.name,value:best[field]}]);
+  }
+  return { rows, minutes:totals ? Math.max(1,Math.round((Date.now()-totals.start)/60000)) : 0 };
 }
 
 export function forget(combat) {
+  const run = runs.get(combat?.id);
+  clearTimeout(run?.end);
+  for (const change of run?.pending ?? []) clearTimeout(change.timer);
   runs.delete(combat?.id);
 }

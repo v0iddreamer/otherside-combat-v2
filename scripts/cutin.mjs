@@ -1,3 +1,4 @@
+import { colorOf } from './hero-color.mjs';
 /**
  * Cut-ins (vez do herói, vez do inimigo, faixa curta) e arte de crítico/fumble.
  * Tocam em TODAS as telas: são disparados por eventos que chegam a todo mundo
@@ -8,7 +9,7 @@ import { attackRate, reduceFx } from './settings.mjs';
 import * as FU from './fu.mjs';
 import { fitArt, frameAttr } from './art-fit.mjs';
 import { sfx } from './sfx.mjs';
-import { highlights, forget } from './battle-stats.mjs';
+import { highlights, forget, outcomeOf } from './battle-stats.mjs';
 
 const W = 1280;
 const H = 720;
@@ -126,6 +127,7 @@ export class CutIn {
       turn: total > 1 ? `TURNO ${Math.min(total, taken + 1)}/${total}` : '',
       ultima: a.system?.villain?.value ? FU.res(a).fp : null,
       hero: FU.isHero(c),
+      tone: FU.isHero(c) && setting('heroColors') !== false ? colorOf(a) : null,
     };
     // enquanto o cut-in de turno toca, os comandos ficam travados (0.15.0)
     this.#busy++;
@@ -171,10 +173,7 @@ export class CutIn {
       if (!combat?.started && !(combat?.round > 0)) return forget(combat);
       if (combat.scene && canvas?.scene && combat.scene.id !== canvas.scene.id) return forget(combat);
       if (setting('showCutIns') === false || setting('battleScreens') === false) return forget(combat);
-      const down = (c) => !!c.isDefeated || FU.res(c.actor).hp.value <= 0;
-      const foes = FU.foesOf(combat).filter((c) => c.actor);
-      const party = FU.partyOf(combat).filter((c) => c.actor);
-      const outcome = foes.length && foes.every(down) ? 'win' : party.length && party.every(down) ? 'lose' : 'end';
+      const outcome = outcomeOf(combat) ?? 'end';
       const h = highlights(combat);
       forget(combat);
       this.#enqueue(() => this.#show('result', { outcome, rows: h.rows, round: combat.round, minutes: h.minutes }));
@@ -349,6 +348,7 @@ export class CutIn {
     this.#fit(kind);
     const frame = this.layer.firstElementChild;
     frame.innerHTML = this.#html(kind, d);
+    frame.style.setProperty('--scene-tone', d.tone || '#bb98ff');
     this.layer.dataset.calm = calm ? '1' : '0';
     this.layer.style.setProperty('--osc-ci-dur', `${dur}ms`);
     this.layer.classList.add('is-on');
