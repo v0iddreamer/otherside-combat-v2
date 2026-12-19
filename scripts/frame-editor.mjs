@@ -1,7 +1,7 @@
 /**
  * Editor do enquadramento do retrato (0.17.0). Clique direito no card ou na placa → AJUSTAR RETRATO.
  * Arrastar move a arte, a roda do mouse (ou − / +) dá zoom. O ajuste fica salvo no ator e vale para
- * o retrato da vez, os retratos na mira / aliado e o cut-in. AUTOMÁTICO apaga o ajuste manual.
+ * o retrato da vez, os retratos na mira e o cut-in. AUTOMÁTICO apaga o ajuste manual.
  */
 import { MODULE_ID, esc, clamp } from './util.mjs';
 import * as FU from './fu.mjs';

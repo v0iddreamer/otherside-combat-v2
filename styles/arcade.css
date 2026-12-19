@@ -548,9 +548,7 @@
     & .osc-def[data-n="2"] {--w:235px;--h:350px}
     & .osc-def[data-n="3"] {--w:196px;--h:306px}
     & .osc-def[data-n="4"] {--w:164px;--h:262px}
-    & .osc-ally {left:590px;bottom:158px;--w:208px;--h:310px}
-    & .osc-ally[data-n="3"] {--w:174px}
-    & :is(.osc-ally,.osc-def:not([data-n="1"])) .osc-def-p .osc-def-plate {
+    & .osc-def:not([data-n="1"]) .osc-def-p .osc-def-plate {
       left:3px;width:calc(100% - 6px);padding:6px 8px;
       & .osc-bp-name {font-size:21px}
       & .osc-bp-line {display:none}

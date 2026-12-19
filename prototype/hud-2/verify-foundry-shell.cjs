@@ -241,7 +241,7 @@ async function run() {
    window.draw(350,{hud2Theme:'cartografia'},true);
    const stage=document.querySelector('#osc-stage');
    stage.style.cssText='width:1450px;height:920px;left:88px;top:44px';
-   stage.innerHTML='<div class="osc-ally">'+['Luna','Cain','Maya'].map(name=>'<div class="osc-def-p osc-ally-p"><div class="osc-def-win"></div><span class="osc-def-tag is-ally">ALIADO</span><div class="osc-def-plate"><b>'+name+'</b></div></div>').join('')+'</div>';
+   stage.innerHTML='<div class="osc-def" data-n="3">'+['Luna','Cain','Maya'].map(name=>'<div class="osc-def-p"><div class="osc-def-win"></div><span class="osc-def-tag is-aim">NA MIRA</span><div class="osc-def-plate"><b>'+name+'</b></div></div>').join('')+'</div>';
    CutIn.init();
    CutIn.play('hero',{actor:game.actors[2],id:'hero'});
   };
@@ -251,10 +251,10 @@ async function run() {
  await page.evaluate(()=>window.testTurn());
  await page.waitForSelector('.osc-ci-hero .osc-ci-art img',{timeout:3000});
  await page.waitForFunction(()=>document.querySelector('.osc-ci-hero .osc-ci-art img')?.naturalWidth>0,null,{timeout:2500});
- assert.ok(await page.locator('.osc-ally-p').evaluateAll(els=>els.length===3&&els.every((el,i)=>!i||el.getBoundingClientRect().left>=els[i-1].getBoundingClientRect().right)));
+ assert.ok(await page.locator('.osc-def .osc-def-p').evaluateAll(els=>els.length===3&&els.every((el,i)=>!i||el.getBoundingClientRect().left>=els[i-1].getBoundingClientRect().right)));
  await page.waitForFunction(()=>{const e=document.querySelector(".osc-ci-hero.is-play");return e && +getComputedStyle(e).opacity>.95 && +getComputedStyle(e.querySelector(".osc-ci-b1")).opacity>.95},null,{timeout:2500});
  if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.turn.png'});
- console.log('Perigo, aliados e abertura de turno OK');
+ console.log('Perigo, defesa e abertura de turno OK');
  assert.deepEqual(errors,[]);
  console.log(travelCount+' configurações de Exploração: rótulos completos, ações preservadas, papel e opt-out OK');
  console.log(count+' configurações do Shell e Results no Chromium com Foundry simulado; chat, fechamento, opt-out e transmissão OK');

@@ -93,8 +93,7 @@ async function run() {
  await click('[data-cat="spells"]');
  await click('[data-key="Cura"]');
  await click('[data-act="executeAction"]');
- await page.waitForSelector('.osc-tlist');
- assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'ALIADOS');
+ await page.waitForSelector('.osc-target-options summary');
  for (const theme of ['azul','cartografia','arcade']) {
    await page.evaluate(theme=>{config.hud2Theme=theme;test.Shell.render();test.Stage.refresh()},theme);
    await page.setViewportSize({width:1366,height:768});
@@ -102,6 +101,22 @@ async function run() {
    const btn=await page.locator('.osc-pick [data-act="confirm"]').boundingBox();
    const box=await page.locator('.osc-pick').boundingBox();
    assert.ok(btn.y+btn.height<=box.y+box.height&&box.y+box.height<=768&&box.y>=0);
+   for (const index of [1,2,3]) {
+     await page.locator('.osc-card').nth(index).click({timeout:3000});
+     await page.waitForTimeout(100);
+     assert.equal(await page.locator('.osc-card.is-target .osc-card-mark').count(),index);
+     assert.equal(await page.locator('.osc-ally-p,.osc-def-p:visible,.osc-trow:visible').count(),0);
+     const after=await page.locator('.osc-pick').boundingBox();
+     assert.ok(Math.abs(after.x-box.x)<2 && Math.abs(after.y-box.y)<2,JSON.stringify({theme,box,after}));
+   }
+   await page.locator(".osc-card").nth(2).click();
+   await page.waitForFunction(()=>document.querySelectorAll(".osc-card.is-target").length===2);
+   await click('.osc-pick [data-act="clear"]');
+   await page.waitForSelector(".osc-card.is-target",{state:"detached",timeout:2000});
+   assert.equal(await page.locator('.osc-card.is-target').count(),0);
+   await click('.osc-target-options summary');
+   assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'ALIADOS');
+   await click('.osc-target-options summary');
  }
  await click('[data-act="back"]');
  await page.evaluate(()=>{game.combat.combatant=game.combat.combatants[5];test.Stage.refresh()});

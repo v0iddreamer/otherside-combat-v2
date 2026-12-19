@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.8)
+# OtherSide Combat V2 — Cartografia (v0.7.9)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.9 — Cura e apoio destacam os alvos nos cartões de vida, com a lista recolhida e sem retratos extras.
 - 0.7.8: viagem automática, notificações para o grupo, preparação de combate em perigos e acampamento em ruínas.
 - 0.7.7: revisão de assentamentos, acampamento, alvos, viagem, encontros, masmorras, recompensas e EXP. Veja [Regras e limites da automação](docs/REGRAS.md).
 - 0.7.6: retratos e cores no acampamento, descrição ao lado da atividade, lembretes na ficha, serviços por assentamento e resultado de viagem no mapa.

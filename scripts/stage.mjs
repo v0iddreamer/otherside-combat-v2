@@ -117,7 +117,6 @@ export class Stage {
           <div class="osc-fan"></div>
           <div class="osc-watch" hidden></div>
           <div class="osc-def" hidden></div>
-          <div class="osc-ally" hidden></div>
           <div class="osc-sub osc-neon" hidden></div>
           <div class="osc-pick osc-neon" hidden></div>
         </div>
@@ -139,7 +138,7 @@ export class Stage {
     const q = (s) => root.querySelector(s);
     this.els = {
       stage: q('#osc-stage'), world: q('.osc-world'), banner: q('.osc-banner'), strip: q('.osc-strip'),
-      bust: q('.osc-bust'), bustImg: q('.osc-bust-img'), bustPlate: q('.osc-bust-plate'), watch: q('.osc-watch'), def: q('.osc-def'), ally: q('.osc-ally'), fan: q('.osc-fan'), sub: q('.osc-sub'),
+      bust: q('.osc-bust'), bustImg: q('.osc-bust-img'), bustPlate: q('.osc-bust-plate'), watch: q('.osc-watch'), def: q('.osc-def'), fan: q('.osc-fan'), sub: q('.osc-sub'),
       detail: q('.osc-detail'), cards: q('.osc-cards'), gm: q('.osc-gm'), pick: q('.osc-pick'), gc: q('.osc-gc'),
       grps: { foes: q('[data-grp="foes"]'), hero: q('[data-grp="hero"]'), party: q('[data-grp="party"]') },
     };
@@ -174,7 +173,7 @@ export class Stage {
     root.addEventListener('contextmenu', (ev) => this.#onContext(ev));
     // clique duplo no card (ou no retrato): abre a ficha do personagem
     root.addEventListener('dblclick', (ev) => {
-      const el = ev.target.closest?.('.osc-card[data-id], .osc-bust, .osc-def-p[data-cid], .osc-ally-p[data-cid]');
+      const el = ev.target.closest?.('.osc-card[data-id], .osc-bust, .osc-def-p[data-cid]');
       if (!el) return;
       const combat = FU.activeCombat();
       const cid = el.dataset.id ?? el.dataset.cid ?? (el.classList.contains('osc-bust') ? el.dataset.id : null);
@@ -253,8 +252,8 @@ export class Stage {
     const s = this.scale || 1;
     const stage = e.stage.getBoundingClientRect();
     const placed = [];
-    // o que já ocupa espaço fixo: retrato da vez, retratos na mira e aliados
-    for (const el of [e.bust, e.def, e.ally]) {
+    // o que já ocupa espaço fixo: retrato da vez e retratos na mira
+    for (const el of [e.bust, e.def]) {
       if (!el || el.hidden) continue;
       for (const img of el.querySelectorAll('.osc-bust-plate, .osc-def-plate')) {
         const r = img.getBoundingClientRect();
@@ -460,7 +459,6 @@ export class Stage {
     const foeTurn = !!active && !activeHero && setting('foeFocus') !== false;
     this.root.dataset.foeturn = foeTurn ? '1' : '0';
     this.#renderDef(combat, party, active && !activeHero ? active : null);
-    this.#renderAlly(combat, party, activeHero);
     this.#renderCards(e.cards, this.#cards(combat, party, active));
     this.#guardFx(party, activeHero);
     this.#renderGm(combat);
@@ -471,50 +469,10 @@ export class Stage {
     this.#applyLayout();
   }
 
-  /** Retrato grande de um combatente na fila (mira da criatura ou aliado escolhido), se estiver na tela. */
+  /** Só a defesa contra criaturas usa retratos extras. Apoio entre heróis usa os cards. */
   static #portraitOf(cid) {
-    for (const box of [this.els.def, this.els.ally]) {
-      if (!box || box.hidden) continue;
-      const p = box.querySelector(`[data-cid="${cid}"]`);
-      if (p) return p;
-    }
-    return null;
-  }
-
-  /**
-   * Vez de um herói mirando aliados (cura, item, magia de apoio): o retrato do aliado entra ao lado
-   * do retrato de quem age, e o efeito acontece nele e no card (0.15.0).
-   */
-  static #renderAlly(combat, party, hero) {
-    const el = this.els.ally;
-    const focus = hero ? this.focusTargets() : new Set();
-    const allies = hero ? party.filter((c) => c.id !== hero.id && c.actor && focus.has(this.#targetKey(c.actor))).slice(0, 3) : [];
-    this.root.dataset.ally = allies.length ? '1' : '0';
-    if (!allies.length) {
-      el.hidden = true;
-      this.#allyLineup = '';
-      this.#set(el, '');
-      return;
-    }
-    const html = allies
-      .map((c, i) => {
-        const a = c.actor;
-        const color = setting('heroColors') !== false && colorOf(a);
-        return `<div class="osc-def-p osc-ally-p" data-cid="${c.id}" style="--i:${i}${color ? `;--pc:${color}` : ''}">
-          <div class="osc-def-band"></div>
-          <div class="osc-def-win"><img class="osc-def-img" src="${esc(FU.artOf(a, c))}"${frameAttr(a)} alt=""></div>
-          <div class="osc-def-flash"></div>
-          ${this.#targetPlate(c, 'ALIADO', 'ally')}
-        </div>`;
-      })
-      .join('');
-    el.hidden = false;
-    el.dataset.n = String(allies.length);
-    const lineup = `${hero.id}:${allies.map((c) => c.id).join(',')}`;
-    el.classList.toggle('is-enter', lineup !== this.#allyLineup);
-    this.#allyLineup = lineup;
-    this.#set(el, html);
-    fitAll(el, '.osc-def-img');
+    const box = this.els.def;
+    return box && !box.hidden ? box.querySelector(`[data-cid="${cid}"]`) : null;
   }
 
   /**
@@ -557,7 +515,6 @@ export class Stage {
     }, 420);
   }
 
-  static #allyLineup = '';
   static #guarded = null;
   /** Guarda: escudo no card e no retrato enquanto valer; ao ativar, um pulso de escudo nos dois. */
   static #guardFx(party, activeHero) {
@@ -587,8 +544,7 @@ export class Stage {
     this.defResult = null;
     this.#focusCid = null;
     this.#defLineup = '';
-    this.allyPick = null;
-    for (const k of ['def', 'watch', 'ally']) {
+    for (const k of ['def', 'watch']) {
       if (!e[k]) continue;
       e[k].hidden = true;
       this.#set(e[k], '');
@@ -1366,9 +1322,10 @@ export class Stage {
     const many = p.max > 1;
     const title = p.max === 0 ? 'ALVOS' : many ? 'ALVOS' : p.alliesHint ? 'ALVO' : 'ALVO';
     const count = p.max > 0 ? `${n}/${p.max}` : `${n}`;
+    const compact = !p.gm && !p.foesFirst && !e.cards.hidden && e.cards.querySelector(".osc-card");
     const hint = p.foesFirst
       ? `Clique nos inimigos (no mapa ou abaixo) para marcar.${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`
-      : `Clique no card de quem recebe, ou abaixo.${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`;
+      : `${compact ? 'Selecione nos cartões de vida.' : 'Selecione os alvos.'}${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`;
     const row = (x) => {
       const on = p.ids.has(this.#targetKey(x.a));
       const { hp } = FU.res(x.a);
@@ -1377,7 +1334,7 @@ export class Stage {
       const img = x.c.token?.texture?.src && !x.hero ? x.c.token.texture.src : x.a.img;
       const nums = x.hero || game.user.isGM ? `<small>${hp.value}/${hp.max}</small>` : '';
       return `<button type="button" class="osc-trow${on ? ' is-on' : ''}${x.hero ? ' is-ally' : ''}${ko ? ' is-ko' : ''}" data-act="toggle" data-key="${esc(this.#targetKey(x.a))}">
-        <span class="osc-trow-mark">${on ? '◉' : '○'}</span><img src="${esc(img)}" alt="">
+        <span class="osc-trow-mark">${on ? '◉' : '○'}</span>${x.hero ? '' : `<img src="${esc(img)}" alt="">`}
         <span class="osc-trow-name">${esc((x.c.token?.name ?? x.a.name).toUpperCase())}<i style="--p:${pct.toFixed(1)}%"></i></span>${nums}</button>`;
     };
     const friendly = x => p.gm ? !x.hero : x.hero;
@@ -1388,6 +1345,10 @@ export class Stage {
     const scroll = e.pick.querySelector('.osc-tlist')?.scrollTop ?? 0;
     const focused = e.pick.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     const chips = p.foesFirst ? secF + secA : secA + secF;
+    const expanded = e.pick.querySelector('.osc-target-options')?.open;
+    const options = compact
+      ? `<details class="osc-target-options"${expanded ? ' open' : ''}><summary>Lista de alvos</summary>${chips}</details>`
+      : chips;
     const ok = p.max === 0 || n > 0 ? '' : ' disabled';
     e.pick.hidden = false;
     this.#set(
@@ -1395,7 +1356,7 @@ export class Stage {
       `<div class="osc-band"></div><div class="osc-pick-in">
         <div class="osc-pick-title">${esc(p.label.toUpperCase())} · ${title} <span class="${p.foesFirst ? 'osc-pink' : 'osc-cyan'}">${count}</span></div>
         <div class="osc-pick-note">${esc(hint)}</div>
-        <div class="osc-tlist">${chips}</div>
+        <div class="osc-tlist">${options}</div>
         <div class="osc-pick-btns">
           <button type="button" class="osc-btn is-primary${p.foesFirst ? '' : ' is-ally'}" data-act="confirm"${ok}>${n || p.max ? 'CONFIRMAR' : 'SEM ALVO'}</button>
           <button type="button" class="osc-btn" data-act="clear">LIMPAR</button>

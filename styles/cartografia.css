@@ -231,10 +231,9 @@
     & .osc-bust-plate { bottom: 7px; left: 6px; width: calc(100% - 12px); box-sizing: border-box; padding: 8px 12px; }
     & .osc-bp-name { color: var(--ink); font: 700 19px/1.2 var(--atlas-title); letter-spacing: 0; }
     & :is(.osc-bp-kick,.osc-bp-line) { font: 600 14px/1.3 var(--h2-font); color: var(--gold); }
-    & :is(.osc-ally,.osc-def) { gap: 8px; }
-    & .osc-ally { left: 8px; bottom: 410px; --w: 124px; --h: 178px; }
+    & .osc-def { gap: 8px; }
     & .osc-def[data-n]:not([data-n="1"]) { --w: 158px; --h: 218px; }
-    & :is(.osc-ally,.osc-def) .osc-def-p { margin: 0; translate: none; }
+    & .osc-def .osc-def-p { margin: 0; translate: none; }
     & .osc-def-p .osc-def-win { bottom: 38px; }
     & .osc-def-p .osc-def-band { width: 100%; height: var(--w); bottom: 38px; left: 0; }
     & .osc-def-p .osc-def-plate {
