@@ -67,13 +67,13 @@ export const TravelEvents = {
       const sts = Object.entries(HAZARD_STATUS).map(([k, l]) => `<option value="${k}" ${te.status === k ? 'selected' : ''}>${l}</option>`).join('');
       return `<div class="osc-xte">
         <div class="osc-xk">PERIGO · RESOLVER</div>
-        <div class="osc-xte-line"><span>Teste em grupo, líder</span><select data-te="leader">${leaders}</select><button class="osc-xb sm" data-x="te-gc">PEDIR</button></div>
+        <div class="osc-xte-line"><span>Teste em grupo, líder</span><select data-te="leader">${leaders}</select><button class="osc-xb sm" data-x="te-gc">Solicitar teste</button></div>
         ${res}
         <div class="osc-xte-k">Quem sofre</div><div class="osc-xte-chips">${chips}</div>
         <div class="osc-xte-line"><span>Dano</span><select data-te="dmgType">${types}</select>
           <button class="osc-xb sm" data-x="te-dmg" data-v="${lo}">FRACO ${lo}</button><button class="osc-xb sm" data-x="te-dmg" data-v="${mid}">FORTE ${mid}</button><button class="osc-xb sm" data-x="te-dmg" data-v="${hi}">INTENSO ${hi}</button></div>
         <div class="osc-xte-line"><span>Condição</span><select data-te="status">${sts}</select><button class="osc-xb sm" data-x="te-status">APLICAR</button>
-          <span>PI</span><input type="number" min="1" max="20" value="${te.ip}" data-te="ip"><button class="osc-xb sm" data-x="te-ip">TIRAR</button></div>
+          <span>PI</span><input type="number" min="1" max="20" value="${te.ip}" data-te="ip"><button class="osc-xb sm" data-x="te-ip">Descontar</button></div>
       </div>`;
     }
     const guide = rewardGuide(te.level, heroes.length);
@@ -81,7 +81,7 @@ export const TravelEvents = {
     return `<div class="osc-xte">
       <div class="osc-xk">DESCOBERTA · RECOMPENSA</div>
       <div class="osc-xte-k">LB p.264: média por sessão ${guide.avg}z${guide.maxItem ? ` · item até ${guide.maxItem}z` : ''} · achado pequeno ≈ ¼</div>
-      <div class="osc-xte-line"><span>Zênites</span><input type="number" min="0" step="50" value="${te.zenit}" data-te="zenit"><button class="osc-xb sm" data-x="te-zenit">DAR AO GRUPO</button></div>
+      <div class="osc-xte-line"><span>Zênites</span><input type="number" min="0" step="50" value="${te.zenit}" data-te="zenit"><button class="osc-xb sm" data-x="te-zenit">Entregar ao grupo</button></div>
       <div class="osc-xte-line"><span>Tabela</span><select data-te="table"><option value="">(escolha)</option>${opts}</select><button class="osc-xb sm" data-x="te-table">ROLAR</button></div>
       <div class="osc-xte-line"><button class="osc-xb sm" data-x="te-rest">DESCANSAR AQUI (LUGAR SEGURO)</button></div>
       <div class="osc-xte-k">Quem recebe PI ou cura das tabelas: clique no texto da mensagem do chat.</div>

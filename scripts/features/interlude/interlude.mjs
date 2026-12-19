@@ -10,7 +10,8 @@
  * Laços o próprio dono grava na ficha dele. Contagem de Pontos de Fabula e Ultima gastos: setting 'sessionPoints'.
  */
 import { MODULE_ID, esc, setting, streamOn } from '../../util.mjs';
-import { colorOf } from '../../hero-color.mjs';
+import { fitAll, frameAttr } from '../../art-fit.mjs';
+import { colorOf, pickHeroColor } from '../../hero-color.mjs';
 import { stageScene, enterScene } from '../../scenes.mjs';
 import { Bus, isActiveGM } from '../../core/bus.mjs';
 import { fail } from '../../core/log.mjs';
@@ -18,10 +19,25 @@ import { Shell } from '../shell/shell.mjs';
 import { Settlements, TENT_IP } from '../settlements/settlement.mjs';
 import { artOf, BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, fpOf, isVillain, addExp, res } from '../../fu.mjs';
 
-import { activityPanel, buffs, catalog, choices, chooseFlavor, cooking, eligible, ingredients, known, resolveActivity, snapshot, tastes } from './camp.mjs';
+import { activityPanel, preview, buffs, catalog, choices, chooseFlavor, cooking, eligible, ingredients, known, resolveActivity, snapshot, tastes } from './camp.mjs';
 
 const PLACES = { ermos: 'NOS ERMOS', assentamento: 'NO ASSENTAMENTO' };
 const FLAG_CAMP = 'camp';
+
+// A ficha lê os mesmos marcadores que a HUD, sem criar um efeito mecânico em duplicidade.
+export function campSheet(app,html){
+  const h=app.actor ?? app.document;
+  if(h?.type!=='character'|| !h.isOwner || !h.system?.resources || setting('enabled')===false) return;
+  const root=app.element?.querySelector ? app.element : html;
+  const header=root?.querySelector?.('.sheet-header .header-fields');
+  if(!header) return;
+  header.querySelector('.osc-sheet-camp')?.remove();
+  const list=buffs(h);
+  if(!list.length) return;
+  header.insertAdjacentHTML('beforeend',`<details class="osc-sheet-camp"><summary>Acampamento · ${list.length}</summary>
+    ${list.map(b=>`<p><b>${esc(b.name)}</b> · ${esc(b.from)}<br>${esc(b.desc)}</p>`).join('')}
+    <small>Válido até o próximo descanso. Registre o uso em Acampamento.</small></details>`);
+}
 
 export const Interlude = {
   root: null,
@@ -64,6 +80,27 @@ export const Interlude = {
     (stageRoot ?? document.body).appendChild(this.tray);
     this.tray.addEventListener('click',ev=>this._onClick(ev).catch(err=>fail('benefício',err)));
     this.root.addEventListener('click', (ev) => this._onClick(ev).catch((err) => fail('interlúdio', err)));
+    const inspect=ev=>{
+      const label=ev.target.closest?.('.camp-library label');
+      if(!label) return;
+      const library=label.closest('.camp-library');
+      const item=catalog.find(a=>a.id===label.querySelector('input').value);
+      library.querySelector('.camp-preview').innerHTML=preview(item);
+      library.querySelector('.is-current')?.classList.remove('is-current');
+      label.classList.add('is-current');
+      const ids=[...library.querySelectorAll('input:checked')].map(el=>el.value);
+      const count=Number(library.dataset.base)+ids.length;
+      library.parentElement.querySelector('[data-count]').textContent=count+' / 2';
+      library.querySelector('button').disabled=count!==2;
+      library.querySelector('.camp-chosen').textContent=count>2?'Escolha apenas duas':ids.map(id=>catalog.find(a=>a.id===id).name).join(' · ') || 'Selecione as atividades';
+    };
+    for(const type of ['mouseover','focusin','change']) this.root.addEventListener(type,inspect);
+    this.root.addEventListener('contextmenu',ev=>{
+      const btn=ev.target.closest('.osc-camp-pick');
+      if(btn){ev.preventDefault(); pickHeroColor(game.actors.get(btn.dataset.actor));}
+    });
+    Hooks.on('renderApplicationV2',campSheet);
+    window.addEventListener('resize',()=>fitAll(this.root,'.camp-art img,.camp-mini img'));
     this.root.addEventListener('input',ev=>{
       const box=ev.target.closest('[data-box="exp"]');
       if(!box) return;
@@ -231,6 +268,7 @@ export const Interlude = {
     const actor = id ? game.actors.get(id) : null;
     const gm = game.user.isGM;
     const box = b.closest('[data-box]');
+    if (a==='color' && actor?.isOwner) return pickHeroColor(actor);
     if (a === 'choose') {
       this.selection = this.selection === id ? null : id;
       return this.refresh();
@@ -329,7 +367,7 @@ export const Interlude = {
   /* ------------------------------------------------------------ tela */
   _bar(cur, max, cls) {
     const p = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
-    return `<div class="osc-il-bar ${cls}"><i style="width:${p}%"></i><span>${({ hp: 'PV', mp: 'PM', ip: 'PI' })[cls]} ${cur}/${max}</span></div>`;
+    return `<div class="osc-il-bar ${cls}"><i style="--value:${p}%;width:${p}%"></i><span>${({ hp: 'PV', mp: 'PM', ip: 'PI' })[cls]} ${cur}/${max}</span></div>`;
   },
 
   _heroCard(h, s, choose = false) {
@@ -337,9 +375,9 @@ export const Interlude = {
     const pick = s.picks[h.id] ?? {};
     const camp = h.getFlag(MODULE_ID, FLAG_CAMP) ?? [];
     const tone = setting('heroColors') !== false && colorOf(h);
-    return `<div class="osc-il-hero" style="--camp-tone:${tone || '#bb98ff'}">
-      ${choose ? `<button type="button" class="osc-camp-pick" data-il="choose" data-actor="${h.id}" aria-expanded="${this.selection === h.id}" title="Laços e atividades">` : ''}
-      <img src="${esc(artOf(h))}" alt="">
+    return `<div class="osc-il-hero ${this.selection===h.id?'is-chosen':''}" style="--camp-tone:${tone || '#bb98ff'}">
+      ${choose ? `<button type="button" class="osc-camp-pick" data-il="choose" data-actor="${h.id}" aria-expanded="${this.selection === h.id}" title="Atividades e laços · Clique direito para mudar a cor">` : ''}
+      <span class="camp-art"><img src="${esc(artOf(h))}"${frameAttr(h)} alt=""></span>
       <b>${esc(h.name)}</b>
       ${choose ? '</button>' : ''}
       ${this._bar(r.hp.value, r.hp.max, 'hp')}${this._bar(r.mp.value, r.mp.max, 'mp')}${r.ip.max ? this._bar(r.ip.value, r.ip.max, 'ip') : ''}
@@ -397,7 +435,7 @@ export const Interlude = {
             <span>Fabula gastos <input type="number" name="fab" min="0" value="${sp.fabula}"></span>
             <span>Ultima gastos <input type="number" name="ult" min="0" value="${sp.ultima}"></span>
             <output>${5 + Number(sp.ultima) + Math.floor(Number(sp.fabula) / Math.max(1, heroes.length))} EXP cada</output>
-            <button class="osc-xb sm" data-il="exp">DAR EXP</button>
+            <button class="osc-xb sm" data-il="exp">Distribuir EXP</button>
           </div>
         </div>`
       : '';
@@ -406,18 +444,21 @@ export const Interlude = {
     const roster=gm && this.selection==='members' && !s.rested;
     const list=roster ? `<div class="camp-grid">${this.heroes(true).map(h=>`<label><input type="checkbox" name="member" value="${h.id}" ${heroes.includes(h)?'checked':''}>${esc(h.name)}</label>`).join('')}</div><button data-il="members">Confirmar grupo</button>`:'';
     const title = roster ? 'Quem descansa?' : xp ? 'Fim da sessão' : selected?.name;
+    const accent=selected && setting('heroColors')!==false && colorOf(selected);
     const controls = roster ? list : selected ? this._ownForms(selected, s, heroes) : xp ? restBox : '';
-    this.root.innerHTML = `<div class="osc-camp" data-gm="${gm ? 1 : 0}">
+    this.root.innerHTML = `<div class="osc-camp" style="${accent?'--camp-accent:'+accent:''}" data-gm="${gm ? 1 : 0}">
       <section class="osc-camp-rail">
         <header><strong>${s.rested ? 'Grupo descansado' : s.place === 'assentamento' ? 'Na estalagem' : 'À luz da fogueira'}</strong>
         ${gm && !s.rested?'<button type="button" data-il="choose" data-actor="members">Grupo</button>':''}
-        ${gm ? `<button type="button" data-il="choose" data-actor="exp"  aria-expanded="${xp}">Fim da sessão · EXP</button>` : ''}</header>
+        ${gm ? `<button type="button" data-il="choose" data-actor="exp"  aria-expanded="${xp}">Experiência</button>` : ''}</header>
         <div class="osc-il-heroes">${heroes.map(h => this._heroCard(h, s, mine.includes(h))).join('')}</div>
-        ${mine.length ? '<small>Escolha um retrato para criar laços ou realizar uma atividade.</small>' : ''}
+
       </section>
-      ${controls ? `<section class="osc-camp-sheet"><header><strong>${esc(title)}</strong>
-        <button type="button" data-il="choose" aria-label="Fechar ações">✕</button></header>${controls}</section>` : ''}
+      ${controls ? `<section class="osc-camp-sheet"><header>${selected ? `<span class="camp-mini"><img src="${esc(artOf(selected))}"${frameAttr(selected)} alt=""></span>`:""}<strong>${esc(title)}</strong>
+        ${selected ? `<button type="button" data-il="color" data-actor="${selected.id}">◈ Cor</button>`:''}
+        <button type="button" data-il="choose" aria-label="Fechar ações">⌄</button></header>${controls}</section>` : ''}
     </div>`;
+    fitAll(this.root,'.camp-art img,.camp-mini img');
     Shell.center('interlude', null, false);
   },
 };

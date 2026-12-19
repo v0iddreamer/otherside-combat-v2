@@ -62,7 +62,7 @@ test('apenas o dono escolhe, sem duplicar a atividade, uso de Cartografia só pa
   await Promise.all([Interlude._queue(use),Interlude._queue(use)]);
   assert.equal(a.flags.camp.length,1);
   assert.deepEqual(travelMods([a]).cartography,['A']);
-  const x={event:{roll:{base:8}},heroes:()=>[a,b],travelRoll:async()=>({}),closeEvent(){},_logRoll(){},openEvent(){}};
+  const x={event:{roll:{base:8}},heroes:()=>[a,b],travelRoll:async(base,mods,heroes,repeat,show)=>show({base,repeat}),closeEvent(){},_logRoll(){},openEvent(){}};
   await Explore.rerollCarto.call(x,'B');
   assert.equal(a.flags.camp.length,1);
   await Explore.rerollCarto.call(x,'A');

@@ -109,16 +109,25 @@ export async function resolveActivity(a,h,t,option,before) {
   return 'Até o próximo descanso'+detail+' · '+a.desc;
 }
 
+export function preview(a){
+  return `<small>${({self:'Pessoal',ally:'Um aliado',any:'Você ou um aliado',chef:'Gourmet'})[a.target]}</small><strong>${esc(a.name)}</strong><p>${esc(a.desc)}</p>`;
+}
+
 export function activityPanel(h,heroes,state) {
   const pick=state.picks[h.id]?.act;
   if(pick) return '<div class="camp-done">✓ '+esc(pick)+'</div>';
   const acts=known(h);
   const options=list=>list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
   const limit=Math.max(0,2-acts.length);
-  const setup=limit ? `<details class="camp-setup" ${acts.length?'':'open'}><summary>Escolher atividades · ${acts.length}/2</summary>
-    <p>Escolha ${limit===2?'duas atividades diferentes':'mais uma atividade'} para a ficha. Você poderá fazer uma por descanso e também ajustar um Laço.</p>
-    <div class="camp-grid">${catalog.filter(a=>!acts.includes(a)).map(a=>`<label title="${esc(a.desc)}"><input type="checkbox" value="${a.id}" name="training">${a.name}</label>`).join('')}</div>
-    <button data-il="train" data-actor="${h.id}">Salvar na ficha</button></details>`:'';
+  const available=catalog.filter(a=>!acts.includes(a));
+  const setup=limit ? `<details class="camp-setup" ${acts.length?'':'open'}><summary>Repertório <span data-count>${acts.length} / 2</span></summary>
+    <div class="camp-library" data-base="${acts.length}">
+      <div class="camp-grid">${available.map(a=>`<label><input type="checkbox" value="${a.id}" name="training">${a.name}</label>`).join('')}</div>
+      <aside aria-live="polite"><div class="camp-preview">${preview(available[0])}</div>
+        <div class="camp-chosen">Escolha ${limit===2?'duas atividades':'mais uma atividade'}.</div>
+        <button data-il="train" data-actor="${h.id}" disabled>Confirmar</button>
+      </aside>
+    </div></details>`:'';
   const cards=acts.map(a=>{
     const targets=eligible(a,h,heroes);
     const opts=choices(a,h);
@@ -128,5 +137,5 @@ export function activityPanel(h,heroes,state) {
       ${opts?`<select name="option" aria-label="Escolha da atividade">${options(opts)||'<option>Sem opção na ficha</option>'}</select>`:''}
       <button data-il="act" data-actor="${h.id}" ${!state.rested||!targets.length||opts?.length===0?'disabled':''}>${state.rested?(['search','gather'].includes(a.id)?'Rolar 1d6':'Realizar atividade'):'Aguarde o descanso'}</button></details>`;
   }).join('');
-  return `<div class="camp-panel"><strong>Acampamento</strong>${cards}${setup}</div>`;
+  return `<div class="camp-panel"><strong>Atividades</strong>${cards}${setup}</div>`;
 }

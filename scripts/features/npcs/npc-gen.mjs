@@ -118,7 +118,7 @@ export const NpcGen = {
     return `<div class="osc-xnpcs" data-drop="npc">
       <div class="osc-xk">PERSONAGENS · ARRASTE UMA FICHA AQUI</div>
       ${rows || '<div class="dim">ninguém por aqui ainda</div>'}
-      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="npc-add">+ PERSONAGEM</button><button class="osc-xb sm" data-x="npc-all">SORTEAR OS NÃO FIXOS</button></div>
+      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="npc-add">Novo morador</button><button class="osc-xb sm" data-x="npc-all">SORTEAR OS NÃO FIXOS</button></div>
     </div>`;
   },
 

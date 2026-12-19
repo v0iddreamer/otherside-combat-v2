@@ -190,7 +190,7 @@ export const Shell = {
     const tabs = gm
       ? `<div class="osc-z1-tabs">
           <button type="button" class="osc-tab${cur?.id === 'explore' || cur?.id === 'dungeon' ? ' is-on' : ''}" data-act="exploremap" title="Liga ou desliga o mapa de região nesta cena">${mapOn ? 'EXPLORAÇÃO' : 'EXPLORAÇÃO ▸'}</button>
-          <span class="osc-tab${cur?.id === 'combat' ? ' is-on' : ' is-state'}" title="O combate começa pelo + HERÓIS e pelo Combat Tracker">COMBATE</span>
+          <span class="osc-tab${cur?.id === 'combat' ? ' is-on' : ' is-state'}" title="Inicie o combate pelo menu do mestre ou pelo rastreador">COMBATE</span>
           <button type="button" class="osc-tab${cur?.id === 'interlude' ? ' is-on' : ''}" data-act="interlude" title="Abre ou fecha o Interlúdio">${ilOn ? 'INTERLÚDIO' : 'INTERLÚDIO ▸'}</button>
         </div>`
       : '';
@@ -251,8 +251,8 @@ export const Shell = {
       && game.combat?.isTurnStarted && game.combat.combatant?.actor?.type === 'npc';
     const gear = this.gearOpen
       ? `<div class="osc-z3-sec osc-z3-gear">
-          ${this.button({ act: 'personal', label: 'PERSONALIZAR', title: 'Tema, cores, fontes e tamanho só na sua tela' })}
-          ${inCombat ? this.button({ act: 'layout', label: 'ORGANIZAR', title: 'Arrastar os blocos do combate (só na sua tela)' }) : ''}
+          ${this.button({ act: 'personal', label: 'Aparência', title: 'Tema, cores, fontes e tamanho só na sua tela' })}
+          ${inCombat ? this.button({ act: 'layout', label: 'Posicionar HUD', title: 'Arrastar os blocos do combate (só na sua tela)' }) : ''}
           ${this.button({ act: 'settings', label: 'CONFIGURAÇÕES' })}
         </div>`
       : '';
@@ -260,9 +260,9 @@ export const Shell = {
       ${collapsed ? '' : `${modeHtml}
       ${compact ? '<details class="osc-tools-fold"><summary>MESA</summary>' : '<div class="osc-z3-k">mesa</div>'}
       <div class="osc-z3-sec" data-sec="mesa">
-        ${inCombat ? this.button({ act: 'battlebg', label: 'FUNDO', title: 'Fundo de batalha desta cena' }) : ''}
-        ${this.button({ act: 'addheroes', label: '+ HERÓIS', title: inCombat ? 'Põe no combate os heróis que ainda estão fora' : 'Cria um combate com os heróis' })}
-        ${this.button({ act: 'gcheck', label: 'TESTE P/ TODOS', title: 'Pedir um teste a todos os heróis' })}
+        ${inCombat ? this.button({ act: 'battlebg', label: 'Cenário', title: 'Fundo de batalha desta cena' }) : ''}
+        ${this.button({ act: 'addheroes', label: inCombat ? 'Adicionar heróis' : 'Iniciar combate', title: inCombat ? 'Adiciona os heróis ausentes' : 'Cria um combate com os heróis' })}
+        ${this.button({ act: 'gcheck', label: 'Solicitar teste', title: 'Pedir um teste a todos os heróis' })}
         <button type="button" class="osc-sb${this.gearOpen ? ' is-on' : ''}" data-sh="gear">${this.gearOpen ? '⚙ AJUSTES ▾' : '⚙ AJUSTES ▸'}</button>
       </div>${gear}${compact ? '</details>' : ''}`}`;
     const bar = this.els.bar;
@@ -325,6 +325,8 @@ export const Shell = {
   },
 
   _renderQueue() {
+    // Uma janela removida durante a troca de cena não pode bloquear o mapa.
+    this.queue=this.queue.filter(key=>this.centers.get(key)?.isConnected);
     const first = this.queue[0];
     for (const [key, el] of this.centers) {
       if (!el.isConnected) continue;

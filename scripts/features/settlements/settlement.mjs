@@ -25,6 +25,18 @@ export const LEVELS = [
 
 export const levelOf = (ct) => Math.max(0, Math.min(5, Number.isFinite(Number(ct?.level)) ? Number(ct.level) : 2));
 
+// Ações narrativas são pedidos públicos. Só o mestre resolve custos do grupo.
+export function services(level) {
+  const l=LEVELS[level];
+  if(!l) return [];
+  const rows=[
+    ['shelter','Buscar abrigo',0],['market','Repor inventário',1],
+    ['inn','Estalagem · '+l.inn+'z',2],['rumor','Buscar rumores',2],
+    ['craft','Visitar a oficina',3],['guild','Consultar a guilda',4],['court','Pedir audiência',5],
+  ];
+  return rows.filter(([, ,min])=>min<=level);
+}
+
 export const Settlements = {
   LEVELS,
 
@@ -48,21 +60,50 @@ export const Settlements = {
         <button class="osc-xb sm" data-x="set-lv" data-v="1" ${lv >= 5 ? 'disabled' : ''}>▶</button>
       </div>
       <div class="osc-xidea-p">${esc(L.hint)} Grupo: ${z}z · ${n} herói(s).</div>
-      <div class="osc-xk">DESCANSAR (PV, PM e condições voltam; PI não) · LB p.90</div>
+      <div class="osc-xk">Hospedagem</div>
       <div class="osc-xev-btns">
         ${L.inn ? `<button class="osc-xb sm" data-x="set-inn">ESTALAGEM · ${L.inn * n}z</button>` : ''}
         ${lv >= 1 ? '<button class="osc-xb sm" data-x="set-host">HOSPITALIDADE</button>' : ''}
         ${lv===0 ? `<button class="osc-xb sm" data-x="set-tent" ${tentBy.length ? '' : 'disabled'} title="Um herói gasta ${TENT_IP} PI; vale para o grupo todo">BARRACA MÁGICA · ${TENT_IP} PI</button>` : ''}
         ${lv === 0 ? '<button class="osc-xb sm" data-x="set-safe">LOCAL SEGURO</button>' : ''}
       </div>
-      ${L.shop ? `<div class="osc-xk">SERVIÇOS · LB p.105 e 125</div>
-      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="set-ip" ${room ? '' : 'disabled'}>RECARGA DE PI · ${IP_PRICE}z cada (faltam ${room})</button></div>` : ''}
+      ${L.shop ? `<div class="osc-xk">Mercado</div>
+      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="set-ip" ${room ? '' : 'disabled'}>Repor inventário · ${IP_PRICE}z por PI</button></div>` : ''}
     </div>`;
   },
 
-  pubHtml(p) {
-    if (!p) return '';
-    return `<div class="osc-xset pub"><b>NÍVEL ${p.level} · ${esc(p.label).toUpperCase()}</b><div>${esc(p.hint)}</div></div>`;
+  pubHtml(p,interactive=true) {
+    if(!p) return '';
+    const level=levelOf(p);
+    return `<div class="osc-xset pub"><div>${esc(LEVELS[level].hint)}</div>
+      ${interactive?`<div class="osc-town">${services(level).map(([key,label])=>`<button class="osc-xb" data-x="town" data-v="${key}">${label}</button>`).join('')}</div>
+      <small>O mercado usa seus zênites. As demais ações enviam um pedido ao mestre.</small>`:''}</div>`;
+  },
+
+  async visit(key,p,heroes,title) {
+    const service=services(levelOf(p)).find(([id])=>id===key);
+    if(!service || this.visiting) return;
+    this.visiting=true;
+    try{
+      const mine=heroes.filter(h=>h.isOwner);
+      const h=await this._pickHero(mine,service[1]);
+      if(!h) return ui.notifications.info('Selecione um herói do grupo para participar.');
+      let text='Solicitação · '+service[1];
+      if(key==='market'){
+        const max=Math.min(ipRoom(h),Math.floor(zenitOf(null,[h])/IP_PRICE));
+        if(max<1) return ui.notifications.info('Inventário cheio ou saldo inferior a 10z.');
+        const n=await foundry.applications.api.DialogV2.wait({
+          window:{title:'Mercado · '+h.name},
+          content:`<label>Reposição · 10z por PI<select name="qty">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} PI · ${(i+1)*IP_PRICE}z</option>`).join('')}</select></label>`,
+          buttons:[{action:'buy',label:'Comprar',callback:(_,btn)=>Number(btn.form.querySelector('select').value)},{action:'cancel',label:'Voltar',callback:()=>0}],rejectClose:false
+        });
+        const z=zenitOf(null,[h]),cost=IP_PRICE*n;
+        if(!Number.isInteger(n)||n<=0||n>ipRoom(h)||cost>z) return;
+        await h.update({'system.resources.zenit.value':z-cost,'system.resources.ip.value':Number(h.system.resources.ip.value)+n});
+        text='Mercado · +'+n+' PI · −'+cost+'z';
+      }
+      return await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:h}),content:`<b>${esc(title)}</b><p>${esc(text)}</p>`});
+    }finally{this.visiting=false;}
   },
 
   async _chat(title, lines) {

@@ -245,7 +245,7 @@ async function run() {
    Object.assign(Explore,{root,isMap:()=>true,heroes:()=>[],partyHex:()=>'1,1',terrainOf:()=>'campo',dieOf:()=>8,
      state:()=>({routeDie:12,log:[]}),clock:()=>({day:2,per:0,label:'Manhã'}),save:async()=>{},_voters:()=>[]});
    root.addEventListener('click',ev=>Explore._onClick(ev));
-   window.Roll=class {constructor(formula){window.lastRoll=formula;this.total=6}async evaluate(){return this}async toMessage(){}};
+   window.Roll=class {constructor(formula){window.lastRoll=formula;this.total=formula==='1d4'?2:6}async evaluate(){return this}async toMessage(){}};
    Explore._registerShell();test.Shell.render();
    await Explore._onClick({target:{closest:()=>({dataset:{x:'roll'}})}});
  });
@@ -259,6 +259,24 @@ async function run() {
  await shot('danger');
  await click('[data-x="travel-tools"]');
  assert.equal(await page.locator('.osc-xte').count(),1);
+ await click('[data-x="situation"]');
+ assert.match(await page.locator('.osc-xev-note').innerText(),/Algo segue/);
+ assert.equal(await page.evaluate(()=>travel._bare().idea),undefined);
+ await click('[data-x="share-idea"]');
+ assert.match(await page.locator('.osc-xev-sub').first().innerText(),/Algo segue/);
+ await click('[data-x="close"]');
+ assert.equal(await page.locator('.osc-travel-last').count(),1);
+ await page.evaluate(async()=>{
+   travel.content=()=>({type:'assentamento',level:4,name:'Porto',npcs:[],note:'segredo'});
+   travel.partyToken=()=>null;
+   travel._ensureNpcs=async(k,ct)=>ct;
+   await travel.arrive('1,1');
+   game.user.isGM=false;
+   travel._showEvent(travel._bare());
+ });
+ assert.equal(await page.locator('.osc-town [data-v="guild"]').count(),1);
+ assert.equal(await page.locator('.osc-town [data-v="court"]').count(),0);
+ assert.doesNotMatch(await page.locator('.osc-exp').innerText(),/segredo/);
  assert.deepEqual(errors,[]);
  console.log('Combate, ordem dos alvos, rolagem, três estilos, custos e chat OK');
  }finally{if(br)await br.close();srv.close();}

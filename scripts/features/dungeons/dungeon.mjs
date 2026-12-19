@@ -126,7 +126,7 @@ export const Dungeons = {
       </div>
       <div class="osc-xk">RELÓGIOS DE PERIGO · LB p.111</div>
       ${this._clocksHtml(dg.clocks, true)}
-      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="dg-addclk" data-v="4">+ RELÓGIO 4</button><button class="osc-xb sm" data-x="dg-addclk" data-v="6">+ 6</button><button class="osc-xb sm" data-x="dg-addclk" data-v="8">+ 8</button></div>
+      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="dg-addclk" data-v="4">Relógio · 4</button><button class="osc-xb sm" data-x="dg-addclk" data-v="6">+ 6</button><button class="osc-xb sm" data-x="dg-addclk" data-v="8">+ 8</button></div>
       ${reward}
       <div class="osc-xev-btns"><button class="osc-xb sm" data-x="dg-regen" title="Sorteia outra masmorra do mesmo tema">OUTRA MASMORRA</button><button class="osc-xb" data-x="dg-exit">SAIR DA MASMORRA</button></div>
     </div>`;

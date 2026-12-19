@@ -785,3 +785,102 @@
   & .camp-setup > button[data-il=train] {position:sticky;bottom:0;background:var(--console,#ffcf84);color:#100b20;font-weight:bold}
   & > header {position:sticky;top:0;z-index:2}
 }
+
+/* Tipografia funcional compartilhada entre os modos. */
+#osc-root[data-mode] {
+  --camp-copy:var(--f-ui,'OSC Chakra',sans-serif);
+  & :is(.osc-z1,.osc-z3,.osc-xev,.osc-ap,.osc-camp,.osc-detail) :is(button.osc-sb,.osc-tab,.osc-xb,.osc-sb-label,.osc-h2-actions button,.osc-xk,.osc-ap button) {
+    font-family:var(--f-title);font-size:clamp(17px,1.06vw,21px);letter-spacing:.035em;text-transform:uppercase;line-height:1.08;
+  }
+  & :is(.osc-xev-sub,.osc-xmods,.osc-il-hint,.osc-xhint,.osc-detail p,.osc-xset,.osc-benefits p,.osc-xev-note) {
+    font:500 15px/1.35 var(--camp-copy);letter-spacing:0;
+  }
+}
+#osc-root[data-mode=interlude] .osc-camp {
+  --tone:var(--camp-accent,var(--console,#c99369));
+  --available:calc(var(--sh-w) - 40px);
+  &[data-gm="1"] {--available:calc(var(--sh-w) - 330px)}
+  & .osc-camp-sheet {
+    width:min(590px,var(--available)); border-left:3px solid var(--tone);
+    & > header {background:linear-gradient(105deg,color-mix(in srgb,var(--tone) 45%,#141126),#161325 90%);border-bottom:2px solid var(--tone);padding:8px 12px}
+    & header strong {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    & button[data-il="color"] {border-left:5px solid var(--tone);width:auto}
+    & button[aria-label="Fechar ações"] {font-size:25px;width:36px}
+    & .camp-grid label {font:600 14px/1.18 var(--camp-copy);text-transform:none;letter-spacing:0}
+    & .camp-library {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;margin-top:10px}
+    & .camp-library .camp-grid {display:flex;flex-direction:column;gap:3px;max-height:clamp(218px,35vh,380px);scrollbar-color:var(--tone) #211c31}
+    & .camp-library label {padding:7px 9px;cursor:pointer;border-left:2px solid transparent;background:#ffffff08;gap:8px}
+    & .camp-library label:is(.is-current,:focus-within,:hover) {border-color:var(--tone);background:#ffffff20}
+    & .camp-library label:has(:checked) {background:color-mix(in srgb,var(--tone) 25%,#151026);box-shadow:inset 3px 0 var(--tone)}
+    & .camp-library input[type=checkbox] {appearance:none;border:1px solid #aea3c2;transform:rotate(45deg);border-radius:0;min-width:11px;width:11px;height:11px;background:#110e21}
+    & .camp-library input:checked {background:var(--tone);box-shadow:inset 0 0 0 2px #151126}
+    & .camp-library aside {min-width:0;display:flex;flex-direction:column;gap:8px;padding:10px;background:linear-gradient(143deg,color-mix(in srgb,var(--tone) 18%,#111023),#100d1e 75%);border-top:2px solid var(--tone)}
+    & .camp-library aside small {float:none;display:block;text-transform:uppercase;letter-spacing:.09em;color:#e7defd;font:600 13px var(--camp-copy)}
+    & .camp-library aside strong {display:block;margin-top:10px;color:#fff;font:italic 25px/1 var(--f-title);text-transform:uppercase}
+    & :is(.camp-preview,.camp-choice) p {font:500 15px/1.35 var(--camp-copy);text-transform:none;letter-spacing:0}
+    & .camp-chosen {margin-top:auto;color:#efe4ff;font:600 13px/1.3 var(--camp-copy)}
+    & [data-count] {float:right}
+    & :is(.camp-choice,.camp-setup,.camp-done) {border-color:var(--tone)}
+    & :is(.camp-choice,.camp-setup) summary {font:20px/1.2 var(--f-title);letter-spacing:.04em}
+    & button[data-il="train"] {width:100%;padding:6px;background:var(--tone);border:0;color:#110f1d;font:21px var(--f-title);text-transform:uppercase}
+    & button[data-il="train"]:disabled {background:#39344c;color:#cac4dc}
+  }
+}
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode="interlude"] .osc-camp {
+  display:flex;gap:18px;align-items:flex-end;width:var(--available);container-type:inline-size;
+  & section.osc-camp-rail {min-width:0;flex:0 1 1160px;overflow:visible}
+  & .osc-il-heroes {padding:14px 6px 8px;gap:16px}
+  & .osc-il-hero {
+    flex:1 0 174px;max-width:232px;padding:0 10px 11px;border:0;overflow:visible;background:#100e20f5;
+    border-bottom:3px solid var(--camp-tone);box-shadow:0 5px 10px #0008;
+    & .camp-art {position:relative;display:block;height:clamp(115px,18vh,208px);isolation:isolate;overflow:hidden}
+    & .camp-art::before {content:'';position:absolute;inset:12% 5% 0;z-index:-1;transform:skewX(-6deg);border:2px solid var(--camp-tone);
+      background:repeating-linear-gradient(170deg,#fff1 0 1px,transparent 1px 5px),linear-gradient(45deg,color-mix(in srgb,var(--camp-tone) 47%,#100e20),#16122c 78%);
+      box-shadow:0 0 13px color-mix(in srgb,var(--camp-tone) 50%,transparent)}
+    & .camp-art img {height:100%;width:100%;filter:drop-shadow(3px 0 0 #090816)}
+    & b {position:relative;margin:-12px 0 8px -12px;max-width:100%;padding:5px 10px;background:linear-gradient(110deg,#0a0816,#201931);border-left:4px solid var(--camp-tone);transform:skew(-8deg);font:italic clamp(19px,1.3vw,25px)/1 var(--f-title);text-shadow:-1px 0 #ff3090,1px 0 #25ccff}
+    & .osc-il-bar {background:none;position:relative;height:20px;display:flex;align-items:center;margin-top:1px}
+    & .osc-il-bar span {padding:0;color:white;font:18px/1 var(--f-px);width:74px;white-space:nowrap;text-align:left}
+    & .osc-il-bar i {position:static;display:block;order:2;flex:1;height:6px;transform:skew(-18deg);background:linear-gradient(90deg,var(--track-color) var(--value),#39344d var(--value))}
+    & .hp {--track-color:#ff478e}
+    & .mp {--track-color:#56caff}
+    & .ip {--track-color:#eed171}
+    & button.osc-camp-pick:is(:hover,:focus-visible) {background:none;outline:none}
+  }
+  & section.osc-camp-rail:has(+ .osc-camp-sheet) {display:none}
+  & section.osc-camp-rail:has(.is-chosen):has(+ .osc-camp-sheet) {
+    display:block;flex:0 0 clamp(190px,26cqw,245px);
+    & :is(header,.osc-il-hero:not(.is-chosen)) {display:none}
+    & .camp-art {height:clamp(154px,26vh,300px)}
+  }
+  & .osc-camp-sheet {min-width:0;flex:0 1 590px;background:#100e1dfc;box-shadow:5px 5px #0a0818a8}
+}
+@container (max-width:680px) {
+  #osc-root[data-mode=interlude] .osc-camp section.osc-camp-rail:has(.is-chosen):has(+ .osc-camp-sheet) {display:none!important}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #osc-root[data-calm="0"] .osc-camp-sheet {animation:osc-rise .24s ease-out}
+}
+@keyframes osc-rise {from{translate:0 28px;opacity:.2}to{translate:0 0;opacity:1}}
+.osc-sheet-camp {margin:4px 0;padding:5px 9px;color:#fff;background:#19162a;border-left:3px solid #bf95ff;font:500 14px/1.3 'OSC Chakra',sans-serif;max-height:130px;overflow:auto}
+.osc-sheet-camp summary {cursor:pointer;font:19px 'OSC Jersey',sans-serif;text-transform:uppercase}
+#osc-root[data-mode] {
+  & .osc-travel-last {position:absolute;top:calc(var(--sh-t) + 65px);left:var(--sh-cx);transform:translateX(-50%);background:#121023ed;border-left:3px solid var(--console,#bd95ff);padding:5px 12px;font:19px var(--f-title);color:white;text-transform:uppercase;pointer-events:none}
+  & .osc-town {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px;margin:14px 0}
+  & .osc-town-npcs summary {padding:8px 14px;color:var(--console,#c793fa);cursor:pointer;font:21px var(--f-title);text-transform:uppercase}
+  & .osc-town button.osc-xb {min-height:40px;white-space:normal}
+  & .osc-xev .osc-xev-note {overflow-wrap:anywhere}
+  & .osc-camp-sheet output {text-transform:none}
+}
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] {
+  --camp-copy:'OSC Chakra',sans-serif;
+  & .osc-camp .osc-camp-sheet button[data-il] {font:20px/1.15 var(--f-title);text-transform:uppercase}
+  & .osc-camp .osc-camp-sheet header button[data-il="choose"] {font:22px/1 sans-serif}
+  & .osc-camp .osc-camp-rail header button {font:18px var(--f-title);text-transform:uppercase}
+  & .osc-shell .osc-z3 button.osc-sb {font:19px/1.05 var(--f-title);text-transform:uppercase}
+  & .osc-camp .osc-camp-sheet header .camp-mini {display:none}
+}
+@container (max-width:680px) {
+  #osc-root[data-mode=interlude] .osc-camp .osc-camp-sheet header .camp-mini {display:block!important;width:58px;height:58px;position:relative;overflow:hidden;background:#140e25;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+}
+#osc-root:not(:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])) .osc-camp .camp-mini {display:none}

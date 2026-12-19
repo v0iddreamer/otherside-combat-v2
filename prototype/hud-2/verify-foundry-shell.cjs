@@ -182,6 +182,8 @@ async function run() {
  if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.camp.png'});
  await page.locator('[name="training"][value="double"]').check({timeout:1800});
  await page.locator('[name="training"][value="map"]').check({timeout:1800});
+ assert.match(await page.locator('.camp-preview').textContent(),/Refaça um teste/);
+ assert.equal(await page.locator('[data-il="color"]').isVisible(),true);
  await page.locator('[data-il="train"]').click({timeout:1800});
  await page.locator('[data-activity="double"] summary').click({timeout:1800});
  assert.equal(await page.locator('[data-activity="double"] option').count(),3);
@@ -191,6 +193,14 @@ async function run() {
  await page.locator('[data-activity="double"] [data-il="act"]').click({timeout:1800});
  await page.waitForSelector('.camp-done',{timeout:2000});
  assert.equal(await page.evaluate(()=>game.actors[0].flags.camp[0].key),'double');
+ assert.equal(await page.evaluate(async()=>{
+   const {campSheet}=await import('/scripts/features/interlude/interlude.mjs');
+   const el=document.createElement('div');
+   el.innerHTML='<header class="sheet-header"><div class="header-fields"></div></header>';
+   const app={element:el,actor:game.actors[0]};
+   campSheet(app);campSheet(app);
+   return el.querySelectorAll('.osc-sheet-camp').length;
+ }),1);
  await page.locator('.osc-benefits summary').click({timeout:1800});
  await page.locator('.osc-benefits [data-il="used"]').click({timeout:1800});
  await page.waitForSelector('.osc-benefits',{state:'hidden',timeout:1800});
@@ -198,9 +208,9 @@ async function run() {
  await page.locator('[data-actor="exp"]').click({timeout:2000});
  assert.equal(await page.locator('[data-box="exp"]').isVisible(),true);
  await page.locator('[name="fab"]').fill('8',{timeout:1800});
- assert.equal(await page.locator('[data-box="exp"] output').innerText(),'7 EXP cada');
+ assert.equal(await page.locator('[data-box="exp"] output').textContent(),'7 EXP cada');
  await page.locator('[name="xpMember"][value="4"]').check({timeout:1800});
- assert.equal(await page.locator('[data-box="exp"] output').innerText(),'6 EXP cada');
+ assert.equal(await page.locator('[data-box="exp"] output').textContent(),'6 EXP cada');
  await page.evaluate(async()=>{
   game.user.isGM=false;
   game.actors[0].isOwner=false;
