@@ -73,6 +73,22 @@ Hooks.once('ready', () => {
   hideFoundryNumbers();
   Hooks.on('canvasReady', frameStage);
   Hooks.on("canvasReady", hideFoundryNumbers);
+  // Se uma queda tardia consumir o último turno disponível, o ProjectFU
+  // não emite outra troca de turno. Revalidar depois da atualização.
+  let recovery;
+  const afterChange = () => {
+    const combat = activeCombat();
+    if (!combat || !isActiveGM() || setting('enabled') === false) return;
+    const round = combat.round;
+    clearTimeout(recovery);
+    recovery = setTimeout(() => {
+      if (combat === activeCombat() && isActiveGM() && setting('enabled') !== false) {
+        finishIfOnlyDefeated(combat,round).catch(err => console.error('OtherSide | rodada',err));
+      }
+    },1200);
+  };
+  for (const hook of ['canvasReady','updateCombatant','deleteCombatant','updateActor','updateActorDelta']) Hooks.on(hook,afterChange);
+  afterChange();
   Stage.init();
   initBattleStats();
   CutIn.init();

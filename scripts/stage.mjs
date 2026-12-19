@@ -1559,7 +1559,7 @@ export class Stage {
       const miss = (t) => t.result === 'miss';
       targets.forEach((t, i) => {
         const dst = this.#anchorOf(combat, t.uuid ? fromUuidSync(t.uuid) : null);
-        if (dst) setTimeout(() => this.#playFx(src, dst, { miss: miss(t), crit: !!check.critical }), i * 140 / attackRate());
+        if (dst) setTimeout(() => this.#playFx(src, dst, { miss: miss(t), crit: !!check.critical }), i * 220 / attackRate());
       });
     } catch (err) {
       warn('fx', err);
@@ -1593,7 +1593,7 @@ export class Stage {
         { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: 0.35 },
         { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 0 },
       ],
-      { duration: 775 / speed, delay: 290 / speed, easing: 'ease-out', fill: 'both' },
+      { duration: 975 / speed, delay: 320 / speed, easing: 'ease-out', fill: 'both' },
     );
     Promise.allSettled([trail.finished, impact.finished]).then(() => layer.remove());
   }
@@ -2188,10 +2188,12 @@ export class Stage {
     const roster = theme && p.gm && this.els.banner.querySelector('.osc-roster');
     const edge = roster && roster.getBoundingClientRect().right + 12;
     const left = edge && r.left - edge > 270 ? edge : this.offset.x + 8;
-    const width = Math.min(365, Math.max(225, r.left - left - 12));
+    const available = r.left - left - 12;
+    const stack = available < 205;
+    const width = stack ? Math.min(315,window.innerWidth-32) : Math.min(365, available);
     el.style.width = width + 'px';
     el.style.left = Math.max(left, r.left - width - 12) + 'px';
-    const top = p.gm ? r.top : r.bottom - el.offsetHeight;
+    const top = stack ? r.top - el.offsetHeight - 10 : p.gm ? r.top : r.bottom - el.offsetHeight;
     el.style.top = Math.max(10, Math.min(top, window.innerHeight - el.offsetHeight - 12)) + 'px';
   }
 

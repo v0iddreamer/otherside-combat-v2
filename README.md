@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.3)
+# OtherSide Combat V2 — Cartografia (v0.7.4)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.4: retomada da rodada, ataques mais lentos, formação por tamanho e interlúdio com retratos nos temas Neon e Azul. Em Deslocamento, o mestre escolhe entre caminhada (padrão), veículo do grupo e transporte aéreo. Mapas anteriores mantêm as áreas reveladas e passam a traçar a rota a partir do próximo movimento.
 - 0.7.3: viagem conduzida pelo mestre (LB pp. 106–108), faixas e menus unificados, AGIR visível, destaques por autor e encerramento automático.
 - 0.7.2: retratos e cartões de alvo no estilo do turno ativo, comandos na cor do herói e nova faixa superior.
 - 0.7.1: painel compacto de resultados, sem ping, ações duplicadas ou aplicação em ataques que erraram.

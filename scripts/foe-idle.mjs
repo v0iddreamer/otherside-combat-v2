@@ -7,7 +7,7 @@
  */
 import { MODULE_ID, setting } from './util.mjs';
 import * as FU from './fu.mjs';
-import { reduceFx } from './settings.mjs';
+import { attackRate, reduceFx } from './settings.mjs';
 
 const state = new WeakMap(); // mesh → { bsx, bsy, by, bx, lsx, lsy, ly, lx, phase }
 const shakes = new Map(); // token id → início da tremida
@@ -102,7 +102,7 @@ function tick() {
     }
     const lu = lunges.get(id);
     if (lu) {
-      const k = (now - lu) / 650;
+      const k = (now - lu.start) / lu.duration;
       if (k >= 1) lunges.delete(id);
       else {
         const p = Math.sin(k * Math.PI);
@@ -172,7 +172,7 @@ export function initFoeIdle() {
     later();
     if (!('turn' in changes) && !foundry.utils.hasProperty(changes, 'system')) return;
     const active = FU.activeCombatant(combat);
-    if (active && !FU.isHero(active) && active.tokenId) lunges.set(active.tokenId, performance.now());
+    if (active && !FU.isHero(active) && active.tokenId) lunges.set(active.tokenId, {start:performance.now(), duration:650 / attackRate()});
   });
   // dano num inimigo: tremida curta
   const hp = new Map(); // último PV visto (vale também para quem só recebe a atualização)

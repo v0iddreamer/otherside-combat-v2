@@ -37,6 +37,7 @@ const POWERS = {
   treasureHunter: ['treasure-hunter', 'cacador-de-tesouros'],
   resourceful: ['resourceful', 'pratico'],
   cartography: ['cartography', 'cartografia'],
+  cooking: ['cooking','cookery','culinaria'],
   travelCook: ['traveling-cook', 'travelling-cook', 'wandering-chef', 'traveling-chef', 'cozinheiro-viajante'],
   grimoire: ['mysterious-grimoire', 'grimorio-misterioso'],
 };
@@ -73,7 +74,7 @@ export function partyHeroes(partyActor) {
 
 /** O que os heróis mudam na Viagem. */
 export function travelMods(heroes) {
-  const mods = { stepDown: null, discover: 1, discoverBy: null, resourceful: [], cartography: [], cook: [], grimoire: [], mult: 1, multBy: null };
+  const mods = { stepDown: null, discover: 1, discoverBy: null, resourceful: [], cartography: [], cook: [], grimoire: [], vehicles: [] };
   for (const a of heroes) {
     const wt = findPower(a, 'wellTraveled');
     if (wt && !mods.stepDown) mods.stepDown = a.name;
@@ -86,14 +87,13 @@ export function travelMods(heroes) {
     if (rs) mods.resourceful.push({ actor: a, level: rs.level });
     if (findPower(a, 'cartography')) mods.cartography.push(a.name);
     const ck = findPower(a, 'travelCook');
-    if (ck) mods.cook.push({ name: a.name, level: ck.level });
+    if (ck && findPower(a, 'cooking')) mods.cook.push({ name: a.name, level: ck.level });
     if (findPower(a, 'grimoire')) mods.grimoire.push(a.name);
     // veículo do Piloto (classFeature com multiplicador de distância)
     for (const it of a.items ?? []) {
       const m = Number(it.system?.data?.distanceMultiplier ?? 0);
-      if (it.type === 'classFeature' && m > mods.mult) {
-        mods.mult = m;
-        mods.multBy = `${it.name} · ${a.name}`;
+      if (it.type === 'classFeature' && Number.isFinite(m) && m > 0) {
+        mods.vehicles.push({id:it.uuid || a.id+'-'+it.id, label:it.name+' · '+a.name, mult:m});
       }
     }
   }
@@ -112,4 +112,10 @@ export function hazardDamage(level) {
   if (level >= 40) return [30, 50, 80];
   if (level >= 20) return [20, 40, 60];
   return [10, 30, 40];
+}
+
+// Distância escolhida para o trecho. Só o mestre conhece o meio em uso.
+export function transport(mods,id) {
+  const choices = [{id:'walk',label:'A pé',mult:1},...mods.vehicles,{id:'air',label:'Transporte aéreo',mult:3}];
+  return { choices, current:choices.find(v => v.id === id) ?? choices[0] };
 }

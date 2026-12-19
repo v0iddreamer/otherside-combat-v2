@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Explore } from '../scripts/explore.mjs';
 import { Interlude } from '../scripts/features/interlude/interlude.mjs';
-import { stageScene, fillEncounterHP, clearArena } from '../scripts/scenes.mjs';
+import { formation, stageScene, fillEncounterHP, clearArena } from '../scripts/scenes.mjs';
 import { MODULE_ID } from '../scripts/util.mjs';
 import { attackRate } from '../scripts/settings.mjs';
 
@@ -74,4 +74,11 @@ test('Mapa → acampamento → mapa → arena, sem criar inimigos na exploraçã
   await clearArena(arena);
   globalThis.game.combats.push({scene:arena});
   assert.notEqual(await stageScene('arena'),arena);
+});
+
+test('formação 2 por 2 acomoda quatro inimigos grandes', () => {
+  const points = Array.from({length:4},(_,i)=>formation({x:0,y:0,width:1920,height:1080},i,4,100,{width:2,height:2},200));
+  assert.equal(points[0].x, points[2].x);
+  assert.equal(points[0].y, points[1].y);
+  assert.ok(points[1].x-points[0].x >= 200 && points[2].y-points[0].y >= 200);
 });

@@ -10,6 +10,7 @@
  * Laços o próprio dono grava na ficha dele. Contagem de Pontos de Fabula e Ultima gastos: setting 'sessionPoints'.
  */
 import { MODULE_ID, esc, setting } from '../../util.mjs';
+import { colorOf } from '../../hero-color.mjs';
 import { stageScene, enterScene } from '../../scenes.mjs';
 import { Bus, isActiveGM } from '../../core/bus.mjs';
 import { fail } from '../../core/log.mjs';
@@ -57,6 +58,14 @@ export const Interlude = {
     this.root.hidden = true;
     (stageRoot ?? document.body).appendChild(this.root);
     this.root.addEventListener('click', (ev) => this._onClick(ev).catch((err) => fail('interlúdio', err)));
+    this.root.addEventListener('change', ev => {
+      if (!ev.target.matches('select[name="mode"]')) return;
+      const box = ev.target.closest('[data-box]');
+      const create = ev.target.value === 'new';
+      box.querySelector('[name="name"]').hidden = !create;
+      const which = box.querySelector('[name="which"]');
+      if (which) which.hidden = create;
+    });
     this.root.addEventListener('focusout', () => setTimeout(() => this._pending && this.refresh(), 0));
     Bus.on('ilreq', (msg) => {
       if (isActiveGM()) this._apply(msg).catch((err) => fail('interlúdio: pedido', err));
@@ -246,7 +255,8 @@ export const Interlude = {
     const r = res(h);
     const pick = s.picks[h.id] ?? {};
     const camp = h.getFlag(MODULE_ID, FLAG_CAMP) ?? [];
-    return `<div class="osc-il-hero">
+    const tone = setting('heroColors') !== false && colorOf(h);
+    return `<div class="osc-il-hero" style="--camp-tone:${tone || '#bb98ff'}">
       ${choose ? `<button type="button" class="osc-camp-pick" data-il="choose" data-actor="${h.id}" aria-expanded="${this.selection === h.id}" title="Laços e atividades">` : ''}
       <img src="${esc(artOf(h))}" alt="">
       <b>${esc(h.name)}</b>
@@ -272,13 +282,13 @@ export const Interlude = {
       ? `<div class="osc-il-done">Laço: ${esc(pick.bond)}</div>`
       : `<div class="osc-il-row"><span>Laço</span><select name="mode"><option value="new">CRIAR</option>${bonds.length ? '<option value="add">ADICIONAR EMOÇÃO</option><option value="swap">TROCAR EMOÇÃO</option>' : ''}</select>
         <input name="name" placeholder="Pessoa ou vínculo">
-        ${bonds.length ? `<select name="which">${bondList}</select>` : ''}
+        ${bonds.length ? `<select hidden name="which">${bondList}</select>` : ''}
         <select name="emo">${emoOpts}</select>
-        <button class="osc-xb sm" data-il="bond" data-actor="${h.id}">OK</button><button class="osc-xb sm" data-il="bondskip" data-actor="${h.id}">PULAR</button></div>
+        <button class="osc-xb sm" data-il="bond" data-actor="${h.id}">CONFIRMAR</button><button class="osc-xb sm" data-il="bondskip" data-actor="${h.id}">PULAR</button></div>
         <div class="osc-il-hint">Uma escolha por cena de descanso (LB p.91). Máximo ${BOND_MAX} Laços; uma emoção de cada par.</div>`;
     return `<div class="osc-il-own" data-box="${h.id}">
       <div class="osc-xk">${esc(h.name).toUpperCase()}</div>
-      ${actForm}${bondForm}
+      ${actForm ? `<details class="osc-camp-action"><summary>Atividade de acampamento</summary>${actForm}</details>` : ''}${bondForm}
     </div>`;
   },
 
@@ -317,9 +327,9 @@ export const Interlude = {
     const xp = gm && this.selection === 'exp';
     const title = xp ? 'Fim da sessão' : selected?.name;
     const controls = selected ? this._ownForms(selected, s, heroes) : xp ? restBox : '';
-    this.root.innerHTML = `<div class="osc-camp">
+    this.root.innerHTML = `<div class="osc-camp" data-gm="${gm ? 1 : 0}">
       <section class="osc-camp-rail">
-        <header><strong>${s.rested ? 'Grupo descansado' : 'À luz da fogueira'}</strong>
+        <header><strong>${s.rested ? 'Grupo descansado' : s.place === 'assentamento' ? 'Na estalagem' : 'À luz da fogueira'}</strong>
         ${gm ? `<button type="button" data-il="choose" data-actor="exp" aria-expanded="${xp}">Fim da sessão · EXP</button>` : ''}</header>
         <div class="osc-il-heroes">${heroes.map(h => this._heroCard(h, s, mine.includes(h))).join('')}</div>
         ${mine.length ? '<small>Escolha um retrato para criar laços ou realizar uma atividade.</small>' : ''}

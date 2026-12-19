@@ -76,6 +76,10 @@ async function run() {
  const end=await page.locator('.osc-card-endrow').first().boundingBox();
  assert.ok(!end || menu.y+menu.height<end.y || menu.x+menu.width<end.x);
  await click('[data-key="Vortex"]');
+ await page.waitForSelector(".osc-detail:not([hidden])");
+ const info=await page.locator(".osc-detail").boundingBox();
+ const fan=await page.locator(".osc-fan").first().boundingBox();
+ assert.ok(info.x>=0 && (info.x+info.width<=fan.x || info.y+info.height<=fan.y),JSON.stringify({info,fan}));
  await click('[data-act="executeAction"]');
  await page.waitForSelector('.osc-tlist');
  assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'INIMIGOS');
@@ -114,6 +118,7 @@ async function run() {
  await page.setViewportSize({width:1920,height:1080});
  await page.waitForTimeout(250);
  await shot('obs');
+ assert.ok(await page.locator(".osc-card-in").evaluateAll(cards=>cards.length>0 && cards.every(c=>c.querySelector(".osc-card-head").getBoundingClientRect().right<=c.querySelector(".osc-pf").getBoundingClientRect().left)));
  await page.evaluate(()=>{
    test.Stage.lastTargets=new Set(['0']);
    test.Stage.defResult={stamp:1,res:{'0':'hit'}};

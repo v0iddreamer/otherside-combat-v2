@@ -12,7 +12,7 @@
  */
 import { Shell } from './features/shell/shell.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
-import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie } from './explore-travel.mjs';
+import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport } from './explore-travel.mjs';
 import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { Encounters, DUNGEON, diffForDie } from './features/encounters/encounter.mjs';
@@ -78,6 +78,7 @@ export const Explore = {
     this.root.addEventListener('click', (ev) => this._onClick(ev));
     // 0.24.0: campos do card de perigo/descoberta guardados ao mudar (o card é redesenhado com frequência)
     this.root.addEventListener('change', (ev) => {
+      if (ev.target?.matches('[data-transport]') && game.user.isGM) this.save({transport:ev.target.value});
       if (ev.target?.dataset?.te && this._te()) TravelEvents.read(this.root, this._te());
       if (ev.target?.dataset?.dg === 'gm') this._dgNote(ev.target.value);
     });
@@ -135,7 +136,17 @@ export const Explore = {
       if (game.user.isGM && origin?.getFlag(MODULE_ID, FLAG)?.on) this.rest(origin);
     });
     Bus.on(['xvote', 'xcount', 'xclear', 'xevent', 'xclose', 'xpan'], (msg) => this._onSocket(msg));
+    Hooks.on('userConnected', () => {
+      if (!this.isMap()) return;
+      const active = new Set(this._voters().map(u=>u.id));
+      for (const uid of this.votes.keys()) if (!active.has(uid)) this.votes.delete(uid);
+      if (isActiveGM()) this._checkMajority();
+      this.refresh(true);
+    });
     Hooks.on('canvasReady', () => {
+      clearTimeout(this._voteTimer);
+      this.planning = false;
+      this.event = null;
       this.votes.clear();
       this.countdown = null;
       this._drawLayer();
@@ -169,10 +180,12 @@ export const Explore = {
       on: !!s.on,
       terrain: s.terrain ?? {},
       threat: s.threat ?? {},
+      trail: Array.isArray(s.trail) ? s.trail : [],
       visited: Array.isArray(s.visited) ? s.visited : [],
       party: s.party ?? null,
       t0: Number.isFinite(s.t0) ? s.t0 : 0,
       lastDay: s.lastDay ?? 0,
+      transport: s.transport ?? 'walk',
       routeDie: Number(s.routeDie) || 0,
       carto: !!s.carto,
       locked: !!s.locked,
@@ -323,7 +336,7 @@ export const Explore = {
     const out = [];
     for (let i = a.i - 1; i <= b.i + 1; i++) for (let j = a.j - 1; j <= b.j + 1; j++) {
       const k = `${i},${j}`;
-      if (this._inside(k)) out.push(k);
+      out.push(k); // inclui a borda parcial, recortada pela máscara da cena
     }
     return out;
   },
@@ -360,6 +373,7 @@ export const Explore = {
     }
     this.layer = null;
     if (!canvas?.ready) return;
+    if (!this.isMap()) return;
     const host = canvas.interface ?? canvas.stage;
     const L = new PIXI.Container();
     L.eventMode = 'none';
@@ -371,15 +385,12 @@ export const Explore = {
       L.addChild(x);
       return x;
     };
-    L.tint = g('tint');
+    L.terrainPaint = g('tint');
     L.fog = g('fog');
-    try {
-      L.fog.filters = [new PIXI.BlurFilter(6)];
-    } catch (err) {
-      quiet('explore: sem filtro', err);
-    }
+    // Recorta o conjunto inteiro. O desfoque por célula deixava o mapa vazar
+    // pelos cantos e mostrava o contorno hexagonal fora da imagem.
     const r = canvas.dimensions.sceneRect;
-    L.fog.mask = g('fogBounds').beginFill(0xffffff).drawRect(r.x, r.y, r.width, r.height).endFill();
+    L.mask = g('bounds').beginFill(0xffffff).drawRect(r.x,r.y,r.width,r.height).endFill();
     L.clouds = new PIXI.TilingSprite(this._cloudTexture(), r.width, r.height);
     L.clouds.position.set(r.x, r.y);
     L.cloudMask = new PIXI.Graphics();
@@ -394,9 +405,10 @@ export const Explore = {
     this.layer = L;
   },
   _redrawLayer() {
+    if ((!this.layer || this.layer.destroyed) && canvas?.ready && this.isMap()) this._drawLayer();
     const L = this.layer;
     if (!L || L.destroyed) return;
-    for (const k of ['tint', 'fog', 'cloudMask', 'grid', 'path', 'marks']) L[k].clear();
+    for (const k of ['terrainPaint', 'fog', 'cloudMask', 'grid', 'path', 'marks']) L[k].clear();
     L.labels.removeChildren().forEach((c) => c.destroy());
     const map = this.isMap();
     L.visible = map;
@@ -405,37 +417,40 @@ export const Explore = {
     const gm = game.user.isGM;
     const all = this._allHexes();
     const rev = this.revealed();
-    const fogA = gm && !this.asPlayer ? 0.42 : 1;
+    L.fog.alpha = gm && !this.asPlayer ? 0.42 : 1;
     const content = gm ? this.content() : {};
 
     // terreno pintado (só no editor do mestre)
-    if (gm && this.editor) {
+    if (gm && !this.asPlayer && this.editor) {
       for (const k of all) {
         const t = TERRAINS[this.terrainOf(k)];
-        L.tint.beginFill(t?.color ?? 0xffffff, st.terrain[k] ? 0.32 : 0.08).drawPolygon(this._poly(k, 0.04)).endFill();
+        L.terrainPaint.beginFill(t?.color ?? 0xffffff, st.terrain[k] ? 0.32 : 0.08).drawPolygon(this._poly(k, 0.04)).endFill();
       }
     }
     // névoa
     for (const k of all) {
       if (rev.has(k)) continue;
       const p = this._poly(k, -0.04);
-      L.fog.beginFill(0x0a1433, fogA).drawPolygon(p).endFill();
+      L.fog.beginFill(0x14172e, 1).drawPolygon(p).endFill();
       L.cloudMask.beginFill(0xffffff, 1).drawPolygon(p).endFill();
     }
     L.clouds.alpha = gm && !this.asPlayer ? 0.38 : 0.7;
     // grade fina nos revelados
     L.grid.lineStyle({ width: 1.5, color: 0x0a1433, alpha: 0.4 });
     for (const k of rev) L.grid.drawPolygon(this._poly(k));
-    if (gm && this.editor) {
+    if (gm && !this.asPlayer && this.editor) {
       L.grid.lineStyle({ width: 1, color: 0x0a1433, alpha: 0.35 });
       for (const k of all) if (!rev.has(k)) L.grid.drawPolygon(this._poly(k));
     }
     // caminho
-    const pts = st.visited.map((k) => canvas.grid.getCenterPoint(parse(k)));
+    const pts = st.trail.map(k => rev.has(k) ? canvas.grid.getCenterPoint(parse(k)) : null);
     if (pts.length > 1) {
       L.path.lineStyle({ width: 5, color: 0xff2fb4, alpha: 0.9 });
-      L.path.moveTo(pts[0].x, pts[0].y);
-      for (const p of pts.slice(1)) L.path.lineTo(p.x, p.y);
+      for (const [i,p] of pts.entries()) {
+        if (!p) continue;
+        if (!pts[i-1]) L.path.moveTo(p.x,p.y);
+        else L.path.lineTo(p.x,p.y);
+      }
     }
     // vizinhos e votos
     const here = this.partyHex();
@@ -452,7 +467,7 @@ export const Explore = {
         const size = canvas.grid.size;
         users.forEach((u, idx) => {
           const box = new PIXI.Graphics();
-          const w = size * 0.2;
+          const w = Math.min(size * .26, size * .84 / users.length - 3);
           const x = c.x - (users.length * (w + 3)) / 2 + idx * (w + 3);
           box.beginFill(Number(u.color ?? 0xff2fb4), 1).lineStyle({ width: 2, color: 0xffffff }).drawRect(x, c.y - w / 2, w, w).endFill();
           const t = new PIXI.Text((u.character?.name ?? u.name ?? '?').slice(0, 1).toUpperCase(), {
@@ -559,7 +574,7 @@ export const Explore = {
       this._paintBuf[k] = this.brush;
       const L = this.layer;
       const t = TERRAINS[this.brush];
-      L?.tint.beginFill(t.color, 0.45).drawPolygon(this._poly(k, 0.04)).endFill();
+      L?.terrainPaint.beginFill(t.color, 0.45).drawPolygon(this._poly(k, 0.04)).endFill();
       if (!drag) this._flushPaint();
       return;
     }
@@ -604,7 +619,7 @@ export const Explore = {
     const c = canvas.grid.getCenterPoint(parse(k));
     await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 }, { animate: false });
     const st = this.state();
-    await this.save({ party: t.id, visited: st.visited.includes(k) ? st.visited : [...st.visited, k] });
+    await this.save({ party: t.id, trail:[k], visited: st.visited.includes(k) ? st.visited : [...st.visited, k] });
   },
   async contentDialog(k) {
     const c = this.content(k) ?? { type: 'combate', name: '', ref: '', actors: [], once: true, note: '' };
@@ -698,9 +713,12 @@ export const Explore = {
     Bus.emit('xvote', { u: game.user.id, k: mine, s: canvas.scene.id });
   },
   _applyVote(u, k) {
+    if (!this._voters().some(v => v.id === u)) return;
+    const here = this.partyHex();
+    if (k && (!here || !this.neighbors(here).includes(k) || this.state().locked || this.event || this.state().dg)) return;
     if (k) this.votes.set(u, k);
     else this.votes.delete(u);
-    if (game.user.isGM) this._checkMajority();
+    if (isActiveGM()) this._checkMajority();
     this.refresh(true);
   },
   _voters() {
@@ -725,7 +743,16 @@ export const Explore = {
     clearTimeout(this._voteTimer);
     this.countdown = win ? { k: win, at: Date.now() + VOTE_DELAY } : null;
     Bus.emit('xcount', { c: this.countdown, s: canvas.scene.id });
-    if (win) this._voteTimer = setTimeout(() => this.step(win), VOTE_DELAY);
+    if (win) this._voteTimer = setTimeout(() => {
+      if (!isActiveGM() || this.countdown?.k !== win) return;
+      if (this.state().locked || this.event || this.planning || this.rolling || this.state().dg || !this.partyHex() || !this.neighbors(this.partyHex()).includes(win)) {
+        this.countdown = null;
+        this.votes.clear();
+        Bus.emit('xclear',{s:canvas.scene.id});
+        return this.refresh(true);
+      }
+      this.step(win);
+    }, VOTE_DELAY);
   },
   async step(k) {
     if (!game.user.isGM || this._stepping || this.planning || this.event || this.rolling) return;
@@ -748,8 +775,9 @@ export const Explore = {
       const visited = [...st.visited.filter((v) => v !== k), k];
       const terr = TERRAINS[this.terrainOf(k)]?.label ?? '';
       const log = [...st.log, { d: before.day, p: before.per, txt: `→ ${terr}` }].slice(-40);
-      await this.save({ visited, log, routeDie });
-      await game.time.advance((6 / Math.max(1, mods.mult)) * HOUR);
+      const trail = st.trail.at(-1) === from ? st.trail : [from];
+      await this.save({ visited, log, routeDie, trail:[...trail,k].slice(-128) });
+      await game.time.advance((6 / transport(mods,st.transport).current.mult) * HOUR);
       this._emitPan(c, 1);
       const after = this.clock();
       if (after.per >= 2 && after.per !== before.per) {
@@ -781,7 +809,8 @@ export const Explore = {
     const notes = [];
     if (mods.stepDown) notes.push(`Viajante Experiente (${esc(mods.stepDown)}): d${baseDie} → d${die}`);
     if (mods.discoverBy) notes.push(`Caçador de Tesouros (${esc(mods.discoverBy)}): descoberta com ${mods.discover} ou menos`);
-    if (mods.multBy) notes.push(`${esc(mods.multBy)}: ×${mods.mult} de distância`);
+    const mode = transport(mods,this.state().transport).current;
+    if (mode.mult !== 1) notes.push(`${esc(mode.label)} · distância ×${mode.mult}`);
     if (reroll) notes.push('Cartografia: rolagem refeita, vale a nova');
     // Prático: recupera NP Pontos de Inventário depois de cada teste de Viagem
     for (const { actor, level } of reroll ? [] : mods.resourceful) {
@@ -793,7 +822,7 @@ export const Explore = {
         notes.push(`Prático (${esc(actor.name)}): +${v - Number(ip.value ?? 0)} PI`);
       }
     }
-    for (const ck of mods.cook) notes.push(`Cozinheiro Viajante (${esc(ck.name)}): +${ck.level * 2} ingredientes (com Culinária)`);
+    for (const ck of reroll ? [] : mods.cook) notes.push(`Cozinheiro Viajante (${esc(ck.name)}): +${ck.level * 2} ingredientes (com Culinária)`);
 
     const head = kind === 'perigo' ? 'PERIGO!' : kind === 'descoberta' ? 'DESCOBERTA!' : 'SEM INCIDENTES';
     await r.toMessage({
@@ -816,7 +845,7 @@ export const Explore = {
     // 0.25.0: assentamento e NPC não abrem a cena sozinhos (o card é o lugar)
     const place = ct?.type === 'assentamento' || ct?.type === 'npc';
     if (place && game.user.isGM) ct = await this._ensureNpcs(k, ct);
-    const ev = { t: 'xevent', s: canvas.scene.id, k, kind, title, top, sub, auto: 0, grimoire: roll?.grimoire ?? [], pub: place ? this._pub(ct) : null };
+    const ev = { t: 'xevent', s: canvas.scene.id, k, kind, title, top, sub, auto: 0, grimoire: roll?.kind ? roll.grimoire : [], pub: place ? this._pub(ct) : null };
     this.planning = false;
     this.event = { ...ev, ct, roll, canOpen, enc:null, te:null };
     Bus.emit(ev.t, ev);
@@ -1173,8 +1202,9 @@ export const Explore = {
       if (a) actors.push(a);
     }
     if (ct.generated && !actors.length) throw Error('Não foi possível carregar os inimigos.');
+    const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
     const docs = await Promise.all(actors.map(async (actor, i) => {
-      const pos = formation(r, i, actors.length, canvas.grid.size);
+      const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint);
       const doc = await actor.getTokenDocument({ ...pos, hidden: false });
       const data = doc.toObject();
       if (ct.generated) data.actorLink = false;
@@ -1386,15 +1416,19 @@ export const Explore = {
     const pips = PERIODS.map((p, i) => `<span class="osc-xpip ${i === clk.per ? 'on' : i < clk.per ? 'past' : ''}"><i></i>${p.slice(0, 7)}</span>`).join('');
     const sun = clk.per <= 1 ? '☀' : '☾';
     const suggested = Math.max(st.routeDie,base);
+    const mode = transport(mods,st.transport);
     const modsHtml = [
       mods.stepDown ? `<div><b class="c1">Viajante Experiente</b> · ${esc(mods.stepDown)} · dado −1</div>` : '',
       mods.discoverBy ? `<div><b class="c2">Caçador de Tesouros</b> · ${esc(mods.discoverBy)} · descoberta 1–${mods.discover}</div>` : '',
       mods.resourceful.length ? `<div><b class="c1">Prático</b> · ${mods.resourceful.map((r) => esc(r.actor.name)).join(', ')} · +PI</div>` : '',
       mods.cartography.length ? `<div><b class="c3">Cartografia</b> · ${esc(mods.cartography[0])} · ${st.carto ? 'usada' : 'pode rolar de novo'}</div>` : '',
-      mods.multBy ? `<div><b class="c3">${esc(mods.multBy)}</b> · ×${mods.mult}</div>` : '',
+      `<label class="osc-transport">Deslocamento<select data-transport>${mode.choices.map(v=>`<option value="${esc(v.id)}" ${v.id===mode.current.id?'selected':''}>${esc(v.label)} · ×${v.mult}</option>`).join('')}</select></label>`,
     ].join('');
     const log = st.log.slice(-4).reverse().map((l) => `<div><span>D${l.d} ${PERIODS[l.p]?.slice(0, 5) ?? ''}</span> ${esc(l.txt)}</div>`).join('') || '<div class="dim">nada ainda</div>';
     const voters = this._voters().length;
+    const lead = Math.max(0,...[...this._tally().values()].map(group => group.length));
+    const prompt = gm ? 'Escolha um caminho' : isStreamUser() ? 'Votação de rota' : this.votes.has(game.user.id) ? 'Voto registrado · clique para retirar' : 'Vote em um hexágono vizinho';
+    const status = voters ? `${this.votes.size}/${voters} votos · ${lead}/${Math.floor(voters/2)+1} para maioria` : 'Sem jogadores conectados';
     const cd = this.countdown ? Math.max(0, Math.ceil((this.countdown.at - Date.now()) / 1000)) : 0;
     const voteLine = st.dg
       ? '<div class="osc-xvote lock">DENTRO DA MASMORRA · A VIAGEM ESPERA</div>'
@@ -1402,7 +1436,7 @@ export const Explore = {
       ? '<div class="osc-xvote lock">MAPA TRAVADO PELO MESTRE</div>'
       : this.countdown
         ? `<div class="osc-xvote go">MAIORIA · ANDA EM <span data-cd="vote">${cd}</span> s</div>`
-        : `<div class="osc-xvote">${gm ? 'CLIQUE NUM VIZINHO PARA MOVER (DESEMPATE)' : this.votes.has(game.user.id) ? 'VOTO DADO · CLIQUE DE NOVO PARA TIRAR' : 'CLIQUE NUM HEXÁGONO VIZINHO PARA VOTAR'} · ${this.votes.size}/${voters}</div>`;
+        : `<div class="osc-xvote"><b>${prompt}</b> <span>${status}</span></div>`;
 
     let ev = '';
     if (this.event) {

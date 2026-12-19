@@ -53,3 +53,15 @@ test('recuperação da rodada exige mestre e protege contra clique duplo e event
   await advanceRound(combat, 2);
   assert.equal(combat.round, 3);
 });
+
+test('lista vazia avança uma rodada, mas uma derrota encerra a sequência', async () => {
+  const {combat,hero,left} = encounter();
+  left.b = left.c = 0;
+  await finishIfOnlyDefeated(combat,2);
+  assert.equal(combat.round,3);
+  hero.actor.system.resources.hp.value = 0;
+  left.a = 1;
+  assert.equal(turnInfo(combat,hero).canStart,false);
+  await finishIfOnlyDefeated(combat,3);
+  assert.equal(combat.round,3);
+});

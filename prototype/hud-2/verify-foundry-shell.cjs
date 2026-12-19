@@ -126,6 +126,7 @@ async function run() {
   const {Shell}=await import('/scripts/features/shell/shell.mjs');
   const root=document.querySelector('#osc-root');
   installPortraitFallback(root);
+  root.querySelectorAll(".osc-z2,.osc-xvote").forEach(el=>el.remove());
   window.draw(350,{hud2Theme:'cartografia',interlude:{on:true},sfxVolume:0},true);
   root.style.setProperty('--sh-t','44px');
   root.style.setProperty('--sh-l','88px');
@@ -150,6 +151,11 @@ async function run() {
  assert.equal(await page.locator('.osc-il-own:visible').count(),0);
  assert.equal(await page.locator('.osc-il-bar.hp span').first().innerText(),'PV 31/40');
  if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+'.rest.png'});
+ await page.evaluate(()=>{config.hud2Theme="arcade";document.querySelector("#osc-root").dataset.hud2Theme="arcade";window.rest.refresh()});
+ await page.waitForTimeout(350);
+ if(process.env.HUD_CAPTURE) await page.screenshot({path:process.env.HUD_CAPTURE+".neon.png"});
+ const cards=await page.locator(".osc-il-hero").evaluateAll(els=>els.map(el=>el.getBoundingClientRect().y));
+ assert.ok(cards.every(y=>y===cards[0] && y>page.viewportSize().height/2));
  await page.locator('.osc-camp-pick[data-actor="2"]').click({timeout:2500});
  await page.evaluate(()=>window.rest.refresh());
  assert.equal(await page.locator('[data-box="2"]').isVisible(),true);

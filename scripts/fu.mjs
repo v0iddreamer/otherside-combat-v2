@@ -56,7 +56,7 @@ export function turnsLeftMap(combat) {
 const rawSide = combat => combat?.getCurrentTurn?.() ?? combat?.system?.currentTurn ?? null;
 export function outOfFight(c) {
   const hp = c?.actor?.system?.resources?.hp;
-  return !!c?.isDefeated || (!isHero(c) && hp?.max > 0 && hp.value <= 0);
+  return !!c?.isDefeated || (hp?.max > 0 && hp.value <= 0);
 }
 
 // O FU pode contar combatentes derrotados quando skipDefeated está desligado.
@@ -65,7 +65,10 @@ export function roundState(combat) {
   const side = rawSide(combat);
   if (!combat?.started || combat.isTurnStarted) return { side };
   const left = turnsLeftMap(combat);
-  const alive = [...combat.combatants].filter(c => c.actor && !outOfFight(c));
+  const units = [...combat.combatants].filter(c => c.actor);
+  const alive = units.filter(c => !outOfFight(c));
+  // Uma vitória ou derrota não deve iniciar outra rodada durante a faixa final.
+  if (units.some(isHero) && units.some(c => !isHero(c)) && (!alive.some(isHero) || !alive.some(c => !isHero(c)))) return { side:null, finished:true };
   const pending = alive.filter(c => left[c.id] > 0);
   if (pending.length) return { side: pending.some(c => c.faction === side) ? side : pending[0].faction };
   const complete = alive.length > 0 && alive.every(c => Number.isFinite(left[c.id]) && left[c.id] <= 0)
@@ -107,8 +110,7 @@ export async function startTurn(combat, c) {
 
 export async function finishIfOnlyDefeated(combat, round) {
   if (!game.user.isGM || combat.round !== round || combat.isTurnStarted) return;
-  const left = combat.currentRoundTurnsLeft;
-  if (left?.length && left.every(outOfFight)) await advanceRound(combat, round);
+  if (roundState(combat).complete) await advanceRound(combat, round);
 }
 
 export async function endTurn(combat, c) {

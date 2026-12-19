@@ -680,3 +680,65 @@
     & .osc-bs-row small {letter-spacing:1px;color:#eee7ff}
   }
 }
+
+/* Interlúdio · retratos na base deixam a fogueira e a paisagem à vista. */
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode="interlude"] .osc-camp {
+  --room:calc(var(--sh-w) - 36px);
+  &[data-gm="1"] {--room:calc(var(--sh-w) - 335px)}
+  top:auto;bottom:calc(var(--sh-b) + 20px);left:calc(var(--sh-l) + 16px);
+  & section.osc-camp-rail {
+    width:min(var(--room),1120px);background:none;box-shadow:none;border:0;padding:0;pointer-events:none;
+    & > header {width:fit-content;max-width:100%;margin:0;gap:18px;background:var(--console-head);border-left:4px solid var(--console);pointer-events:auto}
+    & > small {width:fit-content;background:var(--panel-a);padding:5px 12px}
+  }
+  & .osc-il-heroes {
+    display:flex;flex-wrap:nowrap;gap:10px;margin:0;padding:12px 0 7px;overflow-x:auto;
+    justify-content:start;align-items:stretch;scrollbar-width:thin;pointer-events:auto;
+  }
+  & .osc-il-hero {
+    flex:1 0 148px;max-width:206px;box-sizing:border-box;padding:0 8px 10px;overflow:hidden;
+    background:linear-gradient(150deg,color-mix(in srgb,var(--camp-tone) 35%,#110e21),#100e1df7 60%);
+    border:0;border-left:3px solid var(--camp-tone);border-radius:0 0 12px;
+    & img {position:static;width:100%;object-fit:contain;object-position:center bottom;height:clamp(78px,14vh,150px);border:0;border-radius:0;margin:0}
+    & button.osc-camp-pick {display:block;background:none;box-sizing:border-box;padding:0;width:100%;border:0}
+    & b {display:block;background:#100c20;color:white;font:italic 19px/1.2 var(--f-title);padding:4px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+    &:has(.osc-camp-pick:is(:hover,:focus-visible)) {translate:0 -6px;box-shadow:inset 0 0 0 2px var(--camp-tone)}
+    & .osc-il-bar {margin:4px 0 0;display:block;height:21px;background:#ffffff12}
+    & .osc-il-bar i {display:block;top:auto;height:3px;bottom:0}
+    & .osc-il-bar span {font:17px/1 var(--f-px);color:white;padding-left:4px}
+    & .osc-il-tags {flex-wrap:wrap}
+  }
+  & .osc-camp-sheet {width:min(430px,var(--room));background:var(--panel-a)}
+  & .osc-camp-action summary {color:var(--console);padding:7px;cursor:pointer}
+  & .osc-il-row > span {color:#e8dcff}
+  & .osc-il-row [hidden] {display:none}
+  & .osc-il-row :is(input,select) {flex:auto;min-width:0}
+  & .osc-il-row button[data-il="bond"] {background:var(--console);color:#130c22}
+}
+#osc-root[data-mode="explore"] .osc-transport {display:grid;gap:4px;margin-top:6px}
+#osc-root[data-mode="explore"] .osc-transport select {pointer-events:auto;width:100%;min-width:0;background:var(--panel-a);color:var(--ink);font:inherit}
+#osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-mode] {
+  & .osc-z5.osc-xvote {padding:8px 18px;line-height:1.1;text-align:center}
+  & .osc-xvote b {display:block;text-transform:uppercase;font:italic 21px var(--f-title)}
+  & .osc-xvote span {color:#d8c5ff}
+  & .osc-xvote.go {background:var(--console-head);border-color:#79ffe0}
+  &[data-stream="1"] #osc-stage .osc-cards .osc-card {
+    & .osc-card-head {grid-column:1/4;font-size:26px}
+    & .osc-pf {grid-column:4;padding-left:8px;white-space:nowrap}
+    & .osc-card-in {row-gap:6px;padding:11px 14px}
+    & .osc-card-in::before,& .osc-card-in::after,& .osc-pf {font-size:21px}
+    & .osc-card-nums :is(.osc-hpn,.osc-mpn) {font-size:31px}
+    & .osc-card-nums small {font-size:21px}
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #osc-root:is([data-hud2-theme="arcade"],[data-hud2-theme="azul"])[data-calm="0"] {
+    & .osc-camp .osc-il-hero {transition:translate .2s ease,box-shadow .2s}
+    &[data-glitch="1"] :is(.osc-camp-pick:hover b,.osc-detail .osc-info-head,.osc-xvote.go,.osc-cmd.is-open .osc-cmd-label) {animation:osc-signal-in .32s steps(2,end) both}
+  }
+}
+@keyframes osc-signal-in {
+  0%,54% {text-shadow:-2px 0 #ff368c,2px 0 #4beaff;translate:-2px 0}
+  28%,78% {text-shadow:2px 0 #ff368c,-2px 0 #4beaff;translate:1px 0}
+  100% {translate:0 0}
+}
