@@ -1,20 +1,6 @@
-/**
- * Gerador de encontros (combate) para o Modo Exploração.
- *
- * Regras usadas (ver docs/ENCONTROS.md):
- * - Nível do grupo = maior nível entre os PJs (LB p.293).
- * - Nível das criaturas = nível do grupo arredondado para cima de 5 em 5 (LB p.293: abaixo do grupo é
- *   "muito fraco", até 5 acima é "ameaça apropriada"; Bestiário p.12: evitar 5+ acima em grupos fracos).
- * - Quantidade em soldados: fácil = PJs − 1, normal = PJs, difícil = PJs + 1 (LB p.294).
- *   Elite vale 2 soldados, campeão vale quantos substitui (LB p.294-295). Isso também é o total de turnos.
- * - Campeões 3+ e vilões ficam fora do sorteio: são chefes feitos para a história (Bestiário p.82).
- * - Escala: o projectfu recalcula a ficha ao mudar o nível de um NPC com função (atributos, precisão,
- *   dano, PV, PM), como a tabela do Bestiário p.80-81. Habilidades (1 por 10 níveis) ficam como lembrete.
- *
- * Só o mestre usa. Nada é gravado no compêndio: as fichas escaladas são cópias no mundo, numa pasta.
- */
+// Livro Básico pp. 293–295. O sorteio propõe uma composição entre as fichas disponíveis.
 import { MODULE_ID, esc, setting } from '../../util.mjs';
-import { NPC_INDEX_FIELDS, npcProfile, npcScales, heroLevel, setNpcLevel, RANK_PT } from '../../fu.mjs';
+import { NPC_INDEX_FIELDS, npcProfile, heroLevel, RANK_PT } from '../../fu.mjs';
 import { AZURE_ADVERSARIES, AZURE_HABITATS } from './habitats.mjs';
 import { quiet, fail } from '../../core/log.mjs';
 
@@ -25,39 +11,6 @@ export const DIFFS = {
 };
 export const DUNGEON = 'masmorra';
 const FOLDER = 'Otherside · Encontros';
-const MAX_TYPES = 3;
-const MAX_SAME = 3;
-
-/** Dificuldade sugerida pelo dado de ameaça do hexágono (leitura nossa; o mestre troca no card). */
-export function diffForDie(die) {
-  if (die >= 20) return 'dificil';
-  if (die >= 10) return 'normal';
-  return 'facil';
-}
-
-/** Nível alvo das criaturas para um nível de grupo. */
-export function targetLevel(groupLevel) {
-  return Math.min(60, Math.max(5, Math.ceil(groupLevel / 5) * 5));
-}
-
-/** Lembrete do Bestiário (p.80-81): +/- 1 característica comum a cada 10 níveis de diferença. */
-function bestiaryNote(from, to) {
-  const dec = Math.floor(to / 10) - Math.floor(from / 10);
-  if (dec > 0) return `+${dec} característica${dec > 1 ? 's' : ''} comum (Bestiário p.81)`;
-  if (dec < 0) return `−${-dec} característica${dec < -1 ? 's' : ''} comum (Bestiário p.81)`;
-  return '';
-}
-
-function weighted(list) {
-  const total = list.reduce((s, c) => s + c.w, 0);
-  let r = Math.random() * total;
-  for (const c of list) {
-    r -= c.w;
-    if (r <= 0) return c;
-  }
-  return list[list.length - 1];
-}
-
 export const Encounters = {
   registerSettings() {
     // { [terreno ou 'masmorra']: { add: [uuid], off: [uuid] } } — ajuste do mestre por cima do rascunho
@@ -102,45 +55,33 @@ export const Encounters = {
   },
 
   /** Monta um encontro (sem criar nada ainda). */
-  async build({ place, night = false, diff = 'normal', heroes = [] }) {
-    const nPC = Math.max(1, heroes.length);
+  async build({ place, night = false, diff = null, heroes = [] }) {
+    const nPC = heroes.length;
     const group = Math.max(1, ...heroes.map(heroLevel));
-    const target = targetLevel(group);
-    const budget = Math.max(1, nPC + (DIFFS[diff]?.d ?? 0));
+    if(!Object.hasOwn(DIFFS,diff)) return {place,night,group,nPC,diff:null,entries:[]};
+    const budget = nPC ? Math.max(0,nPC + DIFFS[diff].d) : 0;
     const all = await this.candidates(place);
-    const pool = all
-      .filter((c) => !c.off && !c.prof.villain && c.prof.soldiers >= 1 && c.prof.soldiers <= 2)
-      // função "custom" não escala: só entra se o nível já serve
-      .filter((c) => npcScales(c.prof) || Math.abs(c.prof.level - target) <= 5)
-      .map((c) => {
-        let w = 1;
-        if (c.night) w = night ? 2 : 0.6;
-        if (c.prof.soldiers === 2) w *= diff === 'facil' ? 0 : 0.35;
-        return { ...c, w };
-      })
-      .filter((c) => c.w > 0);
-
-    const picks = [];
-    const count = new Map();
-    let left = budget;
-    while (left > 0) {
-      const fits = pool.filter((c) => c.prof.soldiers <= left && (count.has(c.uuid) ? count.get(c.uuid) < MAX_SAME : count.size < MAX_TYPES));
-      if (!fits.length) break;
-      const again = fits.filter((c) => count.has(c.uuid));
-      const c = again.length && Math.random() < 0.5 ? weighted(again) : weighted(fits);
-      picks.push(c);
-      count.set(c.uuid, (count.get(c.uuid) ?? 0) + 1);
-      left -= c.prof.soldiers;
+    const pool = all.filter(c=>!c.off && c.prof.soldiers>0 && c.prof.level>=group && c.prof.level<=group+5);
+    // Combinações exatas, sem descartar patentes, repetir por preferência ou alterar fichas.
+    const combinations = [[ ]];
+    // Vilões são personagens individuais. As demais fichas podem representar várias criaturas.
+    for(const c of pool.map(c=>({c,order:Math.random()})).sort((a,b)=>a.order-b.order).map(x=>x.c)){
+      const weight=c.prof.soldiers;
+      for(let i=0;i<=budget-weight;i++){
+        const n=c.prof.villain?budget-i:i+weight;
+        if(!combinations[n] && combinations[n-weight]) combinations[n]=[...combinations[n-weight],c];
+      }
     }
+    const picks=combinations[budget]??[];
     const entries = picks.map((c) => {
-      const to = npcScales(c.prof) ? target : c.prof.level;
+      const to = c.prof.level;
       return {
         uuid: c.uuid, name: c.name, img: c.img, rank: c.prof.rank, soldiers: c.prof.soldiers,
-        from: c.prof.level, to, note: npcScales(c.prof) ? bestiaryNote(c.prof.level, to) : 'função custom: fica no nível dela',
+        from: c.prof.level, to, note: c.prof.villain ? 'Vilão · confirme com a mesa' : '',
       };
     });
     return {
-      place, night, diff, nPC, group, target, budget,
+      place, night, diff, nPC, group, budget,
       turns: entries.reduce((s, e) => s + e.soldiers, 0),
       entries, poolSize: pool.length, azure: !!this.azurePack(),
     };
@@ -175,8 +116,6 @@ export const Encounters = {
           foundry.utils.setProperty(data, `flags.${MODULE_ID}.enc`, { src: e.uuid, level: e.to });
           foundry.utils.setProperty(data, '_stats.compendiumSource', src.pack ? e.uuid : null);
           actor = await CONFIG.Actor.documentClass.create(data);
-          // o projectfu só recalcula numa atualização de nível, não na criação
-          if (actor && npcScales(npcProfile(actor)) && actor.system.level.value !== e.to) await setNpcLevel(actor, e.to);
         }
       }
       if (!actor) continue;
@@ -199,14 +138,15 @@ export const Encounters = {
     if (!enc) return '';
     const head = `<div class="osc-xk">ENCONTRO · ${esc(placeLabel)} · ${enc.night ? 'NOITE' : 'DIA'}</div>`;
     const diffs = Object.entries(DIFFS).map(([k, d]) => `<button class="osc-xb sm ${enc.diff === k ? 'on' : ''}" data-x="enc-diff" data-v="${k}">${d.label}</button>`).join('');
+    if(!enc.diff) return `<div class="osc-xenc">${head}<div class="osc-xenc-meta">Escolha a dificuldade · ${enc.nPC} PJ · nível ${enc.group}</div><div class="osc-xev-btns">${diffs}</div></div>`;
     const groups = new Map();
     for (const e of enc.entries) groups.set(e.uuid, { ...e, n: (groups.get(e.uuid)?.n ?? 0) + 1 });
     const rows = enc.entries.length
       ? [...groups.values()].map((e) => `<div class="osc-xenc-row"><img src="${esc(e.img || 'icons/svg/mystery-man.svg')}" alt=""><div><b>${esc(e.name)}${e.n > 1 ? ` ×${e.n}` : ''}</b><span>${RANK_PT[e.rank] ?? ''} · nv ${e.from}${e.to !== e.from ? ` → ${e.to}` : ''}</span>${e.note ? `<em>${esc(e.note)}</em>` : ''}</div></div>`).join('')
-      : `<div class="osc-xenc-empty">${enc.azure ? 'Nenhuma criatura para este lugar. Use CRIATURAS no editor.' : 'Compêndio da Azure desligado. Adicione criaturas em CRIATURAS no editor.'}</div>`;
+      : `<div class="osc-xenc-empty">${enc.azure ? 'Nenhuma composição exata nessa faixa. Confira as criaturas e a dificuldade.' : 'Compêndio da Azure desligado. Adicione criaturas em CRIATURAS no editor.'}</div>`;
     return `<div class="osc-xenc">
       ${head}
-      <div class="osc-xenc-meta">Grupo nv ${enc.group} · ${enc.nPC} PJ${enc.nPC > 1 ? 's' : ''} → criaturas nv ${enc.target} · ${enc.turns}/${enc.budget} soldados (turnos inimigos)</div>
+      <div class="osc-xenc-meta">Grupo nv ${enc.group} · ${enc.nPC} PJ${enc.nPC > 1 ? 's' : ''} · criaturas nv ${enc.group}–${enc.group+5} · ${enc.turns}/${enc.budget} soldados (turnos inimigos)</div>
       <div class="osc-xev-btns">${diffs}</div>
       <div class="osc-xenc-list">${rows}</div>
       <div class="osc-xev-btns">

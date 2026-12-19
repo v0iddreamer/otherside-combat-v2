@@ -7,7 +7,7 @@ import { buffs, ingredients } from './features/interlude/camp.mjs';
  *   fica num diário só do mestre, que os jogadores não recebem.
  * - Névoa própria: o grupo vê o hexágono onde está, os vizinhos e o que já visitou.
  * - Jogadores votam no vizinho; maioria move o token do grupo em 3 s. O mestre desempata clicando.
- * - Cada hexágono = 6 h (um período). O mestre decide quando testar a Viagem,
+ * - A mesa define a escala do mapa. O mestre decide quando testar a Viagem,
  *   com os poderes dos heróis aplicados. Hexágono com conteúdo: a cena só abre por escolha do mestre.
  * Quem escreve em documentos é sempre o cliente do mestre; os outros só pedem pelo socket.
  */
@@ -16,11 +16,11 @@ import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport } from './explore-travel.mjs';
 import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
-import { Encounters, DUNGEON, diffForDie } from './features/encounters/encounter.mjs';
+import { Encounters, DUNGEON } from './features/encounters/encounter.mjs';
 import { TravelEvents } from './features/travel-events/travel-events.mjs';
 import { quiet } from './core/log.mjs';
 import { Settlements, levelOf } from './features/settlements/settlement.mjs';
-import { NpcGen, NPC_COUNT } from './features/npcs/npc-gen.mjs';
+import { NpcGen } from './features/npcs/npc-gen.mjs';
 import { Dungeons } from './features/dungeons/dungeon.mjs';
 import { heroLevel } from './fu.mjs';
 
@@ -79,6 +79,7 @@ export const Explore = {
     this.root.addEventListener('click', (ev) => this._onClick(ev));
     // 0.24.0: campos do card de perigo/descoberta guardados ao mudar (o card é redesenhado com frequência)
     this.root.addEventListener('change', (ev) => {
+      if(ev.target?.matches('[data-hex-hours]') && game.user.isGM && ev.target.validity.valid) this.save({hoursPerHex:Number(ev.target.value)});
       if (ev.target?.matches('[data-transport]') && game.user.isGM) this.save({transport:ev.target.value});
       if (ev.target?.dataset?.te && this._te()) TravelEvents.read(this.root, this._te());
       if (ev.target?.dataset?.dg === 'gm') this._dgNote(ev.target.value);
@@ -197,6 +198,7 @@ export const Explore = {
       party: s.party ?? null,
       t0: Number.isFinite(s.t0) ? s.t0 : 0,
       lastDay: s.lastDay ?? 0,
+      hoursPerHex: Number(s.hoursPerHex)||0,
       transport: s.transport ?? 'walk',
       lastTravel:s.lastTravel,
       routeDie: Number(s.routeDie) || 0,
@@ -651,7 +653,7 @@ export const Explore = {
       <p class="hint">Hexágono ${esc(k)} · ${esc(TERRAINS[this.terrainOf(k)]?.label)}. Arraste da barra lateral para os campos.</p>
       <label>Tipo <select name="type">${opts}</select></label>
       <label>Nome que os jogadores veem <input name="name" value="${esc(c.name)}" placeholder="Ruína de Vesper"></label>
-      <label>Nível do assentamento <select name="level">${Settlements.LEVELS.map((l, i) => `<option value="${i}" ${i === levelOf(c) ? 'selected' : ''}>${i} · ${l.label}${l.inn ? ` (estalagem ${l.inn}z)` : ''}</option>`).join('')}</select></label>
+      <label>Porte do assentamento <select name="level">${Object.entries(Settlements.LEVELS).map(([i,l]) => `<option value="${i}" ${Number(i) === levelOf(c) ? 'selected' : ''}>${l.label}${l.inn ? ` (estalagem ${l.inn}z)` : ''}</option>`).join('')}</select></label>
       <label>Cena, diário ou ator ligado <input name="ref" value="${esc(c.ref)}" placeholder="arraste uma Cena, Diário ou Ator"></label>
       <label>Criaturas do combate (uma por linha) <textarea name="actors" rows="3" placeholder="arraste atores aqui">${esc((c.actors ?? []).join('\n'))}</textarea></label>
       <label>Nota só do mestre <textarea name="note" rows="2">${esc(c.note ?? '')}</textarea></label>
@@ -817,12 +819,8 @@ export const Explore = {
       const log = [...st.log, { d: before.day, p: before.per, txt: `→ ${terr}` }].slice(-40);
       const trail = st.trail.at(-1) === from ? st.trail : [from];
       await this.save({ visited, log, routeDie, trail:[...trail,k].slice(-128) });
-      await game.time.advance((6 / transport(mods,st.transport).current.mult) * HOUR);
+      if(st.hoursPerHex>0) await game.time.advance((st.hoursPerHex / transport(mods,st.transport).current.mult) * HOUR);
       this._emitPan(c, 1);
-      const after = this.clock();
-      if (after.per >= 2 && after.per !== before.per) {
-        ui.notifications.info(`Otherside: o grupo chegou à ${PERIODS[after.per].toLowerCase()}. Andar agora é marcha noturna; você pode subir a ameaça ou descansar.`);
-      }
       await this.arrive(k);
     } finally {
       this._stepping = false;
@@ -832,7 +830,7 @@ export const Explore = {
     if(!game.user.isGM || !k) return;
     let ct=this.content(k);
     if(!ct && this.terrainOf(k)==='assentamento'){
-      ct={type:'assentamento',name:'Assentamento',level:2,ref:'',actors:[],note:'',once:false,done:false};
+      ct={type:'assentamento',name:'Assentamento',level:null,ref:'',actors:[],note:'',once:false,done:false};
     }
     if(!ct || (townsOnly && ct.type!=='assentamento')) return;
     if(!ct.done || ['assentamento','npc'].includes(ct.type)) return this.openEvent(k,ct,null);
@@ -889,7 +887,7 @@ export const Explore = {
     const title = ct ? ct.name : kind === 'perigo' ? 'PERIGO' : kind === 'descoberta' ? 'DESCOBERTA' : 'SEM INCIDENTES';
     const top = ct ? (ct.type === 'assentamento' ? 'VOCÊS CHEGARAM A' : 'VOCÊS ENCONTRARAM') : `VIAGEM · d${roll.die} → ${roll.total}`;
     let sub = ct ? TYPES[ct.type] : kind === 'perigo' ? 'Como o grupo pode evitar o perigo?' : kind === 'descoberta' ? 'O que o grupo encontrou pelo caminho?' : 'O grupo pode seguir viagem.';
-    if (ct?.type === 'assentamento') sub = `Nível ${levelOf(ct)} · ${Settlements.LEVELS[levelOf(ct)].label}`;
+    if (ct?.type === 'assentamento') sub = Settlements.pub(ct).label;
     // 0.24.0: combate ligado sem fichas e sem cena = encontro gerado pelo terreno (o mestre confere antes)
     const genFight = ct?.type === 'combate' && !ct.actors?.length && !ct.ref;
     const canOpen = !!ct && !genFight && (!!ct.ref || (ct.type === 'combate' && ct.actors?.length));
@@ -953,10 +951,7 @@ export const Explore = {
   },
   async _dgEnc(opts = {}) {
     const prev = this.dgx.enc;
-    const d = this._dgCt();
-    const r = d?.dg.rooms[d.dg.cur];
-    // coração com antagonista: um degrau acima
-    const diff = opts.diff ?? prev?.diff ?? (r?.kind === 'foco' ? 'hard' : diffForDie(this.dieOf(d?.k)));
+    const diff = opts.diff ?? prev?.diff;
     const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes() });
     this.dgx = { ...this.dgx, enc };
     this.refresh();
@@ -966,14 +961,12 @@ export const Explore = {
     const enc = this.dgx.enc;
     const actors = await Encounters.materialize(enc);
     if (!actors.length) return ui.notifications.warn('Otherside: não consegui criar as criaturas do encontro.');
-    const rooms = d.dg.rooms.map((x, i) => (i === d.dg.cur ? { ...x, done: true } : x));
+    // O mestre marca a conclusão da sala após resolver a cena.
     const origin = canvas.scene;
     const log = [...this.state().log, { ...this._now(), txt: `Combate na masmorra: ${[...new Set(enc.entries.map(x => x.name))].join(', ')}` }].slice(-40);
     await game.settings.set(MODULE_ID, 'exploreReturn', { scene: origin.id, k: d.k });
     await this._startCombat({ type: 'combate', name: 'Masmorra', actors, generated: true, place: enc.place, night: enc.night }, null, d.k);
-    const dg = { ...d.dg, rooms };
-    await this.setContent(d.k, { ...d.ct, dg }, origin);
-    await this.save({ log, dg: Dungeons.pub(dg, d.k, d.ct.name) }, origin);
+    await this.save({ log, dg: Dungeons.pub(d.dg, d.k, d.ct.name) }, origin);
     this.dgx = { ...this.dgx, enc: null };
   },
   async _dgNote(v) {
@@ -990,7 +983,6 @@ export const Explore = {
     const v = Number(b?.dataset?.v);
     const full = dg.clocks.filter((c) => c.filled >= c.size).map((c) => c.id);
     if (a === 'dg-next' && dg.rooms[dg.cur + 1]) {
-      dg.rooms[dg.cur].done = true;
       dg.cur += 1;
       dg.rooms[dg.cur].revealed = true;
       if (dg.rooms[dg.cur].kind === 'foco') dg.focus.revealed = true;
@@ -1012,7 +1004,7 @@ export const Explore = {
     } else if (a === 'dg-search') {
       const heroes = this.heroes();
       TravelEvents.groupCheck(this.dgx?.te ?? TravelEvents.fresh('perigo', heroes), heroes[0]);
-      ui.notifications.info('Otherside: vasculhar gasta tempo e faz barulho. Se fizer sentido, encha um relógio (+1).');
+      ui.notifications.info('Otherside: vasculhar gasta tempo e faz barulho. O mestre decide se algum relógio avança.');
       return;
     } else if (a === 'dg-rest') {
       ui.notifications.info('O mestre decide quais relógios avançam durante o descanso (LB p.111).');
@@ -1053,14 +1045,12 @@ export const Explore = {
   },
   async _ensureNpcs(k, ct) {
     if (Array.isArray(ct.npcs)) return ct;
-    const lv = ct.type === 'assentamento' ? levelOf(ct) : 2;
     const npcs = [];
     for (const u of ct.actors ?? []) {
-      const n = await NpcGen.fromActor(u, lv);
+      const n = await NpcGen.fromActor(u);
       if (n) npcs.push(n);
     }
-    const want = ct.type === 'npc' ? 1 : NPC_COUNT[lv];
-    if (npcs.length < want) npcs.push(...(await NpcGen.many(lv, want - npcs.length)));
+    if(ct.type==='npc' && !npcs.length) npcs.push(await NpcGen.generate());
     const out = { ...ct, npcs };
     await this.setContent(k, out);
     return out;
@@ -1069,7 +1059,7 @@ export const Explore = {
     const e = this.event;
     if (!e) return;
     await this.setContent(e.k, ct);
-    const sub = ct.type === 'assentamento' ? `Nível ${levelOf(ct)} · ${Settlements.LEVELS[levelOf(ct)].label}` : this.event.sub;
+    const sub = ct.type === 'assentamento' ? Settlements.pub(ct).label : this.event.sub;
     this.event = { ...this.event, ct, sub, pub: this._pub(ct) };
     Bus.emit('xevent', { ...this._bare(), pub: this.event.pub });
     this.refresh();
@@ -1083,28 +1073,27 @@ export const Explore = {
     if (!ct) return;
     const heroes = this.heroes();
     const party = this.partyToken()?.actor;
-    const lv = ct.type === 'assentamento' ? levelOf(ct) : 2;
     const npcs = [...(ct.npcs ?? [])];
     const i = npcs.findIndex((n) => n.id === b.dataset.v);
-    if (a === 'set-lv') return this._saveCt({ ...ct, level: Math.max(0, Math.min(5, lv + Number(b.dataset.v))) });
+    if(a==='set-type' && ct.type==='assentamento' && levelOf({level:b.dataset.v})) return this._saveCt({...ct,level:Number(b.dataset.v)});
     if (a.startsWith('set-')) {
       return Settlements.action(a, ct, party, heroes, async before => {
         await this.rest();
         this.closeEvent();
-        Hooks.call(`${MODULE_ID}.interlude`, lv===0?'ermos':'assentamento', { rested: true, before });
+        Hooks.call(`${MODULE_ID}.interlude`, 'assentamento', { rested: true, before });
       });
     }
-    if (a === 'npc-add') return this._saveCt({ ...ct, npcs: [...npcs, await NpcGen.generate(lv)] });
+    if (a === 'npc-add') return this._saveCt({ ...ct, npcs: [...npcs, await NpcGen.generate()] });
     if (a === 'npc-all') {
       const out = [];
-      for (const n of npcs) out.push(await NpcGen.generate(lv, n));
+      for (const n of npcs) out.push(await NpcGen.generate(n));
       return this._saveCt({ ...ct, npcs: out });
     }
     if (i < 0) return;
     const n = npcs[i];
     if (a === 'npc-known') npcs[i] = { ...n, known: !n.known };
     else if (a === 'npc-fix') npcs[i] = { ...n, fixed: !n.fixed };
-    else if (a === 'npc-re') npcs[i] = await NpcGen.generate(lv, { ...n, fixed: false }).then((x) => ({ ...x, fixed: n.fixed && !!n.actor }));
+    else if (a === 'npc-re') npcs[i] = await NpcGen.generate({ ...n, fixed: false }).then((x) => ({ ...x, fixed: n.fixed && !!n.actor }));
     else if (a === 'npc-del') npcs.splice(i, 1);
     else if (a === 'npc-sheet') return (await fromUuid(n.actor).catch(() => null))?.sheet?.render(true);
     if (a === 'npc-known' && !n.known) await this._log(`Conheceram ${n.name} (${n.role})`);
@@ -1113,7 +1102,7 @@ export const Explore = {
   async _dropNpc(uuid) {
     const ct = this.event?.ct;
     if (!ct || !game.user.isGM) return;
-    const n = await NpcGen.fromActor(uuid, ct.type === 'assentamento' ? levelOf(ct) : 2);
+    const n = await NpcGen.fromActor(uuid);
     if (!n) return ui.notifications.warn('Otherside: arraste uma ficha de ator.');
     return this._saveCt({ ...ct, npcs: [...(ct.npcs ?? []), n] });
   },
@@ -1138,7 +1127,7 @@ export const Explore = {
     else if (a === 'te-table') await TravelEvents.table(te);
     else if (a === 'te-rest' && this.state().dg) return this._dgAction('dg-rest');
     else if (a === 'te-rest') {
-      await Settlements.action('set-safe',{level:0},null,heroes,async before=>{
+      await Settlements.action('set-safe',{place:'ermos'},null,heroes,async before=>{
         await this.rest();
         this.closeEvent();
         Hooks.call(`${MODULE_ID}.interlude`, 'ermos', {rested:true,before});
@@ -1155,7 +1144,7 @@ export const Explore = {
     if (!e || !game.user.isGM) return;
     const prev = e.enc;
     const place = opts.place ?? prev?.place ?? (e.ct?.type === 'masmorra' ? DUNGEON : this.terrainOf(e.k));
-    const diff = opts.diff ?? prev?.diff ?? diffForDie(this.dieOf(e.k));
+    const diff = opts.diff ?? prev?.diff;
     clearTimeout(this._autoTimer);
     const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes() });
     if (this.event !== e && this.event?.k !== e.k) return;
@@ -1408,6 +1397,7 @@ export const Explore = {
       const prompts=event.kind==='perigo' ?
         ['O caminho cede. Como o grupo chega ao outro lado?', 'Algo segue o grupo. Como despistá-lo?', 'Uma passagem está bloqueada. Qual é o preço do desvio?', 'O terreno põe as provisões em risco. O que pode ser salvo?'] :
         ['Um ponto alto revela uma rota desconhecida.', 'Há vestígios de um acampamento recente.', 'Uma inscrição indica um local próximo.', 'Um viajante oferece uma informação em troca de ajuda.'];
+      // Inspiração narrativa, sem modificar o teste de viagem.
       const die=await new (globalThis.foundry?.dice?.Roll ?? globalThis.Roll)('1d4').evaluate();
       if(this.event!==event) return;
       event.idea=prompts[die.total-1];
@@ -1504,6 +1494,7 @@ export const Explore = {
       mods.discoverBy ? `<div><b class="c2">Caçador de Tesouros</b> · ${esc(mods.discoverBy)} · descoberta 1–${mods.discover}</div>` : '',
       mods.resourceful.length ? `<div><b class="c1">Prático</b> · ${mods.resourceful.map((r) => esc(r.actor.name)).join(', ')} · +PI</div>` : '',
       mods.cartography.length ? `<div><b class="c3">Cartografia</b> · ${esc(mods.cartography[0])} · pode rolar de novo</div>` : '',
+      `<label class="osc-transport">Horas por hexágono a pé<input data-hex-hours type="number" min="0" step="any" value="${st.hoursPerHex||''}" placeholder="Tempo manual"></label>`,
       `<label class="osc-transport">Deslocamento<select data-transport>${mode.choices.map(v=>`<option value="${esc(v.id)}" ${v.id===mode.current.id?'selected':''}>${esc(v.label)} · ×${v.mult}</option>`).join('')}</select></label>`,
     ].join('');
     const log = st.log.slice(-4).reverse().map((l) => `<div><span>D${l.d} ${PERIODS[l.p]?.slice(0, 5) ?? ''}</span> ${esc(l.txt)}</div>`).join('') || '<div class="dim">nada ainda</div>';
@@ -1542,7 +1533,7 @@ export const Explore = {
         ${gm && this.event.ct?.type === 'assentamento' ? Settlements.gmHtml(this.event.ct, this.partyToken()?.actor, this.heroes()) : ''}
         ${gm && (this.event.ct?.type === 'assentamento' || this.event.ct?.type === 'npc') ? `<details class="osc-town-npcs"><summary>Moradores</summary>${NpcGen.gmHtml(this.event.ct.npcs)}</details>` : ''}
         ${!gm && e.pub ? `${Settlements.pubHtml(e.pub.set,!isStreamUser())}${NpcGen.pubHtml(e.pub.npcs)}` : ''}
-        ${gm && e.roll?.kind ? `<div class="osc-xev-btns"><button class="osc-xb" data-x="situation">Sortear situação</button><button class="osc-xb" data-x="travel-tools">${e.expanded ? 'RECOLHER' : e.kind === 'perigo' ? 'TESTE E CONSEQUÊNCIAS' : 'RECOMPENSAS'}</button></div>` : ''}
+        ${gm && e.roll?.kind ? `<div class="osc-xev-btns"><button class="osc-xb" data-x="situation">Sortear ideia narrativa</button><button class="osc-xb" data-x="travel-tools">${e.expanded ? 'RECOLHER' : e.kind === 'perigo' ? 'TESTE E CONSEQUÊNCIAS' : 'RECOMPENSAS'}</button></div>` : ''}
         ${gm && e.idea ? `<div class="osc-xev-note"><b>Só para o mestre</b> · ${esc(e.idea)} <button class="osc-xb" data-x="share-idea">Revelar</button></div>` : ''}
         ${gm && e.expanded && this.event.te ? TravelEvents.html(this.event.te, this.heroes(), this._teTables ?? []) : ''}
         ${gm && this.event.enc ? Encounters.html(this.event.enc, TERRAINS[this.event.enc.place]?.label ?? 'Masmorra') : ''}

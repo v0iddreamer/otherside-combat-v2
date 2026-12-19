@@ -65,10 +65,10 @@ function plain(html, max = 240) {
 }
 
 const ACTIONS = [
-  { key: 'study', name: 'Estudar', note: 'Teste de AST + AST para revelar dados da criatura.', target: { rule: 'single', max: 1 } },
-  { key: 'hinder', name: 'Atrapalhar', note: 'Teste para impor uma condição ou atrapalhar.', target: null },
+  { key: 'study', name: 'Estudar', note: 'Teste aberto, normalmente AST + AST. O mestre define os atributos.', target: { rule: 'single', max: 1 } },
+  { key: 'hinder', name: 'Impedimento', note: 'Teste para impor uma condição ou atrapalhar.', target: null },
   { key: 'objective', name: 'Objetivo', note: 'Teste para avançar um relógio ou objetivo.', target: null },
-  { key: 'equipment', name: 'Equipamento', note: 'Trocar armas, escudo ou armadura.', target: null },
+  { key: 'equipment', name: 'Equipamento', note: 'Guardar ou equipar itens, exceto armadura.', target: null },
 ];
 
 const EMPTY = {
@@ -1080,6 +1080,7 @@ export class Stage {
       desc: plain(it.system?.description?.value ?? it.system?.description ?? it.system?.summary?.value, 2400),
       targetTxt: FU.targetText(it),
       target: FU.targetRule(it),
+      melee: it.system?.type?.value==='melee',
       offensive: FU.isOffensive(it),
       run: (targets) => FU.useItem(actor, it, targets),
     });
@@ -2258,7 +2259,6 @@ export class Stage {
     const actors = cands.filter((x) => p.ids.has(this.#targetKey(x.a))).map((x) => x.a);
     this.picking = null;
     this.refresh();
-    if (p.gm && p.entry.offensive) FU.rememberHit(who.actor.id, actors.map((x) => x.id));
     await this.#run(combat, who, p.entry, actors);
   }
 
@@ -2291,35 +2291,17 @@ export class Stage {
     const p = this.picking;
     if (!p) return;
     const who = combat.combatants.get(p.combatantId);
-    const heroes = FU.partyOf(combat).filter((c) => FU.res(c.actor).hp.value > 0 && !c.isDefeated);
+    const heroes = FU.partyOf(combat).filter((c) => FU.res(c.actor).hp.value > 0 && !c.isDefeated && !(p.entry.melee && c.actor.statuses?.has('cover')));
     const max = Math.max(1, p.max || 1);
     const prov = FU.provoker(who?.actor);
-    let pool = heroes;
-    let note = '';
-    let warnTxt = 'Se estiver Provocada, não sorteia: o alvo é quem provocou.';
-    if (prov && prov !== true) {
-      const h = heroes.find((c) => c.actor.id === prov.id);
-      if (h) {
-        p.ids = new Set([this.#targetKey(h.actor)]);
-        p.draw = { note: `Provocada por ${prov.name}: o alvo é ${prov.name}.`, warn: '' };
-        return this.refresh();
-      }
-    }
-    if (prov === true) warnTxt = 'A criatura está Provocada: confira quem provocou e use ESCOLHER se precisar.';
-    const last = FU.lastHitOf(who?.actor.id);
-    let skipped = [];
-    if (setting('drawSkipLast') !== false && last.length && heroes.length > max) {
-      const rest = heroes.filter((c) => !last.includes(c.actor.id));
-      if (rest.length >= max) {
-        skipped = heroes.filter((c) => last.includes(c.actor.id));
-        pool = rest;
-      }
-    }
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-    const chosen = shuffled.slice(0, max);
-    p.ids = new Set(chosen.map((c) => this.#targetKey(c.actor)));
-    note = `Sorteado entre ${pool.length} alvo${pool.length === 1 ? '' : 's'}.`;
-    if (skipped.length) note += ` Ficou de fora: ${skipped.map((c) => c.actor.name).join(', ')} (último atacado).`;
+    const forced = prov && prov!==true && heroes.find(c=>c.actor.id===prov.id);
+    const pool = heroes.filter(c=>c!==forced);
+    const chosen = forced ? [forced] : [];
+    // Amostragem uniforme sem reposição. Provocar reserva um alvo, inclusive em multi.
+    while(pool.length && chosen.length<max) chosen.push(...pool.splice(Math.floor(Math.random()*pool.length),1));
+    p.ids = new Set(chosen.map(c=>this.#targetKey(c.actor)));
+    let note = forced ? `Provocada por ${prov.name} · alvo obrigatório.` : `Sorteado entre ${heroes.length} alvo${heroes.length===1?'':'s'}.`;
+    const warnTxt = prov===true ? 'Confira a origem de Provocar.' : 'Confira cobertura e restrições de alvo antes de usar.';
     if (again) note += ' (novo sorteio)';
     p.draw = { note, warn: warnTxt };
     this.refresh();

@@ -3,19 +3,20 @@
 Abre pelo botão ☾ INTERLÚDIO do mapa, pelo botão INTERLÚDIO das ferramentas do mestre, ou sozinho depois de
 descansar num assentamento ou no "descansar aqui" de uma descoberta.
 
-## Descanso (LB p.90)
-- Nos ermos: BARRACA MÁGICA (um herói gasta 4 PI, LB p.104), HOSPITALIDADE ou LOCAL SEGURO. No assentamento,
-  a estalagem fica no card do lugar (LB p.125). JÁ DESCANSARAM marca sem mexer em nada.
-- Descansar recupera PV, PM e condições; PI não volta. No mapa, pula para a manhã seguinte.
+## Descanso
+O Livro Básico (pp. 90–91) prevê quatro a seis horas de inatividade em geral. No mapa, o módulo avança um período de seis horas ao aplicar o descanso. PV e PM voltam ao máximo e as condições são removidas. Os PI não são repostos pelo descanso.
+
+Nos ermos, use barraca mágica (4 PI para o grupo), hospitalidade ou local seguro. Em assentamentos, escolha estalagem ou hospitalidade. Use **Já descansaram** se a recuperação já foi aplicada. Nesse caso o módulo pode não ter os valores anteriores para calcular Exploração.
 
 ## Cena de descanso
-- Momento em Foco: cada jogador escreve uma fala e o retrato grande aparece para todos e para a Transmissão.
-- Atividades de Acampamento (Natural Fantasy p.130, regra opcional): se o herói tiver os itens, escolhe uma e o alvo.
-  O benefício vira um marcador ⛺ no card do alvo até ser USADO ou até o próximo Interlúdio.
-- Laço (LB p.56–57 e p.91): uma escolha por herói: criar Laço (força 1), adicionar emoção ou trocar a emoção de um par,
-  ou pular. O próprio jogador grava na ficha dele. Máximo 6 Laços.
+A regra opcional de Natural Fantasy (pp. 130–133) dá duas atividades diferentes na criação do personagem. Cada participante pode fazer uma por cena e ainda ajustar um Laço (Livro Básico, pp. 56–57 e 91). O seletor permite cadastrar o repertório de fichas existentes.
+
+- As atividades das pp. 131–133 que valem uma vez ficam na ficha de quem recebe o benefício. Registre o uso no painel Acampamento. O mestre usa Cartografia na rolagem de viagem.
+- Treinamento Marcial menciona especificamente descanso longo. Marque o benefício como encerrado ao usá-lo ou ao fazer esse descanso. O módulo não cria uma duração própria para o descanso longo.
+- Corujão aplica progresso. Exploração e Colheita rolam o dado e registram resultados. A mesa resolve o conflito de Colheita e os itens da Forja. Consulte também as regras de Gourmet (pp. 149–150).
+- O módulo reconhece as atividades pelos nomes da edição em português. Outros itens continuam na ficha, sem efeitos genéricos automáticos.
 
 ## Fim da sessão (LB p.226)
 - O módulo conta sozinho os Pontos de Fabula gastos pelos heróis e os de Ultima gastos por vilões (o mestre pode corrigir).
-- EXP de cada herói = 5 + Ultima + Fabula ÷ número de PJs (arredondado para baixo: leitura nossa). DAR EXP soma na ficha,
-  avisa quem pode subir de nível e zera a contagem.
+- EXP de cada herói = 5 + Ultima + Fabula ÷ número de PJs (arredondado para baixo conforme LB p. 33). DAR EXP soma na ficha,
+  avisa sobre o avanço de um nível por sessão e zera a contagem.

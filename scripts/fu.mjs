@@ -293,12 +293,12 @@ export function canAfford(actor, item) {
  */
 export function targetRule(item) {
   if (!item) return { rule: 'single', max: 1 };
-  if (WEAPON_TYPES.includes(item.type) || item.type === 'basic') return { rule: 'single', max: 1 };
   const t = item.system?.targeting;
+  if (!t?.rule && (WEAPON_TYPES.includes(item.type) || item.type === 'basic')) return { rule: 'single', max: 1 };
   const rule = t?.rule ?? 'special';
   if (rule === 'self') return { rule, max: 0 };
   if (rule === 'single' || rule === 'weapon') return { rule, max: 1 };
-  if (rule === 'multiple') return { rule, max: num(t.max) || 3 };
+  if (rule === 'multiple' && num(t.max)>0) return { rule, max: num(t.max) };
   return { rule: 'special', max: 0 };
 }
 
@@ -478,11 +478,6 @@ export function provoker(actor) {
   }
   return true; // provocada, mas sem saber por quem
 }
-
-/** Último herói atacado por cada criatura (memória da sessão, para o sorteio). */
-const lastHit = new Map();
-export const rememberHit = (actorId, targetIds) => lastHit.set(actorId, [...targetIds]);
-export const lastHitOf = (actorId) => lastHit.get(actorId) ?? [];
 
 export const FLAG_ART = 'cutinArt';
 /** Arte do busto e do cut-in: escolhida > imagem do ator > token. */

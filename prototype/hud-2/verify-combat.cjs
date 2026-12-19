@@ -274,8 +274,8 @@ async function run() {
    game.user.isGM=false;
    travel._showEvent(travel._bare());
  });
- assert.equal(await page.locator('.osc-town [data-v="guild"]').count(),1);
- assert.equal(await page.locator('.osc-town [data-v="court"]').count(),0);
+ assert.equal(await page.locator('.osc-town [data-v="host"]').count(),1);
+ assert.equal(await page.locator('.osc-town [data-v="guild"]').count(),0);
  assert.doesNotMatch(await page.locator('.osc-exp').innerText(),/segredo/);
  assert.deepEqual(errors,[]);
  console.log('Combate, ordem dos alvos, rolagem, três estilos, custos e chat OK');

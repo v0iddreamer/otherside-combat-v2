@@ -20,8 +20,6 @@ const weighted = (items, w) => {
 const uid = () => foundry.utils.randomID(8);
 const IMG_EXT = /\.(webp|png|jpe?g|avif|gif)$/i;
 
-/** Quantos personagens um assentamento recebe por padrão. */
-export const NPC_COUNT = [1, 2, 3, 3, 4, 4];
 
 export const NpcGen = {
   _portraits: null,
@@ -50,22 +48,15 @@ export const NpcGen = {
     return this._portraits;
   },
 
-  rolesFor(level) {
-    const out = [];
-    for (let l = 0; l <= Math.max(0, Math.min(5, level)); l++) out.push(...(ROLES[l] ?? []));
-    // o próprio nível pesa mais: repete a lista dele
-    return [...out, ...(ROLES[level] ?? []), ...(ROLES[level] ?? [])];
-  },
-
   /** Sorteia um personagem novo (ou refaz os campos não fixos de um existente). */
-  async generate(level = 2, base = null) {
+  async generate(base = null) {
     const imgs = await this.portraits();
     const n = base ?? { id: uid(), known: false, fixed: false };
     if (n.fixed) return n;
     const out = {
       ...n,
       name: n.actor ? n.name : `${pick(FIRST)} ${Math.random() < 0.5 ? pick(EPITHET) : ''}`.trim(),
-      role: pick(this.rolesFor(level)),
+      role: pick(Object.values(ROLES).flat()),
       trait: pick(TRAITS),
       want: pick(WANTS),
       attitude: weighted(ATTITUDES, ATTITUDE_WEIGHT).id,
@@ -75,17 +66,10 @@ export const NpcGen = {
     return out;
   },
 
-  async many(level, count) {
-    const out = [];
-    for (let i = 0; i < count; i++) out.push(await this.generate(level));
-    return out;
-  },
-
-  /** Personagem a partir de uma ficha arrastada (fica fixo; o resto é sorteado uma vez). */
-  async fromActor(uuid, level = 2) {
+  async fromActor(uuid) {
     const a = await fromUuid(uuid).catch(() => null);
     if (a?.documentName !== 'Actor') return null;
-    const n = await this.generate(level, { id: uid(), known: false, fixed: false, actor: uuid, name: a.name });
+    const n = await this.generate({ id: uid(), known: false, fixed: false, actor: uuid, name: a.name });
     return { ...n, name: a.name, img: a.img, fixed: true };
   },
 

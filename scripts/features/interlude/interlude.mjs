@@ -4,7 +4,7 @@
  * Regras: descanso LB p.90 (barraca mágica 4 PI p.104, hospitalidade, local seguro, estalagem p.125),
  * Laços e cena de descanso LB p.56–57 e p.91 (uma escolha por PJ: criar Laço, adicionar ou trocar emoção),
  * Atividades de Acampamento Natural Fantasy p.130 (regra opcional; benefício até o próximo descanso),
- * EXP de fim de sessão LB p.226 (5 + Ultima gastos por vilões + Fabula gastos pelo grupo ÷ PJs, arredondado para baixo: leitura nossa).
+ * EXP de fim de sessão LB p.226 (5 + Ultima gastos por vilões + Fabula gastos pelo grupo ÷ PJs, arredondado para baixo, p. 33).
  *
  * Estado: setting world 'interlude' (só o mestre ativo grava). Jogadores pedem pelo socket 'ilreq';
  * Laços o próprio dono grava na ficha dele. Contagem de Pontos de Fabula e Ultima gastos: setting 'sessionPoints'.
@@ -36,7 +36,7 @@ export function campSheet(app,html){
   if(!list.length) return;
   header.insertAdjacentHTML('beforeend',`<details class="osc-sheet-camp"><summary>Acampamento · ${list.length}</summary>
     ${list.map(b=>`<p><b>${esc(b.name)}</b> · ${esc(b.from)}<br>${esc(b.desc)}</p>`).join('')}
-    <small>Válido até o próximo descanso. Registre o uso em Acampamento.</small></details>`);
+    <small>Registre o uso em Acampamento. Treinamento Marcial expira no descanso longo, com baixa manual.</small></details>`);
 }
 
 export const Interlude = {
@@ -114,6 +114,7 @@ export const Interlude = {
       box.querySelector('[name="name"]').hidden = !create;
       const which = box.querySelector('[name="which"]');
       if (which) which.hidden = create;
+      box.querySelector('[name="remove"]').hidden=ev.target.value!=='swap';
     });
     this.root.addEventListener('focusout', () => setTimeout(() => this._pending && this.refresh(), 0));
     Bus.on('ilreq', (msg) => {
@@ -121,7 +122,7 @@ export const Interlude = {
     });
     Hooks.on('canvasReady', () => this.refresh());
     Hooks.on(`${MODULE_ID}.interlude`, (place, opts) => this.toggle(place, opts));
-    for (const a of game.actors ?? []) this._fp.set(a.id, fpOf(a));
+    for (const a of game.actors ?? []) this._fp.set(a.uuid??a.id, fpOf(a));
     Hooks.on('updateActor', (actor, ch) => {
       const fp = ch?.system?.resources?.fp?.value;
       if (fp !== undefined) this._countFp(actor, Number(fp));
@@ -178,7 +179,10 @@ export const Interlude = {
     const s=this.st();
     if(s.rested) return;
     for(const h of this.heroes()){
-      if(buffs(h).length) await h.unsetFlag(MODULE_ID,FLAG_CAMP);
+      // Natural Fantasy p. 133 não equipara todo descanso a um descanso longo.
+      const retained=buffs(h).filter(m=>m.key==='multi');
+      if(retained.length) await h.setFlag(MODULE_ID,FLAG_CAMP,retained);
+      else if(buffs(h).length) await h.unsetFlag(MODULE_ID,FLAG_CAMP);
       if(s.place==='assentamento' && cooking(h)){
         const result=await ingredients(h,cooking(h));
         await ChatMessage.create({speaker:{alias:'Culinária'},content:esc(h.name+' · '+result)});
@@ -192,7 +196,7 @@ export const Interlude = {
     if(!streamOn() && setting('enabled')!==false) for(const h of this.heroes(true).filter(h=>h.isOwner)){
       const count=Number(h.getFlag(MODULE_ID,'campFlavors')||0);
       if(count) rows.push(`<div><b>${esc(h.name)} · ${count} sabores a escolher</b><select aria-label="Sabor">${Object.entries(tastes).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button data-il="taste" data-actor="${h.id}">Receber ingrediente</button></div>`);
-      for(const m of buffs(h)) rows.push(`<div><b>${esc(h.name)} · ${esc(m.name)}</b><p>${esc(m.desc)}</p><small>De ${esc(m.from)}</small>${m.key==='map'?' · Usar na viagem':`<button data-il="used" data-actor="${h.id}" data-v="${esc(m.id)}">Marcar como usado</button>`}</div>`);
+      for(const m of buffs(h)) rows.push(`<div><b>${esc(h.name)} · ${esc(m.name)}</b><p>${esc(m.desc)}</p><small>De ${esc(m.from)}</small>${m.key==='map'?' · Usar na viagem':`<button data-il="used" data-actor="${h.id}" data-v="${esc(m.id)}">${m.key==='multi'?'Usado ou descanso longo':'Marcar como usado'}</button>`}</div>`);
     }
     this.tray.hidden=!rows.length;
     this.tray.innerHTML=`<summary>⛺ Acampamento · ${rows.length}</summary>${rows.join('')}`;
@@ -200,14 +204,18 @@ export const Interlude = {
 
   /* ------------------------------------------------------------ pontos gastos na sessão */
   async _countFp(actor, now) {
-    const before = this._fp.get(actor.id);
-    this._fp.set(actor.id, now);
+    const before = this._fp.get(actor.uuid??actor.id);
+    this._fp.set(actor.uuid??actor.id, now);
     if (!isActiveGM() || before === undefined || now >= before) return;
-    const sp = { fabula: 0, ultima: 0, ...(setting('sessionPoints') ?? {}) };
-    if (actor.type === 'character') sp.fabula += before - now;
-    else if (isVillain(actor)) sp.ultima += before - now;
-    else return;
-    await game.settings.set(MODULE_ID, 'sessionPoints', sp);
+    const write=async()=>{
+      const sp = { fabula: 0, ultima: 0, ...(setting('sessionPoints') ?? {}) };
+      if (actor.type === 'character') sp.fabula += before - now;
+      else if (isVillain(actor)) sp.ultima += before - now;
+      else return;
+      await game.settings.set(MODULE_ID, 'sessionPoints', sp);
+    };
+    this.pointWrites=(this.pointWrites??Promise.resolve()).then(write,write);
+    return this.pointWrites;
   },
 
   /* ------------------------------------------------------------ pedidos */
@@ -286,7 +294,7 @@ export const Interlude = {
       try {
         if(a==='rested') return await this._confirmRest();
         const level=this.st().place==='assentamento'?Number(b.dataset.v)||2:0;
-        return await Settlements.action(a,{level},null,this.heroes(),async before=>{
+        return await Settlements.action(a,{level,place:this.st().place},null,this.heroes(),async before=>{
           await this._confirmRest(before);
           Hooks.callAll(`${MODULE_ID}.interludeRest`, this.st().origin);
         });
@@ -329,9 +337,14 @@ export const Interlude = {
       const pair = Object.keys(BOND_PAIRS).find((p) => BOND_PAIRS[p].some(([k]) => k === emo));
       if (!pair) return;
       if (mode === 'add' && bd[pair]) return ui.notifications.warn('Otherside: esse par já tem uma emoção; use TROCAR.');
-      if (mode === 'swap' && !bd[pair]) return ui.notifications.warn('Otherside: esse par ainda não tem emoção; use ADICIONAR.');
+      if(mode==='swap'){
+        const remove=q('remove');
+        if(!Object.hasOwn(BOND_PAIRS,remove) || !bd[remove]) return ui.notifications.warn('Escolha a emoção que deseja retirar.');
+        if(remove!==pair && bd[pair]) return ui.notifications.warn('O novo par já tem uma emoção.');
+      }
       if (mode === 'swap' && bd[pair] === emo) return ui.notifications.warn('Otherside: escolha a outra emoção do par.');
-      const old = bd[pair];
+      const old = mode==='swap'?bd[q('remove')]:bd[pair];
+      if(mode==='swap') bd[q('remove')]='';
       bd[pair] = emo;
       text = mode === 'add' ? `${bd.name}: + ${emotionPt(emo)}` : `${bd.name}: ${emotionPt(old)} → ${emotionPt(emo)}`;
     }
@@ -356,7 +369,7 @@ export const Interlude = {
       const lines = [];
       for (const h of heroes) {
         const v = await addExp(h, each);
-        lines.push(`${h.name}: +${each} EXP (agora ${v})${v >= 10 ? ' · pode subir de nível' : ''}`);
+        lines.push(`${h.name}: +${each} EXP (agora ${v})${Number(h.system.level?.value)>=50 ? ' · nível máximo' : v >= 10 ? ' · subir 1 nível e gastar 10 EXP na ficha' : ''}`);
       }
       await ChatMessage.create({ speaker: { alias: 'Fim da sessão' }, content: `<div class="osc-exp-chat"><b>FIM DA SESSÃO · LB p.226</b><p>5 + ${ult} Ultima + ${fab} Fabula ÷ ${heroes.length} PJ = ${each} EXP cada</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` });
       this.selection=null;
@@ -397,6 +410,7 @@ export const Interlude = {
       : `<div class="osc-il-row"><span>Laço</span><select name="mode"><option value="new">CRIAR</option>${bonds.length ? '<option value="add">ADICIONAR EMOÇÃO</option><option value="swap">TROCAR EMOÇÃO</option>' : ''}</select>
         <input name="name" placeholder="Pessoa ou vínculo">
         ${bonds.length ? `<select hidden name="which">${bondList}</select>` : ''}
+        <select hidden name="remove" aria-label="Retirar emoção"><option value="">Retirar emoção…</option>${Object.entries(BOND_PAIRS).map(([k,pairs])=>`<option value="${k}">${pairs.map(([,label])=>label).join(' / ')}</option>`).join('')}</select>
         <select name="emo">${emoOpts}</select>
         <button class="osc-xb sm" data-il="bond" data-actor="${h.id}">CONFIRMAR</button><button class="osc-xb sm" data-il="bondskip" data-actor="${h.id}">PULAR</button></div>
         <div class="osc-il-hint">Uma escolha por cena de descanso (LB p.91). Máximo ${BOND_MAX} Laços; uma emoção de cada par.</div>`;

@@ -29,14 +29,14 @@ test('votação descarta usuários inativos e destinos fora da vizinhança', () 
   assert.equal(x.votes.size,0);
 });
 
-test('pincel de assentamento, chegada a uma aldeia antiga e serviços por nível', async()=>{
+test('pincel de assentamento, locais antigos sem porte e preços oficiais', async()=>{
   globalThis.game={user:{isGM:true}};
   const x=Object.assign(Object.create(Explore),{_inside:()=>true,state:()=>({terrain:{}}),tool:'paint',brush:'assentamento',contentDialog:(k,t)=>[k,t],content:()=>null,terrainOf:()=>'assentamento',openEvent:(k,ct)=>ct});
   assert.deepEqual(x._editHex('1,1'),['1,1',true]);
-  assert.equal((await x.arrive('1,1')).level,2);
+  assert.equal((await x.arrive('1,1')).level,null);
   x.content=()=>({type:'assentamento',level:4});
   assert.equal((await x.arrive('1,1',true)).level,4);
-  assert.deepEqual([0,1,2,3,4,5].map(l=>services(l).length),[1,2,4,5,6,7]);
+  assert.deepEqual([0,1,2,3,4,5].map(l=>services(l).length),[0,0,3,3,3,0]);
 });
 
 test('viagem mostra o resultado antes do chat e resiste à falha de envio',async t=>{
@@ -52,7 +52,7 @@ test('viagem mostra o resultado antes do chat e resiste à falha de envio',async
   }
 });
 
-test('mercado cobra somente o herói autorizado e respeita o nível',async()=>{
+test('mercado cobra somente o herói autorizado e exige um porte definido',async()=>{
   const writes=[];
   const hero={isOwner:true,name:'Luna',system:{resources:{ip:{value:1,max:4},zenit:{value:25}}},update:v=>writes.push(v)};
   globalThis.foundry={applications:{api:{DialogV2:{wait:async()=>2}}}};

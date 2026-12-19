@@ -41,7 +41,6 @@ export function registerSettings(onChange) {
   world('heroColors', 'Cor de cada herói na vez dele', 'Cada herói pode ter uma cor (clique direito no card → Cor do personagem). Na vez dele, a interface toda troca para essa cor; fora dela, volta ao tema da mesa.', Boolean, true);
   world('foeFocus', 'Vez das criaturas em destaque', 'Na vez de uma criatura, o mapa e a interface ficam em cinza, menos a criatura da vez, o painel dela e os alvos.', Boolean, true);
   world('glowTurn', 'Brilho glitch na criatura da vez', 'Troca o marcador circular de turno do Foundry por um brilho glitch em volta do token.', Boolean, true);
-  world('drawSkipLast', 'Sorteio de alvo: pular o último atacado', 'Na vez da criatura, o sorteio evita repetir o herói que ela atacou por último (se houver outro).', Boolean, true);
   world('hideFoundryTarget', 'Esconder marcações do Foundry nos tokens', 'Tira as setas de alvo e a borda laranja de token selecionado; fica só a marcação do Otherside.', Boolean, true);
   world('hideFoundryNumbers', 'Esconder números de dano/cura do Foundry', 'Em combate, tira o texto grande que sobe do token (ex.: "15 hp"); ficam só os números do Otherside.', Boolean, true);
   world('tokenLabels', 'Nome e barra embaixo dos tokens', 'Mostra o nome, a patente e (para o mestre) a barra de vida embaixo de cada criatura no mapa. Desligado por padrão para não quebrar a imersão.', Boolean, false);

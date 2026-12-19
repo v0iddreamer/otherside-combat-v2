@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia (v0.7.6)
+# OtherSide Combat V2 — Cartografia (v0.7.7)
 
 > Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
 
@@ -6,6 +6,7 @@
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
 
+- 0.7.7: revisão de assentamentos, acampamento, alvos, viagem, encontros, masmorras, recompensas e EXP. Veja [Regras e limites da automação](docs/REGRAS.md).
 - 0.7.6: retratos e cores no acampamento, descrição ao lado da atividade, lembretes na ficha, serviços por assentamento e resultado de viagem no mapa.
 - 0.7.5: Interlúdio com as 15 atividades de Natural Fantasy, seleção do grupo, benefícios, Cartografia por personagem e ingredientes na ficha.
 - 0.7.4: retomada da rodada, ataques mais lentos, formação por tamanho e interlúdio com retratos nos temas Neon e Azul. Em Deslocamento, o mestre escolhe entre caminhada (padrão), veículo do grupo e transporte aéreo. Mapas anteriores mantêm as áreas reveladas e passam a traçar a rota a partir do próximo movimento.

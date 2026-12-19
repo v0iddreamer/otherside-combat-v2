@@ -36,21 +36,17 @@ export const Dungeons = {
     const room = (kind, text) => ({ id: uid(), kind, title: ROOM_KINDS[kind].label, text, gm: '', revealed: false, done: false });
     const rooms = [];
     if (style === 'interludio') {
-      rooms.push(room('obstaculo', `${pick(T.rooms.obstaculo)} Um único teste em grupo leva até o coração (LB p.110).`));
+      rooms.push(room('obstaculo', `${pick(T.rooms.obstaculo)} O mestre pode pedir um teste em grupo (LB p. 110).`));
     } else {
       const n = 3 + Math.floor(Math.random() * 3);
       const used = new Set();
-      let fights = 0;
       for (let i = 0; i < n; i++) {
         let kind = weighted(KIND_WEIGHTS);
-        if (kind === 'combate' && fights >= 2) kind = 'obstaculo'; // 2 ou 3 encontros desafiadores, não muitos fracos (LB p.260)
-        if (kind === 'combate') fights++;
         const pool = T.rooms[kind].filter((t) => !used.has(t));
         const text = pick(pool.length ? pool : T.rooms[kind]);
         used.add(text);
         rooms.push(room(kind, text));
       }
-      if (!fights) rooms[Math.floor(rooms.length / 2)] = room('combate', pick(T.rooms.combate));
     }
     const fk = pick(Object.keys(T.focus));
     rooms.push({ ...room('foco', T.focus[fk]), title: `Coração · ${fk}` });
@@ -121,8 +117,8 @@ export const Dungeons = {
         <button class="osc-xb sm ${r.done ? 'on' : ''}" data-x="dg-done">${r.done ? 'SALA CONCLUÍDA' : 'CONCLUIR SALA'}</button>
         ${next ? `<button class="osc-xb sm hot" data-x="dg-next">${next.revealed ? 'IR PARA A PRÓXIMA' : 'REVELAR PRÓXIMA SALA'}</button>` : ''}
         ${dg.cur > 0 ? '<button class="osc-xb sm" data-x="dg-prev">VOLTAR UMA SALA</button>' : ''}
-        <button class="osc-xb sm" data-x="dg-search" title="Teste em grupo; quem vasculha faz barulho e gasta tempo (LB p.111)">VASCULHAR</button>
-        <button class="osc-xb sm" data-x="dg-rest" title="Descansar aqui enche todos os relógios em 1 (LB p.111)">DESCANSAR AQUI</button>
+        <button class="osc-xb sm" data-x="dg-search" title="Solicitar teste em grupo para vasculhar">TESTE · VASCULHAR</button>
+        <button class="osc-xb sm" data-x="dg-rest" title="O mestre decide se algum relógio avança (LB p. 111)">DESCANSAR AQUI</button>
       </div>
       <div class="osc-xk">RELÓGIOS DE PERIGO · LB p.111</div>
       ${this._clocksHtml(dg.clocks, true)}

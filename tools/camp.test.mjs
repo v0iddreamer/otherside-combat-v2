@@ -92,3 +92,37 @@ test('atividades nativas são reconhecidas sem exigir configuração duplicada',
   h.flags.campTraining=['map','night'];
   assert.deepEqual(known(h).map(a=>a.id),['map','night']);
 });
+
+test('Colheita exige a classe Gourmet e não basta ter Culinária',()=>{
+  const a=hero('A'),b=hero('B');
+  a.items=[{type:'skill',name:'Culinária'}];
+  b.items=[{type:'class',name:'Gourmet'}];
+  assert.deepEqual(eligible(activity('gather'),a,[a,b]),[b]);
+  a.items.push({type:'optionalFeature',name:'Inventada',system:{data:{type:'projectfu.campActivity'}}});
+  assert.deepEqual(known(a),[]);
+});
+test('Treinamento Marcial distingue descanso longo e Forja limita a criação',async()=>{
+  const a=hero('A');
+  a.flags.camp=[{key:'multi'},{key:'double'}];
+  const state={interlude:{on:true,members:['A']}};
+  globalThis.game={actors:[a],user:{isGM:true},settings:{get:(_,k)=>state[k],set:(_,k,v)=>{state[k]=v;}}};
+  await Interlude._confirmRest();
+  assert.deepEqual(a.flags.camp.map(m=>m.key),['multi']);
+  assert.match(a.flags.camp[0].desc,/descanso longo/);
+  assert.match(await resolveActivity(activity('forge'),a,a,{id:'Criar',name:'Criar'}),/arma, armadura ou escudo/);
+});
+test('Laços permitem trocar entre pares sem sobrescrever outra emoção',async()=>{
+  const h=hero('A');
+  h.system.bonds=[{name:'B',admInf:'admiration',loyMis:'loyalty'}];
+  h.update=async data=>{h.system.bonds=data['system.bonds'];};
+  globalThis.ui={notifications:{warn(){}}};
+  globalThis.ChatMessage={create:async()=>{},getSpeaker:()=>({})};
+  const values={mode:'swap',which:'0',remove:'admInf',emo:'mistrust'};
+  const run=()=>Interlude._bond.call({_req(){}},h,{querySelector:q=>({value:values[q.split('"')[1]]})});
+  await run();
+  assert.equal(h.system.bonds[0].loyMis,'loyalty');
+  values.emo='affection';
+  await run();
+  assert.equal(h.system.bonds[0].admInf,'');
+  assert.equal(h.system.bonds[0].affHat,'affection');
+});
