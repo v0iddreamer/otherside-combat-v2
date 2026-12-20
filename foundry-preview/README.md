@@ -2,14 +2,14 @@
 
 O cartão **OtherSide Combat V2 — Prévia HUD** usa o ID `otherside-combat-v2-preview` e este [manifesto de atualização](https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/hud-2-preview/foundry-preview/module.json). Ative apenas uma versão do OtherSide por mundo. Use uma cópia de teste.
 
-A versão 0.7.10 permite testar **Organização do combate → Horizonte** por cliente. Original continua sendo o padrão. [Como testar](https://github.com/v0iddreamer/otherside-combat-v2/blob/b5b4d78/docs/HORIZONTE.md)
+A versão 0.7.11 inclui extensão automática e texturas no menu **Cenário**. [Como testar](https://github.com/v0iddreamer/otherside-combat-v2/blob/6ba0033/docs/HORIZONTE.md)
 
 ## Publicar uma atualização
 
 A identificação do canal fica no ID e no título. O [Foundry](https://foundryvtt.com/article/intro-development/) não suporta sufixos de pré-lançamento ao verificar versões. Use três números separados por pontos, sempre superiores à versão publicada. Preserve os ZIPs históricos e o endereço do manifesto.
 
 ```bash
-python foundry-preview/build-preview.py b5b4d78 0.7.10 foundry-preview
+python foundry-preview/build-preview.py 6ba0033 0.7.11 foundry-preview
 ```
 
 ## Pranchetas com Foundry simulado
