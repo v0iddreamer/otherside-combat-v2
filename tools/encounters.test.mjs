@@ -34,3 +34,36 @@ test('floresta filtra terreno, nível e exclusões do mestre',async t=>{
   assert.equal(result.turns,4);
   assert.deepEqual(new Set(result.entries.map(x=>x.name)),new Set(['Black Wolf','Goblin Assassin']));
 });
+
+test('tema da campanha, troca local, terreno estrito e lista vazia',async t=>{
+  const old=globalThis.game;
+  t.after(()=>{globalThis.game=old;});
+  const index=['xCRCIiAbfrGFOWZz','eRHuGo9cEfUzVkEC','mOBsjA0Ufahyhwm2'].map(_id=>({
+    _id,uuid:_id,name:_id,system:{level:{value:10}}
+  }));
+  const [wood,wolf,mage]=index.map(c=>c.uuid);
+  const state={encounterTheme:{id:'esquecido'},encounterPools:{}};
+  globalThis.game={settings:{get:(_,k)=>state[k]},
+    modules:new Map([['fu-azure-compendia',{active:true}]]),
+    packs:new Map([[AZURE_ADVERSARIES,{getIndex:async()=>index}]])};
+  const heroes=Array.from({length:4},()=>({system:{level:{value:6}}}));
+  const opts={heroes,place:'floresta',diff:'normal'};
+  const names=enc=>new Set(enc.entries.map(e=>e.uuid));
+  const initial=await Encounters.build({heroes,place:opts.place});
+  const cold=await Encounters.build({...opts,previous:initial});
+  assert.deepEqual(names(cold),new Set([wolf,mage]));
+  assert.equal(cold.place,'floresta');
+  const local=await Encounters.build({...opts,theme:{id:''}});
+  assert.deepEqual(names(await Encounters.build({...opts,previous:local})),new Set([wood,wolf]));
+  assert.equal(state.encounterTheme.id,'esquecido');
+  const strict=await Encounters.build({...opts,theme:{id:'esquecido',strict:true}});
+  assert.deepEqual(names(strict),new Set([wolf]));
+  state.encounterPools.floresta={off:[wolf]};
+  const empty=await Encounters.build({...opts,previous:strict});
+  assert.equal(empty.entries.length,0);
+  assert.doesNotMatch(Encounters.html(empty,'Floresta'),/enc-go/);
+  assert.deepEqual(names(await Encounters.build(opts)),new Set([mage]));
+  state.encounterPools['tema-esquecido']={off:[mage]};
+  assert.equal((await Encounters.build(opts)).entries.length,0);
+  assert.deepEqual(names(await Encounters.build({...opts,place:'masmorra'})),new Set([wolf]));
+});

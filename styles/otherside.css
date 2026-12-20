@@ -1769,3 +1769,9 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 
 .osc-exp-form label.osc-xpool-row[hidden] { display: none !important; }
 .osc-xpool > b { display: block; padding: 6px 0; color: var(--osc-accent, #bef); }
+.osc-exp-form.osc-theme select, .osc-exp-form.osc-theme option {
+  color-scheme: dark;
+  color: #f6f3ff;
+  background: #19162a;
+}
+.osc-exp-form.osc-theme p { margin: 0 0 6px; line-height: 1.4; }

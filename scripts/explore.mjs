@@ -998,7 +998,7 @@ export const Explore = {
   async _dgEnc(opts = {}) {
     const prev = this.dgx.enc;
     const diff = opts.diff ?? prev?.diff;
-    const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev });
+    const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev, theme: opts.theme });
     this.dgx = { ...this.dgx, enc };
     this.refresh();
   },
@@ -1192,7 +1192,7 @@ export const Explore = {
     const place = opts.place ?? prev?.place ?? (e.ct?.type === 'masmorra' ? DUNGEON : this.terrainOf(e.k));
     const diff = opts.diff ?? prev?.diff;
     clearTimeout(this._autoTimer);
-    const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev });
+    const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev, theme: opts.theme });
     if (this.event !== e && this.event?.k !== e.k) return;
     this.event = { ...this.event, enc, auto: 0 };
     this.refresh();
@@ -1491,9 +1491,20 @@ export const Explore = {
     }
     if ((a === 'enc-new' || a === 'enc-re') && gm) return this._buildEnc();
     if (a === 'enc-diff' && gm) return this._buildEnc({ diff: b.dataset.v });
-    if (a === 'enc-pool' && gm) {
+    if (a === 'themes' && gm) return Encounters.chooseTheme(undefined,true);
+    if (a === 'enc-theme' && gm) {
       const enc=this.event?.enc ?? this.dgx?.enc;
-      if(enc && await Encounters.poolDialog(enc.place,this._places(),this.heroes())===enc.place &&
+      if(!enc) return;
+      const theme=await Encounters.chooseTheme(enc.theme);
+      if(theme && enc===(this.event?.enc ?? this.dgx?.enc)) return this._buildEnc({theme});
+      return;
+    }
+    if ((a === 'enc-pool' || a === 'enc-theme-list') && gm) {
+      const enc=this.event?.enc ?? this.dgx?.enc;
+      if(!enc) return;
+      const key=enc.theme?.id?'tema-'+enc.theme.id:null;
+      const saved=await Encounters.poolDialog(a==='enc-theme-list' && key?key:enc.place,this._places(),this.heroes());
+      if(saved && (saved===key || saved===enc.place) &&
           enc===(this.event?.enc ?? this.dgx?.enc)) return this._buildEnc();
       return;
     }
@@ -1648,7 +1659,7 @@ export const Explore = {
           </div>
           <div class="osc-xpal">${Object.entries(TERRAINS).map(([k, t]) => `<button class="osc-xsw ${this.brush === k && this.tool === 'paint' ? 'on' : ''}" data-x="brush" data-v="${k}"><i style="background:#${t.color.toString(16).padStart(6, '0')}"></i>${esc(t.label)}<em>d${t.die}</em></button>`).join('')}</div>
           <div class="osc-xhint">${{ paint: 'Clique e arraste para pintar.', threat: 'Clique: sobe o dado do hexágono (d6 → d20 → automático).', content: 'Clique num hexágono para ligar combate, masmorra, NPC, assentamento ou local.', reveal: 'Clique: marca ou desmarca como visitado (revela).', party: 'Clique: põe o grupo ali (selecione o token antes, se ainda não foi definido).', off: 'Escolha uma ferramenta.' }[this.tool]}</div>
-          <div class="osc-xrow"><button class="osc-xb sm" data-x="battle">CENAS DE BATALHA</button><button class="osc-xb sm" data-x="pools">CRIATURAS</button><button class="osc-xb sm ${this.asPlayer ? 'on' : ''}" data-x="asplayer">VER COMO JOGADOR</button></div>
+          <div class="osc-xrow"><button class="osc-xb sm" data-x="battle">CENAS DE BATALHA</button><button class="osc-xb sm" data-x="pools">CRIATURAS</button><button class="osc-xb sm" data-x="themes">TEMAS</button><button class="osc-xb sm ${this.asPlayer ? 'on' : ''}" data-x="asplayer">VER COMO JOGADOR</button></div>
         </div>`
       : '';
 
