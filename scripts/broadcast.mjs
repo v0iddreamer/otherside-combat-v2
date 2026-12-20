@@ -13,7 +13,7 @@ export function registerBroadcastSettings(onChange) {
   const users = { '': '— ninguém —' };
   for (const u of game.users ?? []) if (!u.isGM) users[u.id] = u.name;
   game.settings.register(MODULE_ID, 'streamUser', {
-    name: 'Usuário da transmissão (OBS)',
+    name: 'Transmissão · Usuário do OBS',
     hint: 'O login que vai no OBS. Quando ele entra, a tela dele já abre no modo transmissão, sem janelas, sem cursor e com a câmera seguindo a ação (se ligada). Crie um usuário Jogador sem personagem para isso.',
     scope: 'world', config: true, type: String, default: '', choices: users, onChange: (v) => {
       onChange?.(v);
@@ -23,13 +23,13 @@ export function registerBroadcastSettings(onChange) {
     },
   });
   game.settings.register(MODULE_ID, 'streamView', {
-    name: 'Câmera da transmissão',
+    name: 'Transmissão · Câmera',
     hint: 'Seguir o mestre: a tela da transmissão mostra o mesmo pedaço do mapa que o mestre está vendo (mesmo centro e mesmo zoom). Automática: centraliza nos inimigos, na criatura da vez e nos alvos de cada ataque. Parada: o mapa não se mexe sozinho.',
     scope: 'world', config: true, type: String, default: 'gm', onChange,
     choices: { gm: 'Seguir a visão do mestre', auto: 'Automática (segue a ação)', off: 'Parada' },
   });
   game.settings.register(MODULE_ID, 'streamVolume', {
-    name: 'Volume dos sons na transmissão',
+    name: 'Transmissão · Volume',
     hint: 'Sons da interface na tela da transmissão. Use 0 se o OBS já captura o som do seu computador (evita som duplicado).',
     scope: 'world', config: true, type: Number, default: 50, range: { min: 0, max: 100, step: 5 }, onChange,
   });

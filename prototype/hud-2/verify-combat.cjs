@@ -61,7 +61,7 @@ async function run() {
  if(process.env.HORIZON){
    page.setDefaultTimeout(8000);
    await page.evaluate(()=>{
-     config.combatLayout='horizon';
+     config.tableLayout='horizon';
      document.body.style.background='url(/styles/arena.png) center/cover fixed';
      document.querySelector('#sidebar').style.width='0px';
      document.querySelector('#scene-controls').style.width='0px';
@@ -79,6 +79,14 @@ async function run() {
    await wait();
    assert.equal(await page.locator('.osc-z3:visible').count(),0);
    await shot('jogador');
+   await page.evaluate(()=>document.body.insertAdjacentHTML('afterbegin','<section id="chat-notifications" style="position:fixed;right:54px;top:20px;width:300px"><div class="chat-message" style="height:400px">Teste</div></section>'));
+   await wait();
+   for(const sel of ['.osc-card','.osc-bust']){
+     const rect=await page.locator(sel).first().boundingBox();
+     assert.ok(rect.x+rect.width<=page.viewportSize().width-354,sel);
+   }
+   await page.evaluate(()=>document.querySelector('#chat-notifications').remove());
+   await wait();
    await page.evaluate(()=>{game.user.isGM=true;test.Stage.refresh()});
    await wait();
    await click('.osc-z3-fold');
@@ -87,9 +95,15 @@ async function run() {
    await click('[data-cat="spells"]');
    await wait();
    await shot('spell');
+   const spell=await page.locator('.osc-sub').boundingBox();
+   assert.ok(spell.y+spell.height<(await page.locator('.osc-fan').boundingBox()).y);
    await click('[data-key="Cura"]');
    await wait();
    await shot('detail');
+   const commands=await page.locator('.osc-fan').boundingBox();
+   const panel=await page.locator('.osc-detail').boundingBox();
+   assert.ok(commands && panel.y+panel.height<commands.y);
+   assert.equal(await page.locator('.osc-desc-txt:visible').count(),0);
    await click('[data-act="executeAction"]');
    for(const i of [1,2,3]) await page.locator('.osc-card').nth(i).click();
    await wait();
@@ -112,10 +126,11 @@ async function run() {
    await wait();
    await shot('inimigo');
    const gm=await page.locator('.osc-z3').boundingBox();
-   assert.ok(gm.x>1056*.70 && gm.y+gm.height<=768,JSON.stringify(gm));
+   const roster=await page.locator(".osc-banner").boundingBox();
+   assert.ok(gm.x<250 && gm.y>=roster.y+roster.height && gm.y+gm.height<=768,JSON.stringify(gm));
    await click('[data-act="gmuse"]');
    await page.waitForSelector('.osc-detail:not([hidden])');
-   await page.evaluate(()=>{config.combatLayout='original';test.Stage.refresh()});
+   await page.evaluate(()=>{config.tableLayout='original';test.Stage.refresh()});
    await wait();
    assert.equal(await page.locator('[data-horizon="1"]').count(),0);
    assert.deepEqual(errors,[]);

@@ -1,10 +1,10 @@
 # Horizonte · teste de combate
 
-Na Prévia HUD 0.7.11, abra Configurações do módulo → Organização do combate → Horizonte. A escolha vale para o cliente local. Original continua sendo o padrão e conserva os blocos personalizados. Use apenas um OtherSide ativo no mundo.
+Na Prévia HUD 0.7.12, o mestre escolhe **Configurações do módulo → Interface · HUD de combate → Horizonte · vertical**. A escolha vale para o mundo inteiro. Na primeira entrada, o mestre ativo transfere sua escolha anterior deste navegador. Original continua disponível e conserva as posições personalizadas. Use apenas um OtherSide ativo no mundo.
 
-A rodada fica no alto. Os inimigos ficam à esquerda e os cartões de PV e PM dos aliados ficam à direita. O cartão continua acionando turnos e recebendo a seleção de cura. No canto inferior direito, a lista de ações cede seu lugar à magia, descrição ou seleção de alvos. Feche com o X ou use Voltar.
+A rodada fica no alto. Os inimigos ficam à esquerda e os cartões de PV e PM dos aliados ficam à direita. O cartão continua acionando turnos e recebendo a seleção de cura. No canto inferior direito, as listas de itens e magias abrem acima dos comandos, com custo e resumo. Feche com o X ou use Voltar.
 
-A seta do mestre abre as ferramentas de mesa, incluindo Exploração e Interlúdio. Em palco estreito, o comando da criatura fica sob a equipe. Horizonte usa posições automáticas e limita a ampliação para manter os comandos na tela. O posicionamento manual continua em Original. O mapa e as coordenadas dos tokens não mudam.
+A seta do mestre abre as ferramentas de mesa, incluindo Exploração e Interlúdio. O painel do mestre fica sob as barras das criaturas. O grupo recua quando o chat ocupa a direita. Horizonte usa posições automáticas e limita a ampliação para manter os comandos na tela. O posicionamento manual continua em Original. O mapa e as coordenadas dos tokens não mudam.
 
 ## Verificação
 

@@ -175,7 +175,7 @@ export async function pickBattleBg(scene) {
     ['fade','Transição',0,60],['shade','Escurecimento',0,70]
   ];
   const content=`<section class="osc-surface">
-    <canvas width="640" height="360" aria-label="Prévia do cenário"></canvas>
+    <div class="floor-preview"></div>
     <small role="status"></small>
     <div class="floor-path"><button type="button" data-file="src">Escolher fundo</button><span data-src></span>
       <button type="button" data-original>Usar cena</button></div>
@@ -194,7 +194,9 @@ export async function pickBattleBg(scene) {
       dialog ??= _event.target;
       const root=dialog.element.querySelector('.osc-surface');
       const q=sel=>root.querySelector(sel);
-      const preview=q('canvas'),note=q('small');
+      const preview=document.createElement('canvas'),note=q('small');
+      preview.setAttribute('aria-label','Prévia do cenário');
+      q('.floor-preview').replaceChildren(preview);
       const apply=dialog.element.querySelector('[data-action="apply"]');
       const cache=new Map();
       const image=path=>{

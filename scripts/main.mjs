@@ -21,13 +21,13 @@ import { wrap, missing } from './core/patches.mjs';
 import { quiet } from './core/log.mjs';
 
 Hooks.once('init', () => {
-  Explore.registerSettings();
-  Interlude.registerSettings();
   registerSettings(() => {
     Stage.refresh();
     updateFoeIdle();
     if (game.ready && game.user?.isGM) shareGmPersonal();
   });
+  Explore.registerSettings();
+  Interlude.registerSettings();
   // clique direito no ator (barra lateral): escolher a arte do busto e do cut-in
   for (const hook of ['getActorContextOptions', 'getActorDirectoryEntryContext']) {
     Hooks.on(hook, (_app, options) => {
@@ -65,6 +65,13 @@ Hooks.once('ready', () => {
   if (game.system.id !== 'projectfu') {
     ui.notifications.warn('Otherside — Combate JRPG funciona só com o sistema Fabula Ultima (projectfu).');
     return;
+  }
+  if (isActiveGM() && !setting('layoutMigrated')) {
+    const migrate = async () => {
+      if (setting('combatLayout') === 'horizon') await game.settings.set(MODULE_ID,'tableLayout','horizon');
+      await game.settings.set(MODULE_ID,'layoutMigrated',true);
+    };
+    migrate().catch(err => console.warn('OtherSide | Migração da HUD',err));
   }
   patchTargets();
   quietTokenlessErrors();

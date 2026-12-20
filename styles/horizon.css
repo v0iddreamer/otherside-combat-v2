@@ -34,8 +34,6 @@
       left:auto!important;right:335px;bottom:30px!important;top:auto;max-height:56%;width:420px;
       transform:none;overflow:auto;scrollbar-width:thin;background:var(--hz-glass)!important;backdrop-filter:blur(8px)
     }
-    & .osc-grp:has(:is(.osc-sub,.osc-pick):not([hidden])) .osc-fan,
-    &:has(+ .osc-detail[data-owner="hero"]:not([hidden])) :is(.osc-fan,.osc-sub) {visibility:hidden}
     & .osc-cards {
       inset:18px 10px auto auto;display:flex;flex-flow:column nowrap;align-items:flex-end;
       width:322px;max-height:calc(100% - 424px);overflow:auto;gap:5px;padding:6px;
@@ -91,15 +89,57 @@
   &.is-crisis .osc-card-head {color:#ffb6ae}
   &.is-ko .osc-card-in {opacity:.66}
 }
-/* O painel da criatura ocupa o canto do retrato quando o chat estreita o palco. */
-#osc-root[data-horizon="1"][data-mode="combat"][data-hz-compact="1"]:has(.osc-gm:not([hidden])) {
-  & #osc-stage .osc-cards {max-height:calc(48% - 34px)}
+
+#osc-root[data-horizon="1"][data-mode="combat"] {
   & .osc-z3 {
-    top:calc(48vh + var(--hz-top) * .52);bottom:auto;right:calc(var(--hz-right) + 10px);
-    max-height:calc(52vh - var(--hz-top) * .52 - 12px);
-    width:clamp(215px,calc(318 * var(--hz-unit)),280px);overscroll-behavior:contain;
+    left:var(--hz-left);right:auto;top:var(--hz-roster-bottom);
+    width:clamp(225px,calc(385 * var(--hz-unit)),320px);
+    max-height:calc(100vh - var(--hz-roster-bottom) - 12px);
+    overflow-x:hidden;overscroll-behavior:contain;gap:5px;padding:6px;
+    border-left:2px solid #b79aff99;
+    & > * {flex:none;min-width:0}
+    & .osc-z3-head {margin:0!important;gap:8px;font:20px/1 var(--f-px);padding:4px 8px!important}
+    & .osc-seal {background:transparent;color:#dbcfff;font:16px var(--f-px);padding:0}
+    & .osc-z3-fold {min-width:22px;padding:0}
+    & .osc-gm-in {padding:4px}
+    & :is(.osc-sb,.osc-grow) {min-height:30px;padding:4px 9px;white-space:normal;overflow-wrap:anywhere;font:18px/1.12 var(--f-px)}
+    &[data-collapsed="1"]:not(:has(.osc-gm:not([hidden]))) {width:195px;overflow:hidden}
   }
-  & .osc-z3 .osc-grow {min-height:28px;font-size:18px;padding:3px 8px}
-  & .osc-z3 .osc-gm {padding:2px}
-  & .osc-z3-bar {flex-shrink:0}
+  & :is(.osc-z3 .osc-z3-head,.osc-detail .osc-info-head,.osc-ap .osc-ap-head,#osc-stage .osc-sub-head) {
+    background:linear-gradient(95deg,#9877fd38,transparent)!important;
+    border-bottom:1px solid #d9ccff42;color:white;letter-spacing:1px;
+  }
+  & :is(.osc-z3,.osc-detail,.osc-ap) button:not(:hover,:focus-visible,.is-end,.is-main,:disabled) {
+    background:linear-gradient(95deg,#968dce26,transparent);border:0;border-left:2px solid #ad99ee99;border-radius:0;color:#faf7ff
+  }
+  & .osc-desc-txt {display:none!important}
+  & .osc-desc {min-height:0;padding-block:5px}
+  & #osc-stage :is(.osc-sub,.osc-pick):not([hidden]) {
+    bottom:var(--hz-fan)!important;max-height:calc(100% - var(--hz-fan) - 86px);
+    width:370px;overflow-x:hidden;translate:none;border:0;border-left:2px solid var(--accent)
+  }
+  &:has(.osc-detail[data-owner="hero"]:not([hidden])) #osc-stage .osc-sub {visibility:hidden}
+  & .osc-detail[data-owner="hero"]:not([hidden]) {
+    bottom:var(--hz-above);max-height:calc(100vh - var(--hz-above) - var(--hz-top) - 65px);width:min(350px,32vw)
+  }
+  & .osc-detail[data-owner="gm"]:not([hidden]) {
+    left:calc(var(--hz-left) + clamp(225px,385 * var(--hz-unit),320px) + 10px);
+    top:var(--hz-roster-bottom);bottom:auto;width:min(320px,32vw);
+    max-height:calc(100vh - var(--hz-roster-bottom) - 12px);overflow:auto
+  }
+  &:has(.osc-gm:not([hidden])) .osc-ap {left:calc(var(--hz-left) + 335px)}
+}
+
+/* O editor é um DialogV2 fora da raiz da HUD. */
+.application:has(.osc-surface) {
+  & .window-content {background:linear-gradient(105deg,#08071df5,#100b26e6);color:#f1eeff}
+  & .osc-surface {font:500 15px/1.15 'OSC Chakra',sans-serif;grid-template-columns:minmax(0,1fr)}
+  & .osc-surface :is(button,select), & footer button {
+    background:linear-gradient(100deg,#ab92ef25,#12132a66);color:#f8f6ff;
+    border:0;border-left:2px solid #b99bff;border-radius:0
+  }
+  & button:disabled {opacity:.5}
+  & .osc-surface canvas {position:static}
+  & .osc-surface output {color:#82e7ff}
+  & .osc-surface small {color:#dcd0ef}
 }

@@ -28,17 +28,18 @@ async function run(){
     await page.evaluate(async()=>{
       const {BattleBg,pickBattleBg}=await import('/scripts/battle-bg.mjs');
       const flags={};
-      const scene={id:'a',name:'Campo',width:1920,height:1080,background:{src:'/styles/arena.png'},
+      const scene={id:'a',name:'Campo',width:1920,height:1080,background:{src:'styles/arena.png'},
         getFlag:(_,k)=>flags[k],update:async changes=>{for(const [k,v] of Object.entries(changes))flags[k.split('.').pop()]=v}};
       const mesh={texture:'original',width:640,height:360};
       window.canvas={ready:true,scene,primary:{background:mesh},dimensions:{sceneRect:{width:640,height:360}}};
       window.game={user:{isGM:true},combat:{scene,started:true}};
       window.ui={notifications:{info(){},warn:console.warn}};
       window.PIXI={Texture:{from:surface=>({surface,destroy(){this.disposed=true;}})}};
-      window.foundry={canvas:{loadTexture:async path=>({path})},applications:{api:{DialogV2:{wait:opts=>{
+      window.foundry={utils:{getRoute:path=>'/'+path},canvas:{loadTexture:async path=>({path})},applications:{api:{DialogV2:{wait:opts=>{
         const element=document.querySelector('main');
         element.innerHTML=opts.content+'<button data-action="apply">Aplicar</button>';
-        opts.render(null,{element});
+        element.querySelector('canvas')?.remove();
+        opts.render({target:{element}});
         return new Promise(resolve=>{window.finish=apply=>resolve(apply&&opts.buttons[0].callback());});
       }}}}};
       window.FilePicker=class{constructor(o){this.opts=o;}render(){this.opts.callback('/styles/camp.png');}};

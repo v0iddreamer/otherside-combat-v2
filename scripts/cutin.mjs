@@ -359,7 +359,7 @@ export class CutIn {
     }) : Promise.resolve();
     return ready.then(
       () => {
-        if (img?.dataset.frame) fitArt(img, { manualOnly: true }); // ajuste manual do retrato vale no cut-in
+        if (img && kind === 'hero') return Promise.race([fitArt(img, { fill: .99, maxW: 2.4 }), new Promise(resolve => setTimeout(resolve, 250))]);
       }).then(
       () =>
         new Promise((resolve) => {

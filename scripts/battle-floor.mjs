@@ -17,11 +17,13 @@ export function floorOptions(raw={}) {
 }
 export function loadStill(src){
   return new Promise((resolve,reject)=>{
-    const img=new Image();
+    const img=document.createElement('img');
+    img.loading='eager';
+    const timer=setTimeout(()=>reject(Error('Tempo esgotado. Selecione novamente a imagem do cenário.')),15000);
     img.crossOrigin='anonymous';
-    img.onload=()=>resolve(img);
-    img.onerror=()=>reject(Error('Não foi possível abrir a imagem. Confira o caminho e o acesso pelo Foundry.'));
-    img.src=route(src);
+    img.onload=()=>{clearTimeout(timer);resolve(img);};
+    img.onerror=()=>{clearTimeout(timer);reject(Error('Não foi possível abrir a imagem. Confira o caminho e o acesso pelo Foundry.'));};
+    try { img.src=route(src); } catch { img.src=src; }
   });
 }
 

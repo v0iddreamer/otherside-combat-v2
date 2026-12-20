@@ -62,7 +62,7 @@ export const Explore = {
 
   registerSettings() {
     game.settings.register(MODULE_ID, 'exploreOn', {
-      name: 'Modo Exploração (mapa de região)',
+      name: 'Exploração · Mapa de região',
       hint: 'Liga a névoa, o voto do caminho, o marcador de dia e período e o teste de Viagem nas cenas marcadas como mapa de região (clique direito na cena).',
       scope: 'world', config: true, type: Boolean, default: true, onChange: () => this.refresh(true),
     });

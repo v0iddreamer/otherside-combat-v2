@@ -201,6 +201,17 @@ export class Stage {
         }
       };
       watch();
+      // O chat flutuante do v14 não altera a largura da barra lateral.
+      const chatSelector = '#chat-notifications, .chat-notifications, #chat-popout, #chat-log';
+      const chatObserver = new MutationObserver(records => {
+        if (this.root.dataset.horizon !== '1') return;
+        if (records.some(r => r.target.closest(chatSelector) ||
+          [...r.addedNodes,...r.removedNodes].some(n=>n.matches?.(chatSelector)))) this.refresh();
+      });
+      chatObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+      document.addEventListener('transitionend',ev=>{
+        if(ev.target.closest?.(chatSelector+', #sidebar')) this.refresh();
+      });
       Hooks.on('renderSidebar', watch);
       Hooks.on('canvasReady', watch);
     } catch (err) {
@@ -251,6 +262,16 @@ export class Stage {
     for (const el of list) el.style.translate = '';
     const s = this.scale || 1;
     const stage = e.stage.getBoundingClientRect();
+    if(this.root.dataset.horizon==='1'){
+      const style=this.root.style;
+      const roster=e.banner.getBoundingClientRect();
+      style.setProperty('--hz-roster-bottom',Math.max(stage.top+18,roster.bottom+9)+'px');
+      style.setProperty('--hz-left',stage.left+16*s+'px');
+      const fanTop=e.fan.getBoundingClientRect().top;
+      style.setProperty('--hz-fan',Math.ceil((stage.bottom-fanTop)/s)+14+'px');
+      style.setProperty('--hz-above',Math.ceil(window.innerHeight-fanTop)+10+'px');
+      return;
+    }
     const placed = [];
     // o que já ocupa espaço fixo: retrato da vez e retratos na mira
     for (const el of [e.bust, e.def]) {
@@ -308,6 +329,13 @@ export class Stage {
     let right = vw;
     const side = rect('#sidebar');
     if (side && side.left > vw * 0.4) right = Math.min(right, side.left - 6);
+    if(this.root.dataset.horizon==='1'){
+      for (const el of document.querySelectorAll('#chat-notifications .message, .chat-notifications .message, #chat-popout, #chat-log .message, #chat-notifications .chat-message')) {
+        const r=el.getBoundingClientRect();
+        if (r.width>100 && r.left>vw*.45 && r.left<vw && r.bottom>0 && r.top<vh && el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false)
+          right=Math.min(right,r.left-10);
+      }
+    }
     // A navegação de cenas do v13/v14 é uma coluna que pode ocupar a altura toda da tela
     // (só a primeira linha aparece). Usamos a linha visível, nunca a caixa inteira,
     // e o palco nunca começa abaixo de 12% da altura.
@@ -379,7 +407,7 @@ export class Stage {
 
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
-    this.root.dataset.horizon = combat && enabled && setting('combatLayout') === 'horizon' ? '1' : '0';
+    this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
     if (this.root.dataset.horizon === '1' && this.layoutMode) {
       this.layoutMode = false;
       this.root.classList.remove('is-layout');
@@ -2162,7 +2190,7 @@ export class Stage {
     this.#set(el, `${header}<div class="osc-desc">${this.#descHtml(x)}</div>
       <footer><button type="button" data-act="dismissAction">Voltar</button>
       <button type="button" data-act="executeAction">${['none','self'].includes(x.target?.rule ?? 'none') ? 'Usar' : 'Escolher alvos'} ▶</button></footer>`);
-    if (!p.gm && this.root.dataset.horizon === '1') {
+    if (this.root.dataset.horizon === '1') {
       el.style.removeProperty('top');
       el.style.removeProperty('left');
       el.style.removeProperty('width');
