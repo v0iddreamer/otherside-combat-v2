@@ -1757,3 +1757,12 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 #osc-stage .osc-trow.is-ally { grid-template-columns: 18px 1fr auto; }
 .osc-target-options summary { cursor: pointer; padding: 5px 8px; font: 16px var(--f-px); text-transform: uppercase; color: var(--muted); }
 .osc-target-options summary:is(:hover,:focus-visible) { color: var(--ink); background: #ffffff12; }
+
+.osc-surface {display:grid;gap:9px;max-height:69vh;overflow:auto;padding:4px 8px;scrollbar-width:thin}
+.osc-surface [hidden] {display:none!important}
+.osc-surface canvas {display:block;width:100%;height:auto;max-height:32vh;object-fit:contain;background:#100d19;border-bottom:2px solid #ae8bff}
+.osc-surface label,.osc-surface .floor-path {display:flex;align-items:center;gap:10px;min-height:32px}
+.osc-surface .floor-path span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.osc-surface .floor-path button {flex:none;width:auto}
+.osc-surface select,.osc-surface input[type=range] {flex:1;margin-left:auto;max-width:58%;accent-color:#af90ff}
+.osc-surface output {font-variant-numeric:tabular-nums;min-width:44px;text-align:right}

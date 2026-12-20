@@ -58,17 +58,22 @@ export async function clearArena(scene) {
   if (ids.length) await scene.deleteEmbeddedDocuments('Token', ids);
 }
 
-export function formation(rect, index, count, size, token = {}, footprint = size) {
-  const columns = Math.round(Math.sqrt(count * 1.4));
+export function formation(rect, index, count, size, token = {}, footprint = size, floor = null) {
+  const grounded = floor && floor.mode!=='off';
+  const depth = grounded ? rect.height*floor.height/100 : 0;
+  const columns = grounded ? Math.max(Math.round(Math.sqrt(count*1.4)),Math.min(count, Math.floor(rect.width*.64/(footprint*1.08)))) : Math.round(Math.sqrt(count * 1.4));
   const cols = Math.min(count,columns);
   const rows = Math.ceil(count / cols);
   const row = Math.floor(index / cols);
   const inRow = Math.min(cols,count - row * cols);
-  const dx = Math.min(Math.max(footprint * 1.24,size * 2), rect.width * .53 / cols);
+  const dx = Math.min(Math.max(footprint * 1.24,size * 2), rect.width * (grounded ? .64 : .53) / cols);
   const dy = Math.min(Math.max(footprint * 1.1,size * 1.8), rect.height * .56 / rows);
+  // A referência da formação é a base do token, mesmo com alturas diferentes.
+  const feet=rect.y+rect.height-depth*(rows===1 ? .48 : .65-.46*row/(rows-1));
+  const tokenH=size*(token.height||1);
   return {
-    x: Math.round(rect.x + rect.width * .51 + (index % cols - (inRow - 1) / 2) * dx - size * (token.width || 1) / 2),
-    y: Math.round(rect.y + rect.height * .49 + (row - (rows - 1) / 2) * dy - size * (token.height || 1) / 2),
+    x: Math.round(rect.x + rect.width * (grounded ? .46 : .51) + (index % cols - (inRow - 1) / 2) * dx - size * (token.width || 1) / 2),
+    y: grounded ? Math.round(Math.max(rect.y, feet-tokenH)) : Math.round(rect.y + rect.height * .49 + (row - (rows - 1) / 2) * dy - size * (token.height || 1) / 2),
   };
 }
 

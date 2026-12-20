@@ -2,14 +2,21 @@
  * Fundo de batalha: uma imagem (ou vídeo) por cena que substitui o fundo do mapa só durante o combate.
  * Nada é gravado na cena além da escolha (flag); ao fim do combate o fundo original volta.
  */
+import { floorOptions, surfaces, loadStill, composeFloor, paintFloor } from './battle-floor.mjs';
 import { MODULE_ID, route, warn } from './util.mjs';
 import { quiet } from './core/log.mjs';
 
 const FLAG = 'battleBg';
+const FLOOR = 'battleFloor';
+const sceneImage = scene => scene.background?.src || scene.img || scene.levels?.get?.(scene.initialLevel)?.background?.src || scene.levels?.contents?.[0]?.background?.src || '';
+const videoPath = path => /\.(webm|mp4|m4v|ogv|mov)(?:[?#]|$)/i.test(path);
+const save = (scene,src,floor) => scene.update({
+  [`flags.${MODULE_ID}.${FLAG}`]:src, [`flags.${MODULE_ID}.${FLOOR}`]:floor
+});
 
 export class BattleBg {
   static #state = null; // { mesh, texture, w, h, added }
-  static #warned = false;
+  static #revision = 0;
 
   static init() {
     const again = () => setTimeout(() => this.sync(), 50);
@@ -17,7 +24,7 @@ export class BattleBg {
     Hooks.on('updateCombat', again);
     Hooks.on('deleteCombat', again);
     Hooks.on('createCombat', again);
-    Hooks.on('canvasTearDown', () => (this.#state = null));
+    Hooks.on('canvasTearDown', () => { this.#revision++; this.#restore(); });
     Hooks.on('updateScene', (scene, changes) => {
       if (scene.id === canvas?.scene?.id && foundry.utils.hasProperty(changes, `flags.${MODULE_ID}`)) again();
     });
@@ -44,8 +51,8 @@ export class BattleBg {
       {
         label: 'Remover fundo de batalha',
         icon: '<i class="fa-solid fa-image-slash"></i>',
-        visible: (li) => game.user.isGM && !!sceneOf(li)?.getFlag(MODULE_ID, FLAG),
-        callback: (li) => sceneOf(li)?.unsetFlag(MODULE_ID, FLAG),
+        visible: (li) => game.user.isGM && !!sceneOf(li) && (!!battleBgOf(sceneOf(li)) || floorOptions(sceneOf(li).getFlag(MODULE_ID,FLOOR)).mode!=='off'),
+        callback: (li) => save(sceneOf(li),'',floorOptions()),
       },
     );
   }
@@ -53,21 +60,34 @@ export class BattleBg {
   /** Deve estar ligado agora? (combate iniciado nesta cena e a cena tem fundo de batalha) */
   static #wanted() {
     const scene = canvas?.scene;
-    const src = scene?.getFlag(MODULE_ID, FLAG);
+    if (!scene) return null;
+    const floor=floorOptions(scene.getFlag(MODULE_ID,FLOOR));
+    const src=battleBgOf(scene) || (floor.mode!=='off' && sceneImage(scene));
     const c = game.combat;
     if (!src || !c?.started || (c.scene && c.scene.id !== scene.id)) return null;
-    return src;
+    return {src,floor,scene};
   }
 
   static async sync() {
     if (!canvas?.ready) return;
-    const src = this.#wanted();
-    if (!src) return this.#restore();
-    if (this.#state?.src === src) return;
+    const revision=++this.#revision;
+    const desired=this.#wanted();
+    if(!desired) return this.#restore();
+    const {src,floor,scene}=desired;
+    const id=JSON.stringify([scene.id,src,floor]);
+    const r=canvas.dimensions?.sceneRect ?? canvas.dimensions;
+    if(this.#state?.id===id && !this.#state.mesh.destroyed) return;
     this.#restore();
+    let owned;
     try {
       const load = foundry.canvas?.loadTexture ?? globalThis.loadTexture;
-      const tex = await load(route(src));
+      let tex;
+      if(floor.mode!=='off' && !videoPath(src)){
+        const surface=await composeFloor(src,floor,r);
+        if(revision!==this.#revision || canvas.scene!==scene || !this.#wanted()) return;
+        tex=owned=PIXI.Texture.from(surface);
+      } else tex=await load(route(src));
+      if(revision!==this.#revision || canvas.scene!==scene || !this.#wanted()) return;
       if (!tex) throw new Error('textura não carregou');
       const video = tex.baseTexture?.resource?.source ?? tex.source?.resource;
       if (video instanceof HTMLVideoElement) {
@@ -76,9 +96,9 @@ export class BattleBg {
         video.play?.().catch(() => {});
       }
       const mesh = this.#findMesh();
-      const r = canvas.dimensions?.sceneRect ?? canvas.dimensions;
+
       if (mesh) {
-        this.#state = { src, mesh, texture: mesh.texture, w: mesh.width, h: mesh.height, added: false };
+        this.#state = { id, owned, mesh, texture: mesh.texture, w: mesh.width, h: mesh.height, added: false };
         mesh.texture = tex;
         mesh.width = this.#state.w || r.width;
         mesh.height = this.#state.h || r.height;
@@ -92,14 +112,14 @@ export class BattleBg {
         sprite.zIndex = -1e9;
         const parent = canvas.primary ?? canvas.stage;
         parent.addChildAt(sprite, 0);
-        this.#state = { src, mesh: sprite, added: true };
+        this.#state = { id, owned, mesh: sprite, added: true };
       }
     } catch (err) {
+      if (revision!==this.#revision) return;
+      if(this.#state) this.#restore();
+      else owned?.destroy(true);
       warn('fundo de batalha', err);
-      if (game.user.isGM && !this.#warned) {
-        this.#warned = true;
-        ui.notifications.warn('Otherside: não consegui trocar o fundo de batalha nesta versão do Foundry. Veja o console (F12) e me mande o erro.');
-      }
+      if(game.user.isGM) ui.notifications.warn('Não foi possível aplicar o cenário. Confira o fundo e a textura do chão.');
     }
   }
 
@@ -137,23 +157,106 @@ export class BattleBg {
       }
     } catch (err) {
       quiet('battle-bg: canvas já foi desmontado', err);
+    } finally {
+      s.owned?.destroy(true);
     }
   }
 }
 
-/** Escolher o fundo de batalha de uma cena (imagem ou vídeo). */
-export function pickBattleBg(scene) {
+export const battleBgOf = scene => scene?.getFlag(MODULE_ID, FLAG) ?? '';
+
+export async function pickBattleBg(scene) {
   if (!game.user.isGM || !scene) return;
-  const FP = foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
-  new FP({
-    type: 'imagevideo',
-    current: scene.getFlag(MODULE_ID, FLAG) ?? '',
-    callback: async (path) => {
-      await scene.setFlag(MODULE_ID, FLAG, path);
-      ui.notifications.info(`Fundo de batalha de "${scene.name}" definido. Ele aparece quando o combate começa.`);
-    },
-  }).render(true);
+  let src=battleBgOf(scene);
+  const floor=floorOptions(scene.getFlag(MODULE_ID,FLOOR));
+  const ranges=[
+    ['height','Altura do chão',15,58],['perspective','Perspectiva',0,100],
+    ['sample','Faixa inferior da imagem',2,30],['repeat','Repetições da textura',1,10],
+    ['fade','Transição',0,60],['shade','Escurecimento',0,70]
+  ];
+  const content=`<section class="osc-surface">
+    <canvas width="640" height="360" aria-label="Prévia do cenário"></canvas>
+    <small role="status"></small>
+    <div class="floor-path"><button type="button" data-file="src">Escolher fundo</button><span data-src></span>
+      <button type="button" data-original>Usar cena</button></div>
+    <label>Superfície<select name="mode">${Object.entries(surfaces).map(([id,label])=>`<option value="${id}" ${floor.mode===id?'selected':''}>${label}</option>`).join('')}</select></label>
+    <div class="floor-path" data-tile><button type="button" data-file="tile">Escolher textura</button><span></span></div>
+    <div data-adjust>
+    ${ranges.map(([id,label,min,max])=>`<label data-row="${id}">${label}<input type="range" name="${id}" min="${min}" max="${max}" value="${floor[id]}"><output></output></label>`).join('')}
+    <label data-tint><input type="checkbox" name="tint" ${floor.tint?'checked':''}> Harmonizar com as cores do cenário</label>
+    </div></section>`;
+  let ready=false,rev=0;
+  const result=await foundry.applications.api.DialogV2.wait({
+    window:{title:'Cenário de batalha · '+scene.name},position:{width:580},content,
+    buttons:[{action:'apply',label:'Aplicar',callback:()=>ready},{action:'cancel',label:'Cancelar',callback:()=>false}],
+    rejectClose:false,
+    render:(_event,dialog)=>{
+      dialog ??= _event.target;
+      const root=dialog.element.querySelector('.osc-surface');
+      const q=sel=>root.querySelector(sel);
+      const preview=q('canvas'),note=q('small');
+      const apply=dialog.element.querySelector('[data-action="apply"]');
+      const cache=new Map();
+      const image=path=>{
+        if(!cache.has(path)) cache.set(path,loadStill(path).catch(err=>{cache.delete(path);throw err;}));
+        return cache.get(path);
+      };
+      const flag=ok=>{ready=ok;if(apply)apply.disabled=!ok;};
+      const draw=async()=>{
+        const version=++rev;
+        flag(false);
+        const path=src||sceneImage(scene),auto=floor.mode==='auto',off=floor.mode==='off';
+        q('[data-src]').textContent=src?src.split('/').pop():'Fundo da cena';
+        q('[data-tile] span').textContent=floor.tile.split('/').pop()||'Selecione uma imagem';
+        q('[data-tile]').hidden=floor.mode!=='custom';
+        q('[data-adjust]').hidden=off;
+        q('[data-tint]').hidden=auto;
+        for(const [id] of ranges){
+          const row=q('[data-row="'+id+'"]');
+          row.hidden=id==='repeat'?auto:id==='sample'?!auto:false;
+          row.querySelector('output').textContent=floor[id]+(id==='repeat'?'×':'%');
+        }
+        note.textContent='Carregando…';
+        preview.hidden=true;
+        if(!path||videoPath(path)){
+          note.textContent=off?(path?'Vídeo original durante o combate.':'A cena manterá o fundo original.'):'Escolha uma imagem estática para usar o chão.';
+          return flag(off);
+        }
+        try{
+          const bg=await image(path);
+          if(version!==rev)return;
+          if(floor.mode==='custom'&&!floor.tile)throw Error('Escolha uma textura para o chão.');
+          const tile=floor.mode==='custom'?await image(floor.tile):null;
+          if(version!==rev)return;
+          const ratio=(scene.width||bg.width)/(scene.height||bg.height);
+          preview.width=Math.min(640,Math.round(380*ratio));
+          preview.height=Math.round(preview.width/ratio);
+          paintFloor(preview,bg,floor,tile);
+          preview.hidden=false;
+          note.textContent=off?'Apenas durante o combate.':'Novos encontros usam o chão. Tokens já posicionados permanecem no lugar.';
+          flag(true);
+        } catch(err){if(version===rev)note.textContent=err.message;}
+      };
+      root.addEventListener('input',e=>{
+        const el=e.target;
+        if(!Object.hasOwn(floor,el.name))return;
+        floor[el.name]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;
+        draw();
+      });
+      q('[data-original]').onclick=()=>{src='';draw();};
+      for(const button of root.querySelectorAll('[data-file]')) button.onclick=()=>{
+        const tile=button.dataset.file==='tile';
+        const FP=foundry.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+        new FP({type:tile?'image':'imagevideo',current:tile?floor.tile:src,callback:path=>{
+          if(tile)floor.tile=path;
+          else src=path;
+          draw();
+        }}).render(true);
+      };
+      draw();
+    }
+  });
+  if(result!==true || !ready) return;
+  await save(scene,src,floorOptions(floor));
+  ui.notifications.info('Cenário de batalha salvo para '+scene.name+'.');
 }
-
-export const battleBgOf = (scene) => scene?.getFlag(MODULE_ID, FLAG) ?? '';
-

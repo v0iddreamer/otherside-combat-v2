@@ -82,3 +82,18 @@ test('formação 2 por 2 acomoda quatro inimigos grandes', () => {
   assert.equal(points[0].y, points[1].y);
   assert.ok(points[1].x-points[0].x >= 200 && points[2].y-points[0].y >= 200);
 });
+
+test('Piso de batalha ancora os pés na área útil, respeitando tamanhos e margens da cena',()=>{
+  const r={x:300,y:200,width:2000,height:1125};
+  for(const height of [15,34,58]) for(const n of [1,4,8]){
+    const feet=Array.from({length:n},(_,i)=>{
+      const token={width:2,height:i%2+1};
+      const {x,y}=formation(r,i,n,100,token,200,{mode:'auto',height});
+      assert.ok(x>=r.x && x+200<=r.x+r.width);
+      return y+token.height*100;
+    });
+    assert.ok(feet.every(y=>y>=r.y+r.height*(1-height/100)&&y<=r.y+r.height));
+    if(n>1) assert.equal(feet[0],feet[1]);
+  }
+  assert.deepEqual(formation(r,0,2,100,{},100,{mode:'off'}),formation(r,0,2,100));
+});

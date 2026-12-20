@@ -14,6 +14,7 @@ import { buffs, ingredients } from './features/interlude/camp.mjs';
 import { Shell } from './features/shell/shell.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelStep, travelIdea } from './explore-travel.mjs';
+import { floorOptions } from './battle-floor.mjs';
 import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { Encounters, DUNGEON } from './features/encounters/encounter.mjs';
@@ -1293,8 +1294,9 @@ export const Explore = {
     }
     if (ct.generated && !actors.length) throw Error('Não foi possível carregar os inimigos.');
     const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
+    const floor=floorOptions(scene.getFlag(MODULE_ID,'battleFloor'));
     const docs = await Promise.all(actors.map(async (actor, i) => {
-      const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint);
+      const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint, floor);
       const doc = await actor.getTokenDocument({ ...pos, hidden: false });
       const data = doc.toObject();
       if (ct.generated) data.actorLink = false;
