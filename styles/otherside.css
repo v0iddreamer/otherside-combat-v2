@@ -1766,3 +1766,6 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 .osc-surface .floor-path button {flex:none;width:auto}
 .osc-surface select,.osc-surface input[type=range] {flex:1;margin-left:auto;max-width:58%;accent-color:#af90ff}
 .osc-surface output {font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+
+.osc-exp-form label.osc-xpool-row[hidden] { display: none !important; }
+.osc-xpool > b { display: block; padding: 6px 0; color: var(--osc-accent, #bef); }

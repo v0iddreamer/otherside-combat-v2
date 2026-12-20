@@ -991,14 +991,14 @@ export const Explore = {
     let out = '';
     if (this.dgx.te) out += TravelEvents.html(this.dgx.te, heroes, this._teTables ?? []);
     if (r.kind === 'combate' || (r.kind === 'foco' && dg.focus.kind === 'antagonista')) {
-      out += this.dgx.enc ? Encounters.html(this.dgx.enc, 'Masmorra') : '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">GERAR COMBATE DA MASMORRA</button></div>';
+      out += this.dgx.enc ? Encounters.html(this.dgx.enc, TERRAINS[this.dgx.enc.place]?.label ?? 'Masmorra') : '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">GERAR COMBATE DA MASMORRA</button></div>';
     }
     return out;
   },
   async _dgEnc(opts = {}) {
     const prev = this.dgx.enc;
     const diff = opts.diff ?? prev?.diff;
-    const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes() });
+    const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev });
     this.dgx = { ...this.dgx, enc };
     this.refresh();
   },
@@ -1192,7 +1192,7 @@ export const Explore = {
     const place = opts.place ?? prev?.place ?? (e.ct?.type === 'masmorra' ? DUNGEON : this.terrainOf(e.k));
     const diff = opts.diff ?? prev?.diff;
     clearTimeout(this._autoTimer);
-    const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes() });
+    const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev });
     if (this.event !== e && this.event?.k !== e.k) return;
     this.event = { ...this.event, enc, auto: 0 };
     this.refresh();
@@ -1491,7 +1491,17 @@ export const Explore = {
     }
     if ((a === 'enc-new' || a === 'enc-re') && gm) return this._buildEnc();
     if (a === 'enc-diff' && gm) return this._buildEnc({ diff: b.dataset.v });
-    if (a === 'enc-place' && gm) return this._buildEnc({ place: this.event?.enc?.place === DUNGEON ? this.terrainOf(this.event.k) : DUNGEON });
+    if (a === 'enc-pool' && gm) {
+      const enc=this.event?.enc ?? this.dgx?.enc;
+      if(enc && await Encounters.poolDialog(enc.place,this._places(),this.heroes())===enc.place &&
+          enc===(this.event?.enc ?? this.dgx?.enc)) return this._buildEnc();
+      return;
+    }
+    if (a === 'enc-place' && gm) {
+      const enc=this.event?.enc ?? this.dgx?.enc;
+      const key=this.event?.k ?? this._dgCt()?.k;
+      return this._buildEnc({place:enc?.place===DUNGEON ? this.terrainOf(key) : DUNGEON});
+    }
     if (a === 'enc-go' && gm && !this._launching) {
       this._launching = true;
       try { await this._fightEnc(); }
@@ -1503,7 +1513,7 @@ export const Explore = {
     if (a === 'dg-enter' && gm) return this.enterDungeon(b.dataset.v);
     if (a.startsWith('dg-') && gm) return this._dgAction(a, b);
     if ((a.startsWith('set-') || a.startsWith('npc-')) && gm && this.event?.ct) return this._placeAction(a, b);
-    if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places());
+    if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places(), this.heroes());
     if (a === 'back' && gm) return this.goBack();
   },
 
