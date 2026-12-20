@@ -1,3 +1,4 @@
+import { curtain, preparing } from './staging.mjs';
 import { buffs, ingredients } from './features/interlude/camp.mjs';
 /**
  * 0.23.0 — Modo Exploração: mapa de região com grade hexagonal do Foundry.
@@ -1277,45 +1278,56 @@ export const Explore = {
     const origin = canvas.scene;
     if (scene?.documentName !== 'Scene' || scene.id === origin.id || scene.pack) scene = await stageScene('arena');
     if (scene.id === origin.id) throw Error('Escolha uma arena diferente do mapa.');
-    await clearArena(scene);
-    await enterScene(scene);
-    if (canvas.scene.id !== scene.id) throw Error('A arena não está ativa.');
-    const r = canvas.dimensions.sceneRect;
-    const actors = [];
-    for (const u of ct.actors ?? []) {
-      let a = await fromUuid(u).catch(() => null);
-      if (a?.documentName !== 'Actor') continue;
-      // criatura de compêndio: usa a cópia do mundo (ou importa uma)
-      if (a.pack) {
-        a = game.actors.find((x) => x._stats?.compendiumSource === u || x.flags?.core?.sourceId === u)
-          ?? (await game.actors.importFromCompendium(game.packs.get(a.pack), a.id));
-      }
-      if (a) actors.push(a);
+    const wait=preparing();
+    if(wait) {
+      if(setting('staging')?.scene) throw Error('Já existe um encontro em preparação.');
+      await curtain(scene);
     }
-    if (ct.generated && !actors.length) throw Error('Não foi possível carregar os inimigos.');
-    const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
-    const floor=floorOptions(scene.getFlag(MODULE_ID,'battleFloor'));
-    const docs = await Promise.all(actors.map(async (actor, i) => {
-      const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint, floor);
-      const doc = await actor.getTokenDocument({ ...pos, hidden: false });
-      const data = doc.toObject();
-      if (ct.generated) data.actorLink = false;
-      foundry.utils.setProperty(data, `flags.${MODULE_ID}.spawned`, true);
-      return data;
-    }));
-    const tokens = docs.length ? await scene.createEmbeddedDocuments('Token', docs) : [];
-    if (ct.generated) await fillEncounterHP(tokens);
-    const combat = await Combat.create({ scene: scene.id, active: true,
-      flags: { [MODULE_ID]: { origin: origin.id } } });
-    const list = [
-      ...heroes.map((a) => {
-        const tk = scene.tokens.find((t) => t.actorId === a.id);
-        return tk ? { tokenId: tk.id, sceneId: scene.id, actorId: a.id } : { actorId: a.id };
-      }),
-      ...tokens.map((t) => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actorId })),
-    ];
-    if (list.length) await combat.createEmbeddedDocuments('Combatant', list);
-    await combat.startCombat();
+    try {
+      await clearArena(scene);
+      await enterScene(scene);
+      if (canvas.scene.id !== scene.id) throw Error('A arena não está ativa.');
+      const r = canvas.dimensions.sceneRect;
+      const actors = [];
+      for (const u of ct.actors ?? []) {
+        let a = await fromUuid(u).catch(() => null);
+        if (a?.documentName !== 'Actor') continue;
+        // criatura de compêndio: usa a cópia do mundo (ou importa uma)
+        if (a.pack) {
+          a = game.actors.find((x) => x._stats?.compendiumSource === u || x.flags?.core?.sourceId === u)
+            ?? (await game.actors.importFromCompendium(game.packs.get(a.pack), a.id));
+        }
+        if (a) actors.push(a);
+      }
+      if (ct.generated && !actors.length) throw Error('Não foi possível carregar os inimigos.');
+      const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
+      const floor=floorOptions(scene.getFlag(MODULE_ID,'battleFloor'));
+      if(floor.mode==='off') Object.assign(floor,{mode:'stage',height:40});
+      const docs = await Promise.all(actors.map(async (actor, i) => {
+        const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint, floor);
+        const doc = await actor.getTokenDocument({ ...pos, hidden: false });
+        const data = doc.toObject();
+        if (ct.generated) data.actorLink = false;
+        if(data.texture) data.texture.scaleX=-Math.abs(data.texture.scaleX||1);
+        foundry.utils.setProperty(data, `flags.${MODULE_ID}.spawned`, true);
+        return data;
+      }));
+      const tokens = docs.length ? await scene.createEmbeddedDocuments('Token', docs) : [];
+      if (ct.generated) await fillEncounterHP(tokens);
+      const combat = await Combat.create({ scene: scene.id, active: true,
+        flags: { [MODULE_ID]: { origin: origin.id } } });
+      const list = [
+        ...heroes.map((a) => {
+          const tk = scene.tokens.find((t) => t.actorId === a.id);
+          return tk ? { tokenId: tk.id, sceneId: scene.id, actorId: a.id } : { actorId: a.id };
+        }),
+        ...tokens.map((t) => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actorId })),
+      ];
+      if (list.length) await combat.createEmbeddedDocuments('Combatant', list);
+      await combat.startCombat();
+    } finally {
+      if(wait && !setting('staging')?.combat) await curtain(null);
+    }
   },
   async _afterCombat(combat) {
     if (!isActiveGM()) return;

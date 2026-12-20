@@ -72,6 +72,28 @@ function material(mode){
     if(x+w>512) ctx.fillRect(x-512,y,w,h);
     if(y+h>512) ctx.fillRect(x,y-512,w,h);
   }
+  // Relevo periódico em várias escalas para evitar costuras nas repetições.
+  const data=ctx.getImageData(0,0,512,512);
+  const pixels=data.data;
+  const tau=Math.PI*2/512;
+  for(let y=0;y<512;y++) for(let x=0;x<512;x++){
+    const u=x*tau,v=y*tau;
+    const grain=Math.sin(3*u+Math.cos(4*v))*Math.sin(5*v+Math.sin(2*u)) +
+      .55*Math.cos(11*u+8*v)*Math.sin(12*v-7*u)+.3*Math.sin(37*u+34*v);
+    let light=grain*12+(random()-.5)*14;
+    switch(mode){
+      case 'wood': light+=8*Math.sin(82*v+3*grain+Math.sin(u));break;
+      case 'metal': light+=11*Math.cos(2*u+2*v)+6*Math.sin(204*v);break;
+      case 'stone': light+=grain*7+(random()-.5)*22;break;
+      case 'grass': light+=Math.sin(176*u+grain*9)*12+grain*10;break;
+      case 'water': light+=45*Math.pow(Math.max(0,Math.sin(19*v+2*grain+Math.cos(4*u))),8);break;
+      case 'snow': light+=Math.sin(7*v+grain)*8+(random()>.99?33:0);break;
+      case 'sand': light+=Math.sin(18*v+2*Math.sin(2*u)+grain)*9;break;
+    }
+    const i=4*(y*512+x);
+    for(let channel=0;channel<3;channel++) pixels[i+channel]+=light;
+  }
+  ctx.putImageData(data,0,0);
   tiles.set(mode,tile);
   return tile;
 }
@@ -89,12 +111,8 @@ export function paintFloor(out,bg,o,custom){
   const src=auto?bg:o.mode==='custom'?custom:material(o.mode);
   const cut=auto?src.height*(1-o.sample/100):0;
   const floor=sheet(w,depth),layer=floor.getContext('2d');
-  if(auto){
-    ctx.drawImage(bg,0,0,bg.width,cut,0,0,w,horizon);
-  } else {
-    if(o.mode==="custom") ctx.drawImage(bg,0,bg.height-1,bg.width,1,0,horizon,w,depth);
-    ctx.drawImage(bg,0,0,w,horizon+blend);
-  }
+  // O fundo inteiro mantém sua escala e sua posição. Só o piso é projetado.
+  ctx.drawImage(bg,0,0,w,h);
   const tileWidth=w/o.repeat;
   const pattern=auto?null:layer.createPattern(src,'repeat');
   if(pattern) layer.fillStyle=pattern;
@@ -126,7 +144,7 @@ export function paintFloor(out,bg,o,custom){
   shade.addColorStop(0,'rgba(5,6,15,'+(auto?0:o.shade/200)+')');
   shade.addColorStop(1,'rgba(5,6,15,'+o.shade/100+')');
   layer.fillStyle=shade;layer.fillRect(0,0,w,depth);
-  if(blend && !auto){
+  if(blend){
     const mask=layer.createLinearGradient(0,0,0,blend);
     mask.addColorStop(0,'transparent');mask.addColorStop(1,'black');
     layer.globalCompositeOperation='destination-in';

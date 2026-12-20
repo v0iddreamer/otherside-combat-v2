@@ -174,7 +174,7 @@ export class Stage {
     // clique duplo no card (ou no retrato): abre a ficha do personagem
     root.addEventListener('dblclick', (ev) => {
       const el = ev.target.closest?.('.osc-card[data-id], .osc-bust, .osc-def-p[data-cid]');
-      if (!el) return;
+      if (!el || this.picking || (el.matches('.osc-card') && setting('cardDouble')!=='sheet')) return;
       const combat = FU.activeCombat();
       const cid = el.dataset.id ?? el.dataset.cid ?? (el.classList.contains('osc-bust') ? el.dataset.id : null);
       const c = combat?.combatants.get(cid);
@@ -201,17 +201,6 @@ export class Stage {
         }
       };
       watch();
-      // O chat flutuante do v14 não altera a largura da barra lateral.
-      const chatSelector = '#chat-notifications, .chat-notifications, #chat-popout, #chat-log';
-      const chatObserver = new MutationObserver(records => {
-        if (this.root.dataset.horizon !== '1') return;
-        if (records.some(r => r.target.closest(chatSelector) ||
-          [...r.addedNodes,...r.removedNodes].some(n=>n.matches?.(chatSelector)))) this.refresh();
-      });
-      chatObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
-      document.addEventListener('transitionend',ev=>{
-        if(ev.target.closest?.(chatSelector+', #sidebar')) this.refresh();
-      });
       Hooks.on('renderSidebar', watch);
       Hooks.on('canvasReady', watch);
     } catch (err) {
@@ -329,13 +318,6 @@ export class Stage {
     let right = vw;
     const side = rect('#sidebar');
     if (side && side.left > vw * 0.4) right = Math.min(right, side.left - 6);
-    if(this.root.dataset.horizon==='1'){
-      for (const el of document.querySelectorAll('#chat-notifications .message, .chat-notifications .message, #chat-popout, #chat-log .message, #chat-notifications .chat-message')) {
-        const r=el.getBoundingClientRect();
-        if (r.width>100 && r.left>vw*.45 && r.left<vw && r.bottom>0 && r.top<vh && el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false)
-          right=Math.min(right,r.left-10);
-      }
-    }
     // A navegação de cenas do v13/v14 é uma coluna que pode ocupar a altura toda da tela
     // (só a primeira linha aparece). Usamos a linha visível, nunca a caixa inteira,
     // e o palco nunca começa abaixo de 12% da altura.
@@ -353,8 +335,10 @@ export class Stage {
     const h = Math.max(240, vh - top);
     // tela estreita (ex.: console aberto): em vez de encolher tudo, o palco fica mais estreito (até 950)
     // e os cards passam para duas fileiras
-    const base = Math.min(h / DESIGN_H, Math.max(w / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, w / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
-    const s = this.root.dataset.horizon === '1' ? Math.min(base, h / 1000, w / 1380) : base;
+    // A largura da janela define a escala. Abrir a lateral desloca o grupo.
+    const span = this.root.dataset.horizon === '1' ? vw-left : w;
+    const base = Math.min(h / DESIGN_H, Math.max(span / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, span / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
+    const s = this.root.dataset.horizon === '1' ? Math.min(base, h / 1000, span / 1380) : base;
     this.root.style.setProperty('--hz-clearance', Math.max(58,s*75)+'px');
     this.root.style.setProperty('--hz-unit', s+'px');
     this.root.style.setProperty('--hz-right', (vw-right)+'px');
@@ -920,7 +904,7 @@ export class Stage {
     el.dataset.n = String(n);
     // a entrada deslizando só toca quando a fila muda, não quando chega o resultado
     const lineup = `${foe.id}:${heroes.map((c) => c.id).join(',')}`;
-    el.classList.toggle('is-enter', lineup !== this.#defLineup);
+    el.classList.toggle('is-enter', lineup !== this.#defLineup || (el.classList.contains('is-enter') && !R));
     this.#defLineup = lineup;
     this.#set(el, html);
     fitAll(el, '.osc-def-img');
@@ -1173,7 +1157,7 @@ export class Stage {
         if (t.done) cls.push('is-done');
         if (r.hp.value <= 0 || c.isDefeated) cls.push('is-ko');
         if (crisis) cls.push('is-crisis');
-        if (pick) cls.push('is-pickable');
+        if (pick && !!pick.gm === !!pick.foesFirst) cls.push('is-pickable');
         if (isTarget) cls.push(pick?.draw ? 'is-drawn' : 'is-target');
         if (mine) cls.push('is-mine');
         const pct = (v, m) => (m > 0 ? clamp((v / m) * 100, 0, 100) : 0).toFixed(1);
@@ -1195,7 +1179,7 @@ export class Stage {
         let endb = '';
         if (t.canStart && !pick) {
           glow = '<span class="osc-card-orbit"></span>'; // 0.17.0: luz que corre pela borda (sem traços piscando)
-          tab = `<span class="osc-card-tab${armed ? ' is-armed' : ''}">${armed ? 'AGIR?' : 'DISPONÍVEL'}</span>`;
+          tab = setting('cardDouble')==='sheet' ? `<span class="osc-card-tab" data-act="start" data-id="${c.id}">▶ AGIR</span>` : `<span class="osc-card-tab${armed ? ' is-armed' : ''}">${armed ? 'AGIR?' : 'DISPONÍVEL'}</span>`;
           if (armed) cls.push('is-armed');
         } else if (t.active && t.mine && !pick) {
           endb = `<span class="osc-card-endbtn" data-act="end" data-id="${c.id}">ENCERRAR TURNO</span>`;
@@ -1209,7 +1193,7 @@ export class Stage {
         const flags = [tab, t.done ? '<span class="osc-card-done">JÁ AGIU</span>' : '', mine ? '<span class="osc-card-you">VOCÊ</span>' : '', mark].filter(Boolean).join('');
         const top = `<div class="osc-card-top">${flags ? `<div class="osc-card-flags">${flags}</div>` : ''}${endb ? `<div class="osc-card-endrow">${endb}</div>` : ''}${conds}</div>`;
         const stripe = setting('heroColors') !== false && colorOf(a);
-        return `<button type="button" class="${cls.join(' ')}" ${stripe ? `style="--hero:${stripe}"` : ''} title="Clique direito para personalizar a cor e o retrato" data-act="card"  data-id="${c.id}" data-actor="${a.id}">
+        return `<button type="button" class="${cls.join(' ')}" ${stripe ? `style="--hero:${stripe}"` : ''} title="Shift + clique para abrir a ficha · Clique direito para personalizar" data-act="card"  data-id="${c.id}" data-actor="${a.id}">
           ${glow}${top}${FU.hasGuard(a) ? '<span class="osc-card-shield" aria-hidden="true"></span>' : ''}<div class="osc-band"></div>
           <div class="osc-card-in">
             <div class="osc-card-head${nameSize}" title="${esc(a.name)}">${esc(nm)}</div>
@@ -1384,7 +1368,7 @@ export class Stage {
     const secF = foes ? `<div class="osc-tsec"><div class="osc-tsec-h">INIMIGOS</div>${foes}</div>` : '';
     const scroll = e.pick.querySelector('.osc-tlist')?.scrollTop ?? 0;
     const focused = e.pick.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    const chips = p.foesFirst ? secF + secA : secA + secF;
+    const chips = p.foesFirst ? secF : secA;
     const expanded = e.pick.querySelector('.osc-target-options')?.open;
     const options = compact
       ? `<details class="osc-target-options"${expanded ? ' open' : ''}><summary>Lista de alvos</summary>${chips}</details>`
@@ -1489,8 +1473,9 @@ export class Stage {
       const label = !tags ? '' : on ? `<span class="osc-wlabel is-on">ALVO · ${esc(name)}</span>` : `<span class="osc-wlabel">${esc(name)}${rank ? ` · ${esc(rank)}` : ''}</span>`;
       const size = Math.max(r.w, r.h);
       const turn = c.id === active?.id && setting('glowTurn') !== false;
-      out.push(`<div class="osc-wtok${ko ? ' is-ko' : ''}${on ? ' is-on' : ''}${turn ? ' is-turn' : ''}${p ? ' is-pickable' : ''}" data-tok="${esc(key)}" style="left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;--sz:${size.toFixed(1)}px"
-        ${p && !p.draw ? `data-act="toggle" data-key="${esc(key)}"` : ''}>
+      const pickable=p && !p.draw && !!p.gm !== !!p.foesFirst;
+      out.push(`<div class="osc-wtok${ko ? ' is-ko' : ''}${on ? ' is-on' : ''}${turn ? ' is-turn' : ''}${pickable ? ' is-pickable' : ''}" data-tok="${esc(key)}" style="left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;--sz:${size.toFixed(1)}px"
+        ${pickable ? `data-act="toggle" data-key="${esc(key)}"` : ''}>
         ${ko ? '<span class="osc-ko-label">✕ DERROTADO</span>' : ''}
         ${turn ? '<span class="osc-glitch" ><i></i><i></i><i></i></span>' : ''}
         ${on ? '<span class="osc-reticle"></span>' : ''}
@@ -2036,7 +2021,13 @@ export class Stage {
         case 'use':
           return this.#useHero(combat, b.dataset.key);
         case 'card':
-          if (ev.detail >= 2) return; // segundo clique de um clique duplo: abre a ficha (dblclick)
+          if (ev.shiftKey && !this.picking) {
+            const actor=combat?.combatants.get(b.dataset.id)?.actor;
+            this.armed=null;
+            if(actor?.isOwner || game.user.isGM || actor?.testUserPermission?.(game.user,'OBSERVER')) actor?.sheet?.render(true);
+            return;
+          }
+          if (ev.detail >= 2 && (this.picking || setting('cardDouble')==='sheet')) return;
           return this.#clickCard(combat, b);
         case 'toggle':
           return this.#toggle(b.dataset.key);
@@ -2234,6 +2225,10 @@ export class Stage {
   static #toggle(key) {
     const p = this.picking;
     if (!p || p.draw) return;
+    const target=this.#candidates(FU.activeCombat()).find(x=>this.#targetKey(x.a)===key);
+    if (!target) return;
+    const friendly=p.gm ? !target.hero : target.hero;
+    if (friendly === !!p.foesFirst) return;
     if (p.ids.has(key)) p.ids.delete(key);
     else {
       if (p.max === 1) p.ids.clear();
@@ -2250,6 +2245,7 @@ export class Stage {
     const c = combat?.combatants.get(b.dataset.id);
     if (!c) return;
     if (this.picking && !this.picking.draw) return this.#toggle(this.#targetKey(c.actor));
+    if (setting('cardDouble')==='sheet') return;
     // card com mini retrato = pode agir: o clique inicia o turno
     if (!FU.turnInfo(combat, c).canStart) return;
     if (this.armed && this.armed.id === c.id && this.armed.until > Date.now()) {

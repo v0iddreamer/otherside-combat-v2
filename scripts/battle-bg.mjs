@@ -3,7 +3,7 @@
  * Nada é gravado na cena além da escolha (flag); ao fim do combate o fundo original volta.
  */
 import { floorOptions, surfaces, loadStill, composeFloor, paintFloor } from './battle-floor.mjs';
-import { MODULE_ID, route, warn } from './util.mjs';
+import { MODULE_ID, route, warn, setting } from './util.mjs';
 import { quiet } from './core/log.mjs';
 
 const FLAG = 'battleBg';
@@ -64,7 +64,8 @@ export class BattleBg {
     const floor=floorOptions(scene.getFlag(MODULE_ID,FLOOR));
     const src=battleBgOf(scene) || (floor.mode!=='off' && sceneImage(scene));
     const c = game.combat;
-    if (!src || !c?.started || (c.scene && c.scene.id !== scene.id)) return null;
+    const staging=game.user.isGM && setting('staging')?.scene===scene.id;
+    if (!src || (!c?.started && !staging) || (c?.scene && c.scene.id !== scene.id)) return null;
     return {src,floor,scene};
   }
 
@@ -235,7 +236,7 @@ export async function pickBattleBg(scene) {
           preview.height=Math.round(preview.width/ratio);
           paintFloor(preview,bg,floor,tile);
           preview.hidden=false;
-          note.textContent=off?'Apenas durante o combate.':'Novos encontros usam o chão. Tokens já posicionados permanecem no lugar.';
+          note.textContent=off?'Apenas durante o combate.':'Durante a preparação, o piso realinha as criaturas.';
           flag(true);
         } catch(err){if(version===rev)note.textContent=err.message;}
       };
@@ -261,4 +262,5 @@ export async function pickBattleBg(scene) {
   if(result!==true || !ready) return;
   await save(scene,src,floorOptions(floor));
   ui.notifications.info('Cenário de batalha salvo para '+scene.name+'.');
+  return true;
 }

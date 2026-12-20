@@ -23,6 +23,9 @@ export function registerSettings(onChange) {
   world('tableLayout', 'Interface · HUD de combate', 'O mestre define a organização para todos. O modo Original preserva as posições personalizadas.', String, 'original', {
     choices: { original: 'Original · horizontal', horizon: 'Horizonte · vertical' }
   });
+  client('cardDouble','Interface · Duplo clique no cartão','Shift + clique abre a ficha. Se escolher Ficha, use AGIR para iniciar o turno.',String,'turn',{choices:{turn:'Iniciar turno',sheet:'Abrir ficha'}});
+  world('prepareBattle','Combate · Preparar antes de iniciar','Mantém os jogadores em espera até o mestre liberar a batalha.',Boolean,true);
+  game.settings.register(MODULE_ID,'staging',{scope:'world',config:false,type:Object,default:{},onChange:()=>Hooks.callAll(MODULE_ID+'.staging')});
   world('enabled', 'Interface · Ativar HUD', 'Desligue para voltar ao Foundry puro sem desinstalar.', Boolean, true);
   world('theme', 'Interface · Tema', 'O mestre escolhe o tema da mesa. Cada jogador pode trocar só na tela dele pelo botão 🎨 PERSONALIZAR.', String, 'otherside', { choices: THEMES });
   client('hud2Theme', 'Interface · Estilo da HUD', 'Neon e Azul 0.27 usam o leque de comandos e cores por personagem.', String, 'arcade', {

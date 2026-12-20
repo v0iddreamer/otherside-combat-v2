@@ -79,11 +79,13 @@ async function run() {
    await wait();
    assert.equal(await page.locator('.osc-z3:visible').count(),0);
    await shot('jogador');
+   const beforeChat=await page.locator('.osc-bust').boundingBox();
    await page.evaluate(()=>document.body.insertAdjacentHTML('afterbegin','<section id="chat-notifications" style="position:fixed;right:54px;top:20px;width:300px"><div class="chat-message" style="height:400px">Teste</div></section>'));
    await wait();
    for(const sel of ['.osc-card','.osc-bust']){
      const rect=await page.locator(sel).first().boundingBox();
-     assert.ok(rect.x+rect.width<=page.viewportSize().width-354,sel);
+     assert.ok(rect);assert.equal(await page.locator('#chat-notifications').isVisible(),false);
+     assert.deepEqual(await page.locator('.osc-bust').boundingBox(),beforeChat);
    }
    await page.evaluate(()=>document.querySelector('#chat-notifications').remove());
    await wait();
@@ -97,6 +99,19 @@ async function run() {
    await shot('spell');
    const spell=await page.locator('.osc-sub').boundingBox();
    assert.ok(spell.y+spell.height<(await page.locator('.osc-fan').boundingBox()).y);
+   await click('[data-key="Vortex"]');
+   await click('[data-act="executeAction"]');
+   await wait();
+   assert.equal(await page.locator('.osc-trow.is-ally').count(),0);
+   await page.locator('.osc-card').first().click();
+   await wait();
+   assert.equal(await page.locator('.osc-card.is-target').count(),0);
+   const box=await page.locator('.osc-pick').boundingBox();
+   const confirm=await page.locator('.osc-pick [data-act="confirm"]').boundingBox();
+   assert.ok(confirm.y+confirm.height<=box.y+box.height+1);
+   await shot('attack');
+   await click('.osc-pick [data-act="back"]');
+   await click('[data-cat="spells"]');
    await click('[data-key="Cura"]');
    await wait();
    await shot('detail');
@@ -112,7 +127,11 @@ async function run() {
    await click('.osc-pick [data-act="back"]');
    await wait();
    await click('.osc-z3-fold');
+   const closed=await page.locator('.osc-bust').boundingBox();
    await page.evaluate(()=>{document.querySelector('#sidebar').style.width='310px'});
+   await wait();
+   const opened=await page.locator('.osc-bust').boundingBox();
+   assert.ok(opened.x<closed.x-280 && Math.abs(opened.width-closed.width)<1);
    await page.setViewportSize({width:1366,height:768});
    for(const theme of ['arcade','azul','cartografia','legacy']){
      await page.evaluate(t=>{config.hud2Theme=t;test.Shell.render();test.Stage.refresh()},theme);
@@ -130,6 +149,15 @@ async function run() {
    assert.ok(gm.x<250 && gm.y>=roster.y+roster.height && gm.y+gm.height<=768,JSON.stringify(gm));
    await click('[data-act="gmuse"]');
    await page.waitForSelector('.osc-detail:not([hidden])');
+   await click('[data-act="dismissAction"]');
+   for(const ids of [['0'],['0','1','2','3']]){
+     await page.evaluate(ids=>{test.Stage.lastTargets=new Set(ids);test.Stage.refresh()},ids);
+     await page.waitForTimeout(850);
+     const def=await page.locator('.osc-def').boundingBox();
+     const party=await page.locator('.osc-cards').boundingBox();
+     assert.ok(def && def.x>gm.x+gm.width && def.y>=party.y+party.height && def.x+def.width<=1056,JSON.stringify({gm,def,party}));
+     await shot('def'+ids.length);
+   }
    await page.evaluate(()=>{config.tableLayout='original';test.Stage.refresh()});
    await wait();
    assert.equal(await page.locator('[data-horizon="1"]').count(),0);
@@ -164,7 +192,7 @@ async function run() {
  assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'INIMIGOS');
  await shot('list');
  const scroll=await page.locator('.osc-tlist').evaluate(e=>{e.scrollTop=999;return e.scrollTop});
- assert.ok(scroll>0);
+ assert.equal(await page.locator('.osc-trow.is-ally').count(),0);
  await page.locator('.osc-trow').last().click();
  await page.waitForSelector('.osc-trow.is-on');
  assert.equal(await page.locator('.osc-tlist').evaluate(e=>e.scrollTop),scroll);

@@ -1,3 +1,4 @@
+import { initStaging } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
@@ -102,6 +103,7 @@ Hooks.once('ready', () => {
   setAnchorProvider((actor) => Stage.screenAnchor(actor));
   initAzureBridge();
   BattleBg.init();
+  initStaging();
   initScan();
   initBroadcast();
   shareGmPersonal();
