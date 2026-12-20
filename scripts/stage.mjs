@@ -325,7 +325,13 @@ export class Stage {
     const h = Math.max(240, vh - top);
     // tela estreita (ex.: console aberto): em vez de encolher tudo, o palco fica mais estreito (até 950)
     // e os cards passam para duas fileiras
-    const s = Math.min(h / DESIGN_H, Math.max(w / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, w / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
+    const base = Math.min(h / DESIGN_H, Math.max(w / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, w / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
+    const s = this.root.dataset.horizon === '1' ? Math.min(base, h / 1000, w / 1380) : base;
+    this.root.style.setProperty('--hz-clearance', Math.max(58,s*75)+'px');
+    this.root.style.setProperty('--hz-unit', s+'px');
+    this.root.style.setProperty('--hz-right', (vw-right)+'px');
+    this.root.style.setProperty('--hz-top', top+'px');
+    this.root.dataset.hzCompact = w < 1250 || w / s < 1650 ? '1' : '0';
     this.root.dataset.narrow = w / s < 1180 ? '1' : '0';
     this.scale = s;
     this.offset = { x: left, y: top };
@@ -373,6 +379,11 @@ export class Stage {
 
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
+    this.root.dataset.horizon = combat && enabled && setting('combatLayout') === 'horizon' ? '1' : '0';
+    if (this.root.dataset.horizon === '1' && this.layoutMode) {
+      this.layoutMode = false;
+      this.root.classList.remove('is-layout');
+    }
     const showStage = enabled && (!!combat || game.user.isGM);
     e.stage.hidden = !showStage;
     document.body.classList.toggle('osc-combat', enabled && !!combat);
@@ -623,7 +634,7 @@ export class Stage {
   }
 
   static #renderRoster(el, combat) {
-    const neon = ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
+    const neon = this.root.dataset.horizon === '1' || ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
     const html = neon ? this.#roster(combat) : this.#banner(combat);
     if (el._h === html) return;
     const old = new Map([...el.querySelectorAll('.osc-rank')].map(r => [r.dataset.unit, r]));
@@ -1103,6 +1114,7 @@ export class Stage {
     for (const card of el.children) {
       const prev = old.get(card.dataset.id);
       if (!prev) continue;
+      if (this.root.dataset.horizon === '1' && card.matches('.is-target') && !prev.matches('.is-target')) card.classList.add('hz-locked');
       if (this.root.dataset.glitch === '1' && card.matches('.is-active') && !prev.matches('.is-active')) card.classList.add('signal');
       for (const bar of ['.osc-bar-hp i', '.osc-bar-mp i']) {
         const before = prev.querySelector(bar)?.style.width;
@@ -1780,6 +1792,10 @@ export class Stage {
 
   static #applyLayout() {
     if (!this.els?.grps) return;
+    if (this.root.dataset.horizon === '1') {
+      for (const key of Object.keys(this.els.grps)) this.#put(key, 0, 0);
+      return;
+    }
     for (const key of Object.keys(this.els.grps)) {
       const { dx, dy } = this.#off(key);
       this.#put(key, dx, dy);
@@ -2146,6 +2162,12 @@ export class Stage {
     this.#set(el, `${header}<div class="osc-desc">${this.#descHtml(x)}</div>
       <footer><button type="button" data-act="dismissAction">Voltar</button>
       <button type="button" data-act="executeAction">${['none','self'].includes(x.target?.rule ?? 'none') ? 'Usar' : 'Escolher alvos'} ▶</button></footer>`);
+    if (!p.gm && this.root.dataset.horizon === '1') {
+      el.style.removeProperty('top');
+      el.style.removeProperty('left');
+      el.style.removeProperty('width');
+      return;
+    }
     const r = (p.gm ? this.els.gm.closest('.osc-z3') : this.els.fan).getBoundingClientRect();
     const roster = theme && p.gm && this.els.banner.querySelector('.osc-roster');
     const edge = roster && roster.getBoundingClientRect().right + 12;

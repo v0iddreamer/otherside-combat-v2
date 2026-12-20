@@ -62,6 +62,9 @@ export function registerSettings(onChange) {
   game.settings.register(MODULE_ID, 'layout', { scope: 'client', config: false, type: Object, default: {}, onChange });
   // revisão de arquitetura (17/12): erros tolerados aparecem no console só com isto ligado
   client('debug', 'Modo depuração (só para você)', 'Mostra no console (F12) os erros pequenos que o módulo tolera sem parar. Ligue só quando for mandar um print para correção.', Boolean, false);
+  client('combatLayout', 'Organização do combate', 'Escolha só para sua tela. Horizonte organiza o grupo à direita e mantém as posições do Original salvas.', String, 'original', {
+    choices: { original: 'Original', horizon: 'Horizonte · experimental' }
+  });
   client('hud2Theme', 'Estilo da HUD (só para você)', 'Neon e Azul 0.27 usam o leque de comandos e cores por personagem.', String, 'arcade', {
     choices: { legacy: 'HUD clássica', ...HUD2_THEMES },
   });
