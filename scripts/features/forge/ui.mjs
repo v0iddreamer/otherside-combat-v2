@@ -1,3 +1,4 @@
+import { openRoster } from './roster.mjs';
 import { interpret, importDraft, promptFor } from './oracle.mjs';
 import { MODULE_ID, esc } from '../../util.mjs';
 import { DMG_TYPES_PT as damage, HAZARD_STATUS as status } from '../../fu.mjs';
@@ -176,7 +177,7 @@ export function openForge(enc = {}, original = null) {
     const library = Object.fromEntries(
       game.actors.filter((a) => a.type === 'npc' && a.getFlag(MODULE_ID, 'forge')).map((a) => [a.id, a.name]),
     );
-    return `${src ? '' : oracle()}<div class="osf-grid">${select('library', 'Biblioteca · carregar uma cópia', { '': 'Escolha ou arraste um NPC', ...library })}${button('new', 'Nova criatura')}</div>
+    return `${button('roster', 'Adicionar criaturas salvas ao combate')}${src ? '' : oracle()}<div class="osf-grid">${select('library', 'Biblioteca · carregar uma cópia', { '': 'Escolha ou arraste um NPC', ...library })}${button('new', 'Nova criatura')}</div>
   <small>Arraste um NPC para adaptar. A biblioteca recupera o rascunho original, sem edições posteriores da ficha.</small>
   <div class="osf-grid">${input('name', 'Nome')}${src ? input('level', 'Nível da cópia', 'number') : select('method', 'Método', { quick: 'Bestiário · Rápido', base: 'Livro Básico' })}</div>
   ${
@@ -276,9 +277,11 @@ export function openForge(enc = {}, original = null) {
           '<p>' +
           (missing || 'Revise as afinidades e os efeitos manuais antes de criar.') +
           '</p>' +
+          button('saveAdd', 'Criar e adicionar ao combate') +
           button('save', src ? 'Criar cópia' : 'Criar ficha');
         right.scrollTop = y;
-        right.querySelector('button').disabled = busy || !!missing || (!src && forge(d).errors.length > 0);
+        for (const b of right.querySelectorAll('button[data-forge]'))
+          b.disabled = busy || !!missing || (!src && forge(d).errors.length > 0);
       }
       function reset() {
         d.skills = [];
@@ -405,14 +408,19 @@ export function openForge(enc = {}, original = null) {
           }
           return;
         }
-        if (key === 'save') {
+        if (key === 'roster') {
+          if (await openRoster()) await app.close();
+          return;
+        }
+        if (key === 'save' || key === 'saveAdd') {
           busy = true;
           root.inert = true;
           try {
             if (!src && d.traits.split(',').filter((x) => x.trim()).length !== 4)
               throw Error('Preencha quatro traços separados por vírgulas.');
-            await saveCreature(d, src);
+            const actor = await saveCreature(d, src, key === 'save');
             await app.close();
+            if (key === 'saveAdd') await openRoster(actor);
           } catch (error) {
             ui.notifications.error('Forja · ' + error.message);
           } finally {

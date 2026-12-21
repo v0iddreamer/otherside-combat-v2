@@ -1,3 +1,4 @@
+import { openRoster } from './features/forge/roster.mjs';
 import { initForge } from './features/forge/automation.mjs';
 import { openForge } from './features/forge/ui.mjs';
 import { initStaging } from './staging.mjs';
@@ -41,6 +42,8 @@ Hooks.once('init', () => {
         return id ? game.actors.get(id) : null;
       };
       options.push(
+        { label:'Adicionar ao combate · OtherSide',icon:'<i class="fa-solid fa-plus"></i>',
+          visible:li=>game.user.isGM&&actorOf(li)?.type==='npc',callback:li=>openRoster(actorOf(li)) },
         { label:'Forja de Criaturas · adaptar',icon:'<i class="fa-solid fa-hammer"></i>',
           visible:li=>game.user.isGM&&actorOf(li)?.type==='npc',callback:li=>openForge({},actorOf(li)) },
         {

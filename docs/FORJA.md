@@ -1,6 +1,13 @@
-# Forja de Criaturas · prévia 0.7.19
+# Forja de Criaturas · prévia 0.7.20
 
 Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Ative apenas o módulo de prévia. O mestre abre **Forja** no editor do mapa ou na proposta de encontro, **Forja de Criaturas** durante a preparação da cena ou **Forja de Criaturas · adaptar** no menu de um NPC. O acesso por macro é `game.modules.get("otherside-combat-v2-preview").api.openForge()`.
+
+## Testar uma criatura em combate
+
+1. No menu do mestre, abra **Mesa → Forja de Criaturas**. Use **Criar e adicionar ao combate** para salvar a ficha e abrir o seletor com uma cópia marcada. Se cancelar o seletor, a ficha continua salva.
+2. Para usar fichas existentes, abra **Mesa → Iniciar combate** ou **Adicionar criaturas salvas ao combate** na Forja. Escolha os heróis, indique a quantidade de cada criatura e clique em **Abrir arena**. Não é preciso habilitar o sorteio de encontros. O menu de contexto de um NPC no diretório de atores também oferece **Adicionar ao combate · OtherSide**.
+3. Com a preparação ativada, ajuste o cenário e use **Adicionar criaturas** para incluir mais oponentes antes de **Liberar combate**. Durante o combate, **Mesa → Adicionar criaturas** insere reforços no encontro atual. As cópias têm PV independentes.
+4. Em mapas de exploração o módulo usa a cena de batalha configurada para o terreno e o período, se válida e livre, ou uma arena separada. Quando a preparação de uma versão anterior está sobre o mapa, clique em **Abrir na arena** e confira os participantes. O registro e os tokens antigos ficam preservados. O seletor recria os inimigos a partir das fichas do mundo, sem alterações exclusivas dos tokens antigos.
 
 ## Criar para uma viagem
 

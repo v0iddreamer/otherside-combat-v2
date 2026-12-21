@@ -1,11 +1,14 @@
+import { floorOptions } from './battle-floor.mjs';
 import { MODULE_ID } from './util.mjs';
 
 const names = { arena: 'OtherSide · Campo de batalha', camp: 'OtherSide · Acampamento' };
 const managed = (scene, kind) => scene?.getFlag(MODULE_ID, 'stageKind') === kind;
 
-export async function stageScene(kind) {
+export const explorationMap = scene => !!scene?.getFlag?.(MODULE_ID,'explore')?.on;
+
+export async function stageScene(kind, exclude) {
   if (!game.user.isGM || !names[kind]) throw Error('Cena indisponível.');
-  const existing = game.scenes.find(s => managed(s, kind) && ![...game.combats].some(c => c.scene?.id === s.id));
+  const existing = game.scenes.find(s => s.id!==exclude && !explorationMap(s) && managed(s, kind) && ![...game.combats].some(c => c.scene?.id === s.id));
   if (existing) return existing;
   const src = `modules/${MODULE_ID}/styles/${kind}.png`;
   const id = foundry.utils.randomID();
@@ -81,4 +84,34 @@ export function frameStage() {
   if (!managed(canvas.scene, 'arena') && !managed(canvas.scene, 'camp')) return;
   const { x, y, width, height } = canvas.dimensions.sceneRect;
   canvas.pan({ x: x + width / 2, y: y + height / 2, scale: Math.max(window.innerWidth / width, window.innerHeight / height) });
+}
+
+export async function spawnEnemies(scene,actors,independent=true,offset=0) {
+      if(!actors.length)return [];
+      if(!scene||canvas.scene?.id!==scene.id||explorationMap(scene))throw Error('Abra a arena para adicionar criaturas.');
+      const r=canvas.dimensions.sceneRect;
+      const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
+      const floor=floorOptions(scene.getFlag(MODULE_ID,'battleFloor'));
+      if(floor.mode==='off') Object.assign(floor,{mode:'stage',height:40});
+      const docs = await Promise.all(actors.map(async (actor, i) => {
+        const pos = formation(r, offset+i, offset+actors.length, canvas.grid.size, actor.prototypeToken, footprint, floor);
+        const doc = await actor.getTokenDocument({ ...pos, hidden: false });
+        const data = doc.toObject();
+        if (independent) {
+          data.actorLink = false;
+          data.disposition = -1;
+        }
+        if(data.texture) data.texture.scaleX=-Math.abs(data.texture.scaleX||1);
+        foundry.utils.setProperty(data, `flags.${MODULE_ID}.spawned`, true);
+        return data;
+      }));
+      const tokens = docs.length ? await scene.createEmbeddedDocuments('Token', docs) : [];
+      try {
+        if(tokens.length!==actors.length)throw Error('O Foundry não criou todos os tokens.');
+        if (independent) await fillEncounterHP(tokens);
+        return tokens;
+      } catch(error) {
+        if(tokens.length) await scene.deleteEmbeddedDocuments('Token',tokens.map(t=>t.id));
+        throw error;
+      }
 }

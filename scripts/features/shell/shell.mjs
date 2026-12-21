@@ -219,6 +219,8 @@ export const Shell = {
     void sec;
     const glyph = {
       battlebg: 'M3 4h18v16H3zM3 17l6-7 4 5 3-3 5 5M16 8h1',
+      openforge: 'M3 4h18v4l-5 4H8L3 8zM10 12v5l-4 3h12l-4-3v-5',
+      roster: 'M12 3v18M3 12h18',
       addheroes: 'M3 20v-2a6 6 0 0112 0v2M9 4a4 4 0 100 8 4 4 0 000-8M19 7v8M15 11h8',
       gcheck: 'M12 2l10 6v9l-10 5-10-5V8zM12 22v-9L2 8M12 13l10-5',
       personal: 'M3 21l2-6L17 3l4 4L9 19zM14 6l4 4',
@@ -263,7 +265,9 @@ export const Shell = {
       ${compact ? '<details class="osc-tools-fold"><summary>MESA</summary>' : '<div class="osc-z3-k">mesa</div>'}
       <div class="osc-z3-sec" data-sec="mesa">
         ${inCombat ? this.button({ act: 'battlebg', label: 'Cenário', title: 'Fundo de batalha desta cena' }) : ''}
-        ${this.button({ act: 'addheroes', label: inCombat ? 'Adicionar heróis' : 'Iniciar combate', title: inCombat ? 'Adiciona os heróis ausentes' : 'Cria um combate com os heróis' })}
+        ${this.button({act:'openforge',label:'Forja de Criaturas'})}
+        ${inCombat?this.button({act:'roster',label:'Adicionar criaturas'}):''}
+        ${this.button({ act: 'addheroes', label: inCombat ? 'Adicionar heróis' : 'Iniciar combate', title: inCombat ? 'Adiciona os heróis ausentes' : 'Escolha os heróis e as criaturas para a arena' })}
         ${this.button({ act: 'gcheck', label: 'Solicitar teste', title: 'Pedir um teste a todos os heróis' })}
         <button type="button" class="osc-sb${this.gearOpen ? ' is-on' : ''}" data-sh="gear">${this.gearOpen ? '⚙ AJUSTES ▾' : '⚙ AJUSTES ▸'}</button>
       </div>${gear}${horizon ? this._battleTabs : ''}${compact ? '</details>' : ''}`}`;

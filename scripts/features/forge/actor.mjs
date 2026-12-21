@@ -129,7 +129,7 @@ export function adapt(actor, level, name) {
   return { data, hp, mp, checks, damage };
 }
 
-export async function saveCreature(d, source) {
+export async function saveCreature(d, source, showSheet = true) {
   if (!game.user.isGM) throw Error('Somente o mestre pode criar adversários.');
   const m = source ? adapt(source, d.level, d.name) : forge(d);
   const data = source ? m.data : actorData(d);
@@ -191,6 +191,6 @@ export async function saveCreature(d, source) {
   } catch (err) {
     ui.notifications.warn('Ficha salva para revisão · ' + err.message);
   }
-  actor.sheet.render(true);
+  if (showSheet) actor.sheet.render(true);
   return actor;
 }

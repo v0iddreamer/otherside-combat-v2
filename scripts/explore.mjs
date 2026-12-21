@@ -16,8 +16,8 @@ import { buffs, ingredients } from './features/interlude/camp.mjs';
 import { Shell } from './features/shell/shell.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelStep, travelIdea } from './explore-travel.mjs';
-import { floorOptions } from './battle-floor.mjs';
-import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
+
+import { stageScene, enterScene, clearArena, spawnEnemies, explorationMap } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { Encounters, DUNGEON } from './features/encounters/encounter.mjs';
 import { TravelEvents } from './features/travel-events/travel-events.mjs';
@@ -1275,9 +1275,9 @@ export const Explore = {
       const u = Encounters.battleScene(ct.place ?? this.terrainOf(k), ct.night ?? this.clock().per >= 2);
       scene = u ? await fromUuid(u).catch(() => null) : null;
     }
-    const heroes = this.heroes();
+    const heroes = ct.heroes ?? this.heroes();
     const origin = canvas.scene;
-    if (scene?.documentName !== 'Scene' || scene.id === origin.id || scene.pack) scene = await stageScene('arena');
+    if (scene?.documentName !== 'Scene' || scene.id === origin.id || scene.pack || explorationMap(scene) || [...game.combats].some(c=>c.scene?.id===scene.id)) scene = await stageScene('arena',origin.id);
     if (scene.id === origin.id) throw Error('Escolha uma arena diferente do mapa.');
     const wait=preparing();
     if(wait) {
@@ -1288,7 +1288,6 @@ export const Explore = {
       await clearArena(scene);
       await enterScene(scene);
       if (canvas.scene.id !== scene.id) throw Error('A arena não está ativa.');
-      const r = canvas.dimensions.sceneRect;
       const actors = [];
       for (const u of ct.actors ?? []) {
         let a = await fromUuid(u).catch(() => null);
@@ -1301,21 +1300,9 @@ export const Explore = {
         if (a) actors.push(a);
       }
       if (ct.generated && !actors.length) throw Error('Não foi possível carregar os inimigos.');
-      const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
-      const floor=floorOptions(scene.getFlag(MODULE_ID,'battleFloor'));
-      if(floor.mode==='off') Object.assign(floor,{mode:'stage',height:40});
-      const docs = await Promise.all(actors.map(async (actor, i) => {
-        const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint, floor);
-        const doc = await actor.getTokenDocument({ ...pos, hidden: false });
-        const data = doc.toObject();
-        if (ct.generated) data.actorLink = false;
-        if(data.texture) data.texture.scaleX=-Math.abs(data.texture.scaleX||1);
-        foundry.utils.setProperty(data, `flags.${MODULE_ID}.spawned`, true);
-        return data;
-      }));
-      const tokens = docs.length ? await scene.createEmbeddedDocuments('Token', docs) : [];
-      if (ct.generated) await fillEncounterHP(tokens);
-      const combat = await Combat.create({ scene: scene.id, active: true,
+      if(ct.heroes && actors.length!==ct.actors.length) throw Error('Uma criatura deixou de estar disponível.');
+      const tokens = await spawnEnemies(scene, actors, ct.generated);
+      const combat = await (CONFIG.Combat?.documentClass ?? Combat).create({ scene: scene.id, active: true,
         flags: { [MODULE_ID]: { origin: origin.id } } });
       const list = [
         ...heroes.map((a) => {
@@ -1326,6 +1313,7 @@ export const Explore = {
       ];
       if (list.length) await combat.createEmbeddedDocuments('Combatant', list);
       await combat.startCombat();
+      return combat;
     } finally {
       if(wait && !setting('staging')?.combat) await curtain(null);
     }

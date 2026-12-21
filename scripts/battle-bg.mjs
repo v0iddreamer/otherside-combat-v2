@@ -2,6 +2,7 @@
  * Fundo de batalha: uma imagem (ou vídeo) por cena que substitui o fundo do mapa só durante o combate.
  * Nada é gravado na cena além da escolha (flag); ao fim do combate o fundo original volta.
  */
+import { explorationMap } from './scenes.mjs';
 import { floorOptions, surfaces, loadStill, composeFloor, paintFloor } from './battle-floor.mjs';
 import { MODULE_ID, route, warn, setting } from './util.mjs';
 import { quiet } from './core/log.mjs';
@@ -60,7 +61,7 @@ export class BattleBg {
   /** Deve estar ligado agora? (combate iniciado nesta cena e a cena tem fundo de batalha) */
   static #wanted() {
     const scene = canvas?.scene;
-    if (!scene) return null;
+    if (!scene || explorationMap(scene)) return null;
     const floor=floorOptions(scene.getFlag(MODULE_ID,FLOOR));
     const src=battleBgOf(scene) || (floor.mode!=='off' && sceneImage(scene));
     const c = game.combat;

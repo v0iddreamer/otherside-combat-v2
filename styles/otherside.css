@@ -1811,3 +1811,12 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 .osf .os-oracle button{min-height:32px;font:600 13px system-ui}
 .osf .os-oracle [data-forge=suggest]{background:#9af2eb;color:#181329}
 .osf .os-oracle-msg{white-space:pre-line;overflow-wrap:anywhere;color:#ffdb9a}
+
+.os-roster{background:#100f20;color:#faf8ff;padding:14px;max-height:65vh;overflow:auto;font:14px/1.4 system-ui}
+.os-roster h3{color:#c2a7ff;margin:8px 0;font:bold 15px system-ui}
+.os-roster>div{max-height:22vh;overflow:auto}
+.os-roster label{display:flex;align-items:center;gap:10px;padding:5px 8px;border-bottom:1px solid #bcaaff30}
+.os-roster label:hover{background:#7367ae30}
+.os-roster small{color:#79e8ec;margin-left:6px}
+.os-roster input[type=number]{margin-left:auto;width:76px;flex:none;background:#242039;color:white;border:1px solid #8479b5}
+.os-roster p{font-size:13px;color:#cbc5e2}

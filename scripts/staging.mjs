@@ -1,8 +1,9 @@
+import { openRoster } from './features/forge/roster.mjs';
 import { openForge } from './features/forge/ui.mjs';
 import { MODULE_ID, setting, esc } from './util.mjs';
 import { wrap } from './core/patches.mjs';
 import { foesOf } from './fu.mjs';
-import { formation } from './scenes.mjs';
+import { formation, explorationMap } from './scenes.mjs';
 import { floorOptions } from './battle-floor.mjs';
 import { BattleBg, pickBattleBg } from './battle-bg.mjs';
 
@@ -39,10 +40,10 @@ function render(){
     panel.innerHTML='<span>OTHERSIDE</span><strong>Preparando o encontro</strong><i></i><small>Aguarde o mestre liberar a batalha</small>';
   } else {
     const rows=tokensOf(combat).map(t=>`<button data-flip="${esc(t.id)}" title="Inverter direção">↔ ${esc(t.name)}</button>`).join('');
-    panel.innerHTML=`<strong>PREPARAR ENCONTRO</strong>
+    panel.innerHTML=combat&&explorationMap(combat.scene)?`<strong>ENCONTRO NO MAPA</strong><small>Abra uma arena com os participantes selecionados. O registro antigo será preservado.</small><button data-do="roster">Abrir na arena</button><button data-do="cancel">Encerrar espera</button>`:`<strong>PREPARAR ENCONTRO</strong>
       ${combat ? `<button data-do="bg">Cenário e chão</button>
       <label>HUD <select><option value="original">Original</option><option value="horizon">Horizonte</option></select></label>
-      <button data-do="forge">Forja de Criaturas</button><button data-do="arrange">Organizar criaturas</button>
+      <button data-do="roster">Adicionar criaturas</button><button data-do="forge">Forja de Criaturas</button><button data-do="arrange">Organizar criaturas</button>
       <small>Arraste tokens para posicionar. Clique no nome para inverter a direção. Use o rastreador para editar participantes.</small>
       ${rows}<button data-do="release">Liberar combate</button>` : '<small>Carregando a arena…</small>'}
       <button data-do="cancel">Encerrar espera</button>`;
@@ -57,7 +58,8 @@ function render(){
       busy=true;
       try{
         const action=b.dataset.do;
-        if(action==='forge') await openForge();
+        if(action==='roster'||(action==='release'&&explorationMap(combat.scene)))await openRoster(null,combat);
+        else if(action==='forge') await openForge();
         else if(action==='cancel') await curtain(null);
         else if(action==='release'){
           if(!combat.started) await original.apply(combat,args);
@@ -88,6 +90,10 @@ export function initStaging(){
   wrap('prepareBattle',CONFIG.Combat.documentClass.prototype,'startCombat',start=>{
     original=start;
     return async function(...params){
+      if(game.user.isGM && !this.started && setting('enabled')!==false && explorationMap(this.scene??canvas.scene)){
+        await openRoster(null,this);
+        return this;
+      }
       if(!game.user.isGM || this.started || !preparing()) return start.apply(this,params);
       const pending=setting('staging')?.combat;
       if(pending){

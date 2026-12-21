@@ -1,3 +1,5 @@
+import { openForge } from './features/forge/ui.mjs';
+import { openRoster } from './features/forge/roster.mjs';
 /**
  * O palco: toda a interface de combate, desenhada numa tela de 1280 px de largura (como o mockup)
  * e escalada para caber entre as barras do Foundry. Assim as proporções são sempre as do mockup.
@@ -1994,8 +1996,12 @@ export class Stage {
           await game.settings.set(MODULE_ID, 'layout', {});
           this.els.strip._h = null;
           return this.refresh();
+        case 'openforge':
+          return openForge();
+        case 'roster':
+          return openRoster();
         case 'addheroes':
-          return addHeroes();
+          return combat ? addHeroes() : openRoster();
         case 'settings':
           return openSettings();
         case 'personal':
@@ -2337,7 +2343,8 @@ export async function addHeroes() {
   if (!game.user.isGM) return;
   const scene = canvas?.scene;
   if (!scene) return ui.notifications.warn('Abra uma cena antes.');
-  let combat = FU.sceneCombat();
+  const combat = FU.sceneCombat();
+  if (!combat) return openRoster();
   const inCombat = new Set([...(combat?.combatants ?? [])].map((c) => c.actor?.id));
   // todos os personagens (type character); os que têm jogador vêm marcados
   const isPlayers = (a) => a.hasPlayerOwner || game.users.some((u) => u.character?.id === a.id);
@@ -2361,7 +2368,6 @@ export async function addHeroes() {
     rejectClose: false,
   });
   if (!Array.isArray(ids) || !ids.length) return;
-  if (!combat) combat = await CONFIG.Combat.documentClass.create({ scene: scene.id, active: true });
   await combat.createEmbeddedDocuments('Combatant', ids.map((actorId) => ({ actorId, sceneId: scene.id, hidden: false })));
   ui.notifications.info(`${ids.length} herói(s) adicionado(s) ao combate.`);
 }
