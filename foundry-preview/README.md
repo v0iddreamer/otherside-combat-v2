@@ -2,14 +2,14 @@
 
 O cartão **OtherSide Combat V2 — Prévia HUD** usa o ID `otherside-combat-v2-preview` e este [manifesto de atualização](https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/hud-2-preview/foundry-preview/module.json). Ative apenas uma versão do OtherSide por mundo. Use uma cópia de teste.
 
-A versão 0.7.16 inclui a primeira prévia da Forja de Criaturas. [Como usar, regras e limites](https://github.com/v0iddreamer/otherside-combat-v2/blob/3ee6115/docs/FORJA.md)
+A versão 0.7.17 inclui Oráculo local e importação assistida. [Como usar](https://github.com/v0iddreamer/otherside-combat-v2/blob/6a20a28/docs/ORACULO.md) · [Forja](https://github.com/v0iddreamer/otherside-combat-v2/blob/6a20a28/docs/FORJA.md)
 
 ## Publicar uma atualização
 
 A identificação do canal fica no ID e no título. O [Foundry](https://foundryvtt.com/article/intro-development/) não suporta sufixos de pré-lançamento ao verificar versões. Use três números separados por pontos, sempre superiores à versão publicada. Preserve os ZIPs históricos e o endereço do manifesto.
 
 ```bash
-python foundry-preview/build-preview.py 3ee6115 0.7.16 foundry-preview
+python foundry-preview/build-preview.py 6a20a28 0.7.17 foundry-preview
 ```
 
 ## Pranchetas com Foundry simulado
