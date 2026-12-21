@@ -1,3 +1,4 @@
+import { openForge } from './features/forge/ui.mjs';
 import { MODULE_ID, setting, esc } from './util.mjs';
 import { wrap } from './core/patches.mjs';
 import { foesOf } from './fu.mjs';
@@ -41,7 +42,7 @@ function render(){
     panel.innerHTML=`<strong>PREPARAR ENCONTRO</strong>
       ${combat ? `<button data-do="bg">Cenário e chão</button>
       <label>HUD <select><option value="original">Original</option><option value="horizon">Horizonte</option></select></label>
-      <button data-do="arrange">Organizar criaturas</button>
+      <button data-do="forge">Forja de Criaturas</button><button data-do="arrange">Organizar criaturas</button>
       <small>Arraste tokens para posicionar. Clique no nome para inverter a direção. Use o rastreador para editar participantes.</small>
       ${rows}<button data-do="release">Liberar combate</button>` : '<small>Carregando a arena…</small>'}
       <button data-do="cancel">Encerrar espera</button>`;
@@ -56,7 +57,8 @@ function render(){
       busy=true;
       try{
         const action=b.dataset.do;
-        if(action==='cancel') await curtain(null);
+        if(action==='forge') await openForge();
+        else if(action==='cancel') await curtain(null);
         else if(action==='release'){
           if(!combat.started) await original.apply(combat,args);
           if(combat.started) await curtain(null);

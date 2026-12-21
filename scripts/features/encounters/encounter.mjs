@@ -25,7 +25,12 @@ const forgotten = new Set([
 const themePlaces=Object.fromEntries(Object.entries(THEMES).map(([id,label])=>['tema-'+id,'Tema · '+label]));
 const FOLDER = 'Otherside · Encontros';
 // Ferramenta de preparação. A faixa e a equivalência em soldados são independentes do sorteio.
-const inRange = (c,group) => c.prof.level>=group && c.prof.level<=group+5;
+const sources={all:'Todas',azure:'Azure',world:'Listas do mestre'};
+const ranges={weak:'Muito fraca',normal:'Apropriada',high:'Significativa',extreme:'Excessiva'};
+const inRange=(c,group,threat='normal')=>{
+ const diff=c.prof.level-group;
+ return (diff<0?'weak':diff<=5?'normal':diff<=10?'high':'extreme')===threat;
+};
 const signature = entries => entries.map(e=>e.uuid).sort().join('|');
 
 export function composeEncounter(pool,budget,previous=[],random=Math.random) {
@@ -130,19 +135,30 @@ export const Encounters = {
   },
 
   /** Monta um encontro (sem criar nada ainda). */
-  async build({ place, night = false, diff = null, heroes = [], previous = null, theme = previous?.theme }) {
+  async configure(enc){
+    return foundry.applications.api.DialogV2.wait({
+      window:{title:'Composição · Livro Básico, pp. 293–294'},
+      content:`<div class="osc-exp-form osc-theme"><label>Ameaça dos inimigos<select name="threat">${Object.entries(ranges).map(([k,v])=>`<option value="${k}" ${enc.threat===k?'selected':''}>${v}</option>`).join('')}</select></label>
+        <label>Origem<select name="origin">${Object.entries(sources).map(([k,v])=>`<option value="${k}" ${enc.origin===k?'selected':''}>${v}</option>`).join('')}</select></label><label>NPCs aliados poderosos com turnos próprios<input name="allies" type="number" min="0" max="100" step="1" value="${enc.allies??0}"></label></div>`,
+      buttons:[{action:'apply',label:'Aplicar',callback:(_e,b)=>({origin:b.form.elements.origin.value,threat:b.form.elements.threat.value,allies:Number(b.form.elements.allies.value)})}],rejectClose:false
+    });
+  },
+  async build({ place, night = false, diff = null, heroes = [], previous = null, theme = previous?.theme, allies=previous?.allies??0, threat=previous?.threat??"normal",origin=previous?.origin??"all" }) {
     theme=this.theme(theme);
+    if(!Number.isSafeInteger(allies)||allies<0||allies>100)throw Error('Quantidade de aliados fora do limite do gerador (0–100).');
     const nPC = heroes.length;
     const group = Math.max(1, ...heroes.map(heroLevel));
-    if(!Object.hasOwn(DIFFS,diff)) return {place,theme,night,group,nPC,diff:null,entries:[]};
-    const budget = nPC ? Math.max(0,nPC + DIFFS[diff].d) : 0;
+    if(!Object.hasOwn(DIFFS,diff)) return {place,theme,night,group,nPC,allies,threat,origin,diff:null,entries:[]};
+    const budget = nPC ? Math.max(0,nPC + allies + DIFFS[diff].d) : 0;
     let all = await this.candidates(place);
     if(theme.id){
       const local=new Set(all.filter(c=>!c.off).map(c=>c.uuid));
       const excluded=new Set(setting('encounterPools')?.[place]?.off ?? []);
       all=(await this.candidates('tema-'+theme.id)).filter(c=>!excluded.has(c.uuid) && (!theme.strict || local.has(c.uuid)));
     }
-    const pool = all.filter(c=>!c.off && c.prof.soldiers>0 && inRange(c,group) && c.prof.soldiers<=budget);
+    if(origin==='world')all=all.filter(c=>c.mine);
+    if(origin==='azure')all=all.filter(c=>!c.mine);
+    const pool = all.filter(c=>!c.off && c.prof.soldiers>0 && inRange(c,group,threat) && c.prof.soldiers<=budget);
     const last=previous && previous.place===place && previous.diff===diff && (previous.theme?.id??'')===theme.id && !!previous.theme?.strict===theme.strict ? previous.entries ?? [] : [];
     const picks=composeEncounter(pool,budget,last);
     const entries = picks.map((c) => {
@@ -153,7 +169,7 @@ export const Encounters = {
       };
     });
     return {
-      place, theme, night, diff, nPC, group, budget,
+      place, theme, night, diff, nPC, group, budget, allies, threat, origin,
       turns: entries.reduce((s, e) => s + e.soldiers, 0),
       entries, poolSize: pool.length, total: all.length, repeated: picks.length>0 && signature(last)===signature(picks), azure: !!this.azurePack(),
     };
@@ -209,7 +225,7 @@ export const Encounters = {
   html(enc, placeLabel) {
     if (!enc) return '';
     const head = `<div class="osc-xk">ENCONTRO · ${esc(placeLabel)} · ${enc.night ? 'NOITE' : 'DIA'}</div>
-      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="enc-theme">TEMA · ${THEMES[enc.theme?.id] ?? 'Seguir o terreno'}${enc.theme?.id && enc.theme.strict?' + terreno':''}</button>
+      <div class="osc-xev-btns"><button class="osc-xb sm" data-x="forge">FORJA</button><button class="osc-xb sm" data-x="enc-settings">${ranges[enc.threat]??ranges.normal} · ${sources[enc.origin]??sources.all} · +${enc.allies??0} aliados</button><button class="osc-xb sm" data-x="enc-theme">TEMA · ${THEMES[enc.theme?.id] ?? 'Seguir o terreno'}${enc.theme?.id && enc.theme.strict?' + terreno':''}</button>
       ${enc.theme?.id?'<button class="osc-xb sm" data-x="enc-theme-list">Editar tema</button>':''}</div>`;
     const diffs = Object.entries(DIFFS).map(([k, d]) => `<button class="osc-xb sm ${enc.diff === k ? 'on' : ''}" data-x="enc-diff" data-v="${k}">${d.label}</button>`).join('');
     if(!enc.diff) return `<div class="osc-xenc">${head}<div class="osc-xenc-meta">Escolha a dificuldade · ${enc.nPC} PJ · nível ${enc.group}</div><div class="osc-xev-btns">${diffs}</div></div>`;
@@ -220,7 +236,7 @@ export const Encounters = {
       : `<div class="osc-xenc-empty">${enc.theme?.id ? 'Sem formação válida para este tema. Edite a lista, ajuste a dificuldade ou troque o tema.' : enc.azure ? 'Nenhuma composição exata nessa faixa. Confira as criaturas e a dificuldade.' : 'Compêndio da Azure desligado. Adicione criaturas em CRIATURAS no editor.'}</div>`;
     return `<div class="osc-xenc">
       ${head}
-      <div class="osc-xenc-meta">Grupo nv ${enc.group} · ${enc.nPC} PJ${enc.nPC > 1 ? 's' : ''} · criaturas nv ${enc.group}–${enc.group+5} · ${enc.turns}/${enc.budget} soldados (turnos inimigos)</div>
+      <div class="osc-xenc-meta">Grupo nv ${enc.group} · ${enc.nPC} PJ${enc.nPC > 1 ? 's' : ''} · ${ranges[enc.threat]??ranges.normal} · ${enc.turns}/${enc.budget} soldados (turnos inimigos)</div>
       <div class="osc-xev-btns">${diffs}</div>
       <div class="osc-xenc-meta">${enc.poolSize} de ${enc.total} fichas disponíveis para o sorteio${enc.repeated?' · Única formação possível':''}</div>
       <div class="osc-xenc-list">${rows}</div>
@@ -234,12 +250,12 @@ export const Encounters = {
   },
 
   /** Janela do mestre: liga/desliga criaturas de um lugar e aceita fichas arrastadas. */
-  async poolDialog(place, places, heroes=[]) {
+  async poolDialog(place, places, heroes=[],threat="normal") {
     const group=Math.max(1,...heroes.map(heroLevel));
-    const all = (await this.candidates(place)).sort((a, b) => Number(inRange(b,group))-Number(inRange(a,group)) || a.prof.level - b.prof.level || a.name.localeCompare(b.name));
+    const all = (await this.candidates(place)).sort((a, b) => Number(inRange(b,group,threat))-Number(inRange(a,group,threat)) || a.prof.level - b.prof.level || a.name.localeCompare(b.name));
     const DialogV2 = foundry.applications.api.DialogV2;
     const opts = Object.entries({...places,...themePlaces}).map(([k, l]) => `<option value="${k}" ${k === place ? 'selected' : ''}>${esc(l)}</option>`).join('');
-    const current=all.filter(c=>inRange(c,group)).length;
+    const current=all.filter(c=>inRange(c,group,threat)).length;
     const rows = all
       .map((c, i) => `${i===0 && current?'<b>Na faixa do grupo</b>':''}${i===current?'<b>Fora da faixa</b>':''}<label class="row osc-xpool-row"><input type="checkbox" name="on${i}" ${c.off ? '' : 'checked'}><img src="${esc(c.img || '')}" alt=""> ${esc(c.name)} <small>nv ${c.prof.level} · ${RANK_PT[c.prof.rank] ?? c.prof.rank}${c.prof.villain ? ' · vilão' : ''}${c.night ? ' · noite' : ''}${c.mine ? ' · sua' : ''}</small></label>`)
       .join('') || '<p class="hint">Nenhuma criatura ainda.</p>';
@@ -249,7 +265,7 @@ export const Encounters = {
       position: { width: 520 },
       content: `<div class="osc-exp-form">
         <label>Lugar <select name="place">${opts}</select></label>
-        <p class="hint">Níveis ${group}–${group+5} · ${current} de ${all.length} fichas na faixa. Desmarque para excluir deste lugar ou arraste outras fichas abaixo.</p>
+        <p class="hint">Grupo nv ${group} · ameaça ${ranges[threat]} · ${current} de ${all.length} fichas na faixa. Desmarque para excluir deste lugar ou arraste outras fichas abaixo.</p>
         <input type="search" placeholder="Buscar criatura" aria-label="Buscar criatura">
         <div class="osc-xpool">${rows}</div>
         <label>Adicionar (arraste atores aqui) <textarea name="add" rows="2"></textarea></label>
@@ -278,7 +294,7 @@ export const Encounters = {
         });
       },
     }).catch((err) => quiet('encontros: janela de criaturas', err));
-    if (switchTo && switchTo !== place) return this.poolDialog(switchTo, places, heroes);
+    if (switchTo && switchTo !== place) return this.poolDialog(switchTo, places, heroes,threat);
     if (!res) return;
     const pools = foundry.utils.deepClone(setting('encounterPools') ?? {});
     const cur = pools[place] ?? { add: [], off: [] };

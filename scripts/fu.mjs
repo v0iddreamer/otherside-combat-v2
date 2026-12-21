@@ -293,6 +293,7 @@ export function canAfford(actor, item) {
  */
 export function targetRule(item) {
   if (!item) return { rule: 'single', max: 1 };
+  if(item.type==='basic'&&item.flags?.[MODULE_ID]?.multi===2)return {rule:'multiple',max:2};
   const t = item.system?.targeting;
   if (!t?.rule && (WEAPON_TYPES.includes(item.type) || item.type === 'basic')) return { rule: 'single', max: 1 };
   const rule = t?.rule ?? 'special';

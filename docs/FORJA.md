@@ -1,0 +1,26 @@
+# Forja de Criaturas · prévia 0.7.16
+
+Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Ative apenas o módulo de prévia. O mestre abre **Forja** no editor do mapa ou na proposta de encontro, **Forja de Criaturas** durante a preparação da cena ou **Forja de Criaturas · adaptar** no menu de um NPC. O acesso por macro é `game.modules.get("otherside-combat-v2-preview").api.openForge()`.
+
+## Criar para uma viagem
+
+1. Em **Preparar combate**, escolha o tema e abra **Forja**. Confira a função, espécie, patente e nível. O nível sugerido é o primeiro patamar de criação rápida igual ou superior ao do grupo. Ele pode ficar fora da ameaça apropriada.
+2. Defina nome e quatro traços separados por vírgula. Use uma arte disponível no Foundry. Revise a prévia depois de qualquer sorteio.
+3. Escolha os poderes. O contador mostra as escolhas livres após as decisões fixas. Os efeitos condicionais precisam de resolução na mesa. Antes de criar, confira se o efeito já entrou nos valores da prévia.
+4. Para sugerir ações, escreva por exemplo `N F G` na rotina de uma Sentinela. A sequência considera as rodadas e a posição do turno, sem interpretar o histórico de ações. N usa o ataque normal, F o forte, M a magia e G a guarda. A prioridade em Crise é opcional. O mestre decide se executa a sugestão.
+5. Se desejar, marque a inclusão nas listas de lugar e tema. Salve e confira a ficha na pasta **OtherSide · Forja**. Sorteie novamente no encontro. A inclusão torna a criatura candidata, sem garantir a seleção. O filtro **Listas do mestre** inclui adições manuais. Os ajustes de ameaça e de NPCs aliados valem para a proposta atual.
+6. A biblioteca abre o rascunho da Forja para criar uma variante. Alterações posteriores na ficha precisam ser revistas. Uma ficha externa arrastada para a janela gera uma cópia de nível adaptado. A adaptação não cadastra automaticamente o resultado nas listas.
+
+## Escopo das regras
+
+- **Livro Básico, pp. 293–295 e 302–311.** Distribuição inicial, aumentos, estatísticas, orçamento, espécies, bônus de patente e uma seleção de poderes. O mestre pode completar a ficha no ProjectFU. Equipamentos e escolhas adicionais precisam de conferência manual.
+- **Bestiary Vol. I, pp. 24–53 e 70–73.** Seis funções e oito espécies. Esta versão implementa um subconjunto das combinações. Exemplos de escolhas fixas são os PV adicionais do Brutamontes soldado ou elite, Lento no ataque normal da Sentinela e um feitiço com 10 PM adicionais para Mago e Suporte. O método não equipa itens. O ProjectFU pode mostrar espaços para humanoides se o equipamento de NPC estiver habilitado no mundo.
+- **Bestiário, pp. 54–73.** Há exemplos de cada família de chefe e uma desvantagem. Desvantagem concede uma escolha de função. O mestre resolve efeitos de cena, reações, condições, invocações, PU e mudanças de afinidade. A ficha registra lembretes. Mostre relógios relevantes aos jogadores. Multi (2) é reconhecido pela HUD do OtherSide.
+- **Bestiário, pp. 80–83.** A adaptação altera nível, PV, PM e modificadores de testes e dano em cópia com função personalizada. Confira efeitos de dano fixo, progressão de habilidades, equipamentos e partes. Não converte patentes de fichas externas nem redesenha chefes. O limite de seis soldados por campeão vem do esquema do ProjectFU 5.0.1.
+- Temas, ordem de afinidades, preferências de sorteio e sugestões de ação organizam escolhas do mestre. Não concedem bônus. Não há geração de imagens nem inclusão dos PDFs no pacote.
+
+## Conferência em mesa
+
+Teste primeiro o exemplo da p. 28 do Bestiário. Crie um Brutamontes Construto Elite de nível 30. Espere 260 PV, Crise 130, 70 PM, iniciativa 10, Precisão +3 e dano adicional +5. Verifique uma rolagem de ataque normal contra dois alvos e uma de ataque forte contra um. Teste o gasto de PM de Glacies com um Mago. Compare a ficha após recarregar o mundo. Se a validação detectar divergência após gravar o ator, ele fica para conferência sem entrar nas listas.
+
+A verificação automática cobre cálculos, dados de ficha e filtros. O Foundry real, as rolagens e o comportamento em vários clientes ainda precisam de validação. Partes independentes, transições de fase, catálogo completo de habilidades e conversões de patente de perfis externos ficam fora desta prévia.

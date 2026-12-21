@@ -1,3 +1,4 @@
+import { openForge } from './features/forge/ui.mjs';
 import { initStaging } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
@@ -39,6 +40,8 @@ Hooks.once('init', () => {
         return id ? game.actors.get(id) : null;
       };
       options.push(
+        { label:'Forja de Criaturas · adaptar',icon:'<i class="fa-solid fa-hammer"></i>',
+          visible:li=>game.user.isGM&&actorOf(li)?.type==='npc',callback:li=>openForge({},actorOf(li)) },
         {
           label: 'Arte do busto e cut-in (Otherside)',
           icon: '<i class="fa-solid fa-user-astronaut"></i>',
@@ -113,6 +116,7 @@ Hooks.once('ready', () => {
   bindUiSounds(Stage.root);
   quickCheck();
   game.modules.get(MODULE_ID).api = {
+    openForge,
     refresh: () => Stage.refresh(),
     /** Diagnóstico das animações do Azure Fabula */
     azureCheck,

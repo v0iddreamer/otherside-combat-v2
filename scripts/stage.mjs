@@ -1244,6 +1244,21 @@ export class Stage {
     const t = FU.turnInfo(combat, c);
     const atk = FU.attacksOf(a);
     const rows = [];
+    const forged=a.getFlag?.(MODULE_ID,'forge');
+    if(forged){
+      const draft=forged.draft;
+      const seq=draft?.sequence?.toUpperCase().replace(/[ ,→-]/g,'')??'';
+      const turn=(Math.max(1,combat.round)-1)*t.total+Math.min(t.total-1,Math.max(0,t.total-t.left));
+      const move=(FU.inCrisis(a)&&draft?.crisisMove)||seq[turn%seq.length];
+      if(move==='G')rows.push('<button type="button" class="osc-grow" data-act="gmguard">SUGESTÃO · GUARDA</button>');
+      if(['N','F','M'].includes(move)){
+        const cat=move==='M'?'spells':'attack';
+        const x=this.#entries(a,cat).find(entry=>entry.name===(move==='M'?draft.spell:move==='F'?draft.strong||'Ataque forte':draft.attack||'Ataque normal'));
+        if(x)rows.push(`<button type="button" class="osc-grow" data-act="gmuse" data-cat="${cat}" data-key="${x.key}" ${x.dim?'disabled':''}>SUGESTÃO · ${esc(x.name)} ${esc(x.cost)}</button>`);
+      }
+      const tips=[forged.draft?.routine,...(forged.notes??[]),forged.draft?.manual].filter(Boolean);
+      if(tips.length)rows.push(`<details><summary>Rotina e efeitos</summary>${tips.map(x=>'<p>'+esc(x)+'</p>').join('')}</details>`);
+    }
     for (const it of atk) {
       rows.push(`<button type="button" class="osc-grow is-attack" data-act="gmuse" data-cat="attack" data-key="${it.id}">▶ ATAQUE · ${esc(it.name)}</button>`);
     }

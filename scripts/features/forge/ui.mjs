@@ -1,0 +1,311 @@
+import { MODULE_ID, esc } from '../../util.mjs';
+import { DMG_TYPES_PT as damage, HAZARD_STATUS as status } from '../../fu.mjs';
+import { TERRAINS } from '../../explore-travel.mjs';
+import { THEMES } from '../encounters/encounter.mjs';
+import { forge, roles, species, ranks, levels, attrs, types, bosses, skills, options, spellList } from './rules.mjs';
+import { adapt, saveCreature } from './actor.mjs';
+
+const places = { ...Object.fromEntries(Object.entries(TERRAINS).map(([k, t]) => [k, t.label])), masmorra: 'Masmorra' };
+const list = (arr) => Object.fromEntries(arr.map((v) => [v, v]));
+const labels = { dex: 'DES', ins: 'AST', mig: 'VIG', wlp: 'VON' };
+const shuffle = (arr) => {
+  const pool = [...arr];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+};
+export function initial(enc = {}) {
+  return {
+    name: '',
+    traits: '',
+    img: '',
+    method: 'quick',
+    level: levels.find((x) => x >= (enc.group ?? 5)) ?? 60,
+    role: 'sentinel',
+    species: 'construct',
+    rank: 'soldier',
+    x: 3,
+    damage: 'physical',
+    strongDamage: 'physical',
+    attack: '',
+    strong: '',
+    skills: [],
+    negative: false,
+    boss: 'life',
+    villain: '',
+    spell: 'Glacies',
+    ranged: false,
+    theme: enc.theme?.id ?? '',
+    place: enc.place ?? '',
+    publish: false,
+    dice: [8, 8, 8, 8],
+    steps: ['mig', 'ins', 'dex'],
+    priority: ['fire', 'bolt', 'ice', 'air', 'light', 'dark', 'earth', 'poison', 'physical'],
+    vulnerable: [],
+    routine: '',
+    manual: '',
+    primary: 'dex',
+    secondary: 'mig',
+    clock: '',
+    segments: 6,
+    sequence: '',
+    crisisMove: '',
+  };
+}
+const button = (key, label) => `<button type="button" data-forge="${key}">${label}</button>`;
+const stats = (values) =>
+  `<div class="osf-stats">${Object.entries(values)
+    .map(([k, v]) => `<span>${k}<b>${esc(v)}</b></span>`)
+    .join('')}</div>`;
+export function preview(d, src, enc = {}) {
+  if (src) {
+    try {
+      const a = adapt(src, d.level, d.name);
+      return `<h3>Adaptação aproximada</h3>${stats({ PV: a.hp, PM: a.mp, Testes: a.checks, Dano: a.damage })}
+   <p>Testes e dano mostram a variação sobre a ficha original. Mantém atributos e patente. Confira os efeitos especiais, danos fixos, partes e habilidades antes de usar. Bestiário I, pp. 80–83.</p>`;
+    } catch (e) {
+      return esc(e.message);
+    }
+  }
+  const m = forge(d);
+  if (m.errors.length) return `<p class="osf-error">${m.errors.map(esc).join('<br>')}</p>`;
+  const [dex, ins, mig, wlp] = m.a;
+  return `<small>${esc(species[d.species])} · ${ranks[d.rank]} · NV ${d.level}</small>
+ <h3>${esc(d.name || 'Nova criatura')}</h3>
+ ${stats({ PV: m.maxHP, Crise: m.crisis, PM: m.maxMP, INI: m.init })}
+ ${stats({ DES: 'd' + dex, AST: 'd' + ins, VIG: 'd' + mig, VON: 'd' + wlp })}
+ ${stats({ DEF: dex + m.df, DEFM: ins + m.mf, Precisão: '+' + m.acc, Magia: '+' + m.mag })}
+ <p>${m.n} turno(s) · ${m.n} soldado(s) · ${d.skills.length}/${m.count} poderes livres usados</p>
+ ${enc.group && (d.level < enc.group || d.level > enc.group + 5) ? '<p class="osf-error">Fora da faixa padrão deste encontro.</p>' : ''}
+ <h4>Afinidades</h4>
+ ${[-1, 1, 2]
+   .map((v) =>
+     Object.keys(m.aff)
+       .filter((k) => m.aff[k] === v)
+       .map((k) => `<span class="osf-chip v${v}">${{ '-1': 'VU', 1: 'RS', 2: 'IM' }[v]} · ${damage[k]}</span>`)
+       .join(''),
+   )
+   .join('')}
+ ${m.immune.length ? '<p>Imunidades · ' + m.immune.map((k) => status[k]).join(', ') + '</p>' : ''}
+ <h4>Ações</h4>
+ ${m.attacks
+   .map(
+     (a) =>
+       `<p><b>${esc(a.name)}</b> · ${a.hit
+         .split(' ')
+         .map((k) => labels[k])
+         .join(
+           ' + ',
+         )} + ${m.acc} vs ${a.def === 'mdef' ? 'DEFM' : 'DEF'}<br>RA + ${a.damage + m.damage} · ${damage[a.type]} ${a.multi === 2 ? '· Multi (2)' : ''}</p>`,
+   )
+   .join('')}
+ ${m.magic.map((k) => '<p>' + esc(k) + ' · ProjectFU</p>').join('')}
+ <h4>Poderes e lembretes</h4>${m.notes.map((t) => '<p>' + esc(t) + '</p>').join('')}
+ <p>${esc(d.routine)}</p><p>${esc(d.manual)}</p>
+ <details><summary>Cálculos e fontes</summary>
+ PV · (2 × ${d.level} + 5 × ${mig} + ${m.hp}) × ${m.n}<br>
+ PM · (${d.level} + 5 × ${wlp} + ${m.mp}) × ${d.rank === 'champion' ? 2 : 1}<br>
+ ${m.sources.join('<br>')}</details>`;
+}
+
+export function openForge(enc = {}, original = null) {
+  if (!game.user.isGM) return;
+  let d = initial(enc),
+    src = null,
+    busy = false;
+  const locks = new Set();
+  const load = (a) => {
+    const draft = a.getFlag(MODULE_ID, 'forge')?.draft;
+    src = draft ? null : a;
+    d = draft
+      ? { ...structuredClone(draft), publish: false, name: a.name + ' · variante' }
+      : { ...initial(enc), name: a.name + ' · cópia', level: a.system.level.value };
+  };
+  if (original) load(original);
+  const select = (key, label, items, value = d[key]) =>
+    `<label>${label}<select data-field="${key}">${Object.entries(items)
+      .map(([k, v]) => `<option value="${esc(k)}" ${String(value) === k ? 'selected' : ''}>${esc(v)}</option>`)
+      .join('')}</select></label>`;
+  const input = (key, label, type = 'text') =>
+    `<label>${label}<input type="${type}" data-field="${key}" value="${esc(d[key] ?? '')}"></label>`;
+  const toggle = (key, label, on = d[key]) =>
+    `<label class="osf-check"><input type="checkbox" data-field="${key}" ${on ? 'checked' : ''}>${esc(label)}</label>`;
+  function editor() {
+    const q = d.method === 'quick',
+      r = q ? d.role : 'base',
+      m = src ? {} : forge(d);
+    const library = Object.fromEntries(
+      game.actors.filter((a) => a.type === 'npc' && a.getFlag(MODULE_ID, 'forge')).map((a) => [a.id, a.name]),
+    );
+    return `<div class="osf-grid">${select('library', 'Biblioteca · carregar uma cópia', { '': 'Escolha ou arraste um NPC', ...library })}${button('new', 'Nova criatura')}</div>
+  <small>Arraste um NPC para adaptar. A biblioteca recupera o rascunho original, sem edições posteriores da ficha.</small>
+  <div class="osf-grid">${input('name', 'Nome')}${src ? input('level', 'Nível da cópia', 'number') : select('method', 'Método', { quick: 'Bestiário · Rápido', base: 'Livro Básico' })}</div>
+  ${
+    src
+      ? '<p>Revise a cópia na ficha antes de adicioná-la às listas de encontros.</p>'
+      : `
+  <div class="osf-grid">${q ? select('role', 'Função', roles) : ''}${select('species', 'Espécie', species)}${select('rank', 'Patente', ranks)}
+  ${d.rank === 'champion' ? select('x', 'Soldados · limite do sistema', list([1, 2, 3, 4, 5, 6])) : ''}
+  ${q ? select('level', 'Nível', list(levels)) : input('level', 'Nível · 5 a 60', 'number')}
+  ${select('villain', 'Vilão', { '': 'Não', minor: 'Menor', major: 'Maior', supreme: 'Supremo' })}</div>
+  ${input('traits', 'Quatro traços, separados por vírgulas')}${input('img', 'Retrato · caminho no Foundry')}
+  ${
+    q
+      ? `<div class="osf-locks">${['role', 'species', 'rank'].map((k, i) => toggle('lock-' + k, ['Fixar função', 'Espécie', 'Patente'][i], locks.has(k))).join('')}</div>${button('roll', 'Sortear perfil e afinidades')}`
+      : `
+  <h4>Dados iniciais · Básico, p. 302</h4><div class="osf-grid">${attrs.map((k, i) => select('dice-' + i, labels[k], list([6, 8, 10, 12]), d.dice[i])).join('')}
+  ${d.steps.map((v, i) => (d.level >= 20 * (i + 1) ? select('steps-' + i, 'Aumento · NV ' + 20 * (i + 1), labels, v) : '')).join('')}</div>
+  <details><summary>Vulnerabilidades adicionais</summary>${types.map((k) => toggle('vulnerable-' + k, damage[k], d.vulnerable.includes(k))).join('')}</details>`
+  }
+  <h4>Ataques e afinidades</h4>
+  <div class="osf-grid">${!q ? select('primary', 'Primeiro dado', labels) + select('secondary', 'Segundo dado', labels) : ''}${input('attack', 'Ataque normal')}${select('damage', 'Dano', damage)}
+  ${q && ['brute', 'sentinel'].includes(r) ? input('strong', 'Ataque forte') + select('strongDamage', 'Dano forte', damage) : ''}
+  ${select('priority', 'Primeira afinidade livre', damage, d.priority[0])}${toggle('ranged', 'Normal à distância')}</div>
+  ${button('shuffle', 'Variar afinidades livres')}
+  <h4>Escolhas de poderes · ${d.skills.length} / ${m.count ?? '—'}</h4>
+  <small>Seleção parcial. Os valores numéricos já estão incluídos na prévia. Efeitos condicionais são lembretes.</small>
+  ${q ? toggle('negative', 'Desvantagem · Lento nos aliados ao sair à força ou cair a 0 PV') : ''}
+  ${q && d.rank === 'champion' ? select('boss', 'Habilidade de chefe', Object.fromEntries(Object.entries(bosses).map(([k, b]) => [k, b[0]]))) : ''}
+  ${options[r]
+    .filter((k) => k !== 'hp')
+    .map((k) => toggle('skills-' + k, skills[k], d.skills.includes(k)))
+    .join('')}
+  ${!q ? select('hpTimes', 'Mais PV · aplicações', list(Array.from({ length: Math.max(1, m.count ?? 0) + 1 }, (_, i) => i)), d.skills.filter((k) => k === 'hp').length) : ''}
+  ${q ? button('pick', 'Sortear poderes compatíveis') : ''}
+  ${['mage', 'support'].includes(r) || d.skills.includes('cast') ? select('spell', 'Feitiço · +10 PM', list(spellList(r))) : ''}
+  <details><summary>Relógio do mestre</summary><div class="osf-grid">${input('clock', 'Nome opcional')}${select('segments', 'Seções', list([4, 5, 6, 7, 8, 9, 10, 11, 12]))}</div><small>Controle manual. Mostre o progresso à mesa. Colapso já recebe relógio próprio.</small></details>
+  <h4>Rotina do mestre</h4>
+  ${input('sequence', 'Turnos em ciclo · N normal, F forte, M magia, G guarda')}
+  ${select('crisisMove', 'Em Crise · sugestão prioritária', { '': 'Seguir ciclo', N: 'Ataque normal', F: 'Ataque forte', M: 'Magia', G: 'Guarda' })}
+  ${input('routine', 'Instruções táticas')}${input('manual', 'Anotação do mestre · sem efeito automático')}
+  <h4>Encontros</h4><div class="osf-grid">${select('place', 'Lugar', { '': 'Nenhum', ...places })}${select('theme', 'Tema', { '': 'Nenhum', ...THEMES })}</div>
+  ${toggle('publish', 'Incluir nas listas selecionadas ao salvar')}`
+  }
+  ${toggle('review', 'Conferi a ficha, as afinidades e os efeitos manuais', false)}`;
+  }
+  return foundry.applications.api.DialogV2.wait({
+    window: { title: 'OtherSide · Forja de Criaturas' },
+    position: { width: 870 },
+    content: '<div class="osf"><section></section><aside></aside></div>',
+    buttons: [{ action: 'close', label: 'Fechar', default: true }],
+    render: (ev, dialog) => {
+      const app = dialog ?? ev.target,
+        root = app.element.querySelector('.osf'),
+        left = root.querySelector('section'),
+        right = root.querySelector('aside');
+      function refresh(full = true) {
+        if (full) {
+          const y = left.scrollTop;
+          left.innerHTML = editor();
+          left.scrollTop = y;
+        }
+        const y = right.scrollTop;
+        right.innerHTML = preview(d, src, enc) + button('save', src ? 'Criar cópia' : 'Criar ficha');
+        right.scrollTop = y;
+        right.querySelector('button').disabled =
+          busy ||
+          !left.querySelector('[data-field=review]').checked ||
+          !d.name.trim() ||
+          (!src && forge(d).errors.length > 0);
+      }
+      function reset() {
+        d.skills = [];
+        d.negative = false;
+        d.boss = 'life';
+        d.spell = spellList(d.method === 'quick' ? d.role : 'base')[0];
+      }
+      root.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault();
+      });
+      left.oninput = (e) => {
+        const t = e.target,
+          key = t.dataset.field;
+        if (!key || busy) return;
+        const [group, id] = key.split('-');
+        if (key !== 'review') left.querySelector('[data-field=review]').checked = false;
+        if (key === 'review') return refresh(false);
+        if (key === 'library') {
+          if (t.value) load(game.actors.get(t.value));
+          return refresh();
+        }
+        if (group === 'lock') {
+          if (t.checked) locks.add(id);
+          else locks.delete(id);
+          return;
+        }
+        if (key === 'hpTimes') d.skills = [...d.skills.filter((k) => k !== 'hp'), ...Array(Number(t.value)).fill('hp')];
+        else if (group === 'skills' || group === 'vulnerable')
+          d[group] = t.checked ? [...d[group], id] : d[group].filter((k) => k !== id);
+        else if (group === 'steps' || group === 'dice') d[group][id] = group === 'dice' ? Number(t.value) : t.value;
+        else if (key === 'priority') d.priority = [t.value, ...d.priority.filter((k) => k !== t.value)];
+        else
+          d[key] = ['level', 'x', 'segments'].includes(key) ? Number(t.value) : t.type === 'checkbox' ? t.checked : t.value;
+        if (['method', 'role'].includes(key)) {
+          reset();
+          if (key === 'method') {
+            d.level = 10;
+            d.vulnerable = [];
+            d.dice = [8, 8, 8, 8];
+          }
+        }
+        if (t.type === 'number' && key === 'level') return refresh(false);
+        refresh(t.type !== 'text');
+      };
+      left.onchange = (e) => {
+        if (e.target.type === 'number') refresh();
+      };
+      root.ondragover = (e) => e.preventDefault();
+      root.ondrop = async (e) => {
+        e.preventDefault();
+        const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(e);
+        if (data?.type !== 'Actor' || busy) return;
+        const a = await fromUuid(data.uuid);
+        if (a?.type === 'npc') {
+          load(a);
+          refresh();
+        }
+      };
+      root.onclick = async (e) => {
+        const key = e.target.closest('[data-forge]')?.dataset.forge;
+        if (!key || busy) return;
+        if (key === 'save') {
+          if (!left.querySelector('[data-field=review]').checked) return;
+          busy = true;
+          root.inert = true;
+          try {
+            if (!src && d.traits.split(',').filter((x) => x.trim()).length !== 4)
+              throw Error('Preencha quatro traços separados por vírgulas.');
+            await saveCreature(d, src);
+            await app.close();
+          } catch (error) {
+            ui.notifications.error('Forja · ' + error.message);
+          } finally {
+            busy = false;
+            root.inert = false;
+          }
+          return;
+        }
+        if (key === 'new') {
+          src = null;
+          d = initial(enc);
+          locks.clear();
+        }
+        if (key === 'roll') {
+          for (const [k, values] of Object.entries({ role: roles, species, rank: ranks }))
+            if (!locks.has(k)) d[k] = shuffle(Object.keys(values))[0];
+          reset();
+        }
+        if (key === 'shuffle' || key === 'roll') d.priority = shuffle(types);
+        if (key === 'pick' || key === 'roll') {
+          d.skills = [];
+          for (const k of shuffle(options[d.role]))
+            if (!forge({ ...d, skills: [...d.skills, k] }).errors.length) d.skills.push(k);
+        }
+        refresh();
+      };
+      refresh();
+    },
+  });
+}
