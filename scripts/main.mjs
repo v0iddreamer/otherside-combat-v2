@@ -1,3 +1,4 @@
+import { initForge } from './features/forge/automation.mjs';
 import { openForge } from './features/forge/ui.mjs';
 import { initStaging } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
@@ -78,6 +79,7 @@ Hooks.once('ready', () => {
     migrate().catch(err => console.warn('OtherSide | Migração da HUD',err));
   }
   patchTargets();
+  initForge();
   quietTokenlessErrors();
   hideTurnMarker();
   hideFoundryTarget();

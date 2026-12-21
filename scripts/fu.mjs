@@ -347,7 +347,7 @@ export function summaryOf(item) {
 let pendingTargets = null; // { actorId, actors: Actor[], until }
 
 /** Monta os dados de alvo no formato do FU (helpers/targeting.mjs constructData). */
-function targetData(actor) {
+export function targetData(actor) {
   const d = actor.system?.derived ?? {};
   const at = actor.system?.attributes ?? {};
   return {

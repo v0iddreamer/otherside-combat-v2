@@ -3,7 +3,20 @@ import { MODULE_ID, esc } from '../../util.mjs';
 import { DMG_TYPES_PT as damage, HAZARD_STATUS as status } from '../../fu.mjs';
 import { TERRAINS } from '../../explore-travel.mjs';
 import { THEMES } from '../encounters/encounter.mjs';
-import { forge, roles, species, ranks, levels, attrs, types, bosses, skills, options, spellList } from './rules.mjs';
+import {
+  forge,
+  statusOptions,
+  roles,
+  species,
+  ranks,
+  levels,
+  attrs,
+  types,
+  bosses,
+  skills,
+  options,
+  spellList,
+} from './rules.mjs';
 import { adapt, saveCreature } from './actor.mjs';
 
 const places = { ...Object.fromEntries(Object.entries(TERRAINS).map(([k, t]) => [k, t.label])), masmorra: 'Masmorra' };
@@ -74,13 +87,14 @@ export function preview(d, src, enc = {}) {
   const m = forge(d);
   if (m.errors.length) return `<p class="osf-error">${m.errors.map(esc).join('<br>')}</p>`;
   const [dex, ins, mig, wlp] = m.a;
-  return `<small>${esc(species[d.species])} · ${ranks[d.rank]} · ${d.method === 'quick' ? roles[d.role] : 'Livro Básico'} · NV ${d.level}</small>
+  return `<small>${esc(species[d.species])} · ${ranks[d.rank]} · ${d.method === 'quick' ? roles[d.role] : 'Livro Básico'} · NV ${d.level}${d.villain ? ' · Vilão ' + { minor: 'Menor', major: 'Maior', supreme: 'Supremo' }[d.villain] : ''}</small>
  <h3>${esc(d.name || 'Nova criatura')}</h3>
  ${stats({ PV: m.maxHP, Crise: m.crisis, PM: m.maxMP, INI: m.init })}
  ${stats({ DES: 'd' + dex, AST: 'd' + ins, VIG: 'd' + mig, VON: 'd' + wlp })}
  ${stats({ DEF: dex + m.df, DEFM: ins + m.mf, Precisão: '+' + m.acc, Magia: '+' + m.mag })}
  <p>${m.n} turno(s) · ${m.n} soldado(s) · ${d.skills.length}/${m.count} poderes livres usados</p>
  ${enc.group && (d.level < enc.group || d.level > enc.group + 5) ? '<p class="osf-error">Fora da faixa padrão deste encontro.</p>' : ''}
+ ${d.skills.includes('ambush') ? '<p>1ª rodada · Emboscada eleva DES de d' + dex + ' para d' + Math.min(12, dex + 2) + ' (máximo d12).</p>' : ''}
  <h4>Afinidades</h4>
  ${[-1, 1, 2]
    .map((v) =>
@@ -183,6 +197,7 @@ export function openForge(enc = {}, original = null) {
   <details><summary>Vulnerabilidades adicionais</summary>${types.map((k) => toggle('vulnerable-' + k, damage[k], d.vulnerable.includes(k))).join('')}</details>`
   }
   <h4>Ataques e afinidades</h4>
+  ${['sentinel', 'saboteur'].includes(r) ? select('onHit', 'Condição ao acertar o ataque normal', statusOptions(r), d.onHit ?? 'slow') + (r === 'saboteur' ? '<small>Envenenado ou Furioso exige uma vulnerabilidade adicional. A prévia já inclui esse custo.</small>' : '') : ''}
   <div class="osf-grid">${!q ? select('primary', 'Primeiro dado', labels) + select('secondary', 'Segundo dado', labels) : ''}${input('attack', 'Ataque normal')}${select('damage', 'Dano', damage)}
   ${q && (['brute', 'sentinel'].includes(r) || d.skills.some((k) => ['huntStrong', 'disruptStrong'].includes(k))) ? input('strong', 'Ataque forte') + select('strongDamage', 'Dano forte', damage) + (r === 'brute' ? '' : toggle('strongRanged', 'Forte à distância')) : ''}
   ${select('priority', 'Primeira afinidade livre', damage, d.priority[0])}${toggle('ranged', 'Normal à distância')}</div>
@@ -208,8 +223,9 @@ export function openForge(enc = {}, original = null) {
   ${button('addAttack', 'Adicionar ataque básico')}`
   }
   ${button('shuffle', 'Variar afinidades livres')}
+  ${q && r === 'brute' && d.rank !== 'champion' ? toggle('temper', 'Mau humor · +5 de dano normal em Crise em vez de +10 PV') : ''}
   <h4>Escolhas de poderes · ${d.skills.length} / ${m.count ?? '—'}</h4>
-  <small>Seleção parcial. Os valores numéricos já estão incluídos na prévia. Efeitos condicionais são lembretes.</small>
+  <small>Seleção parcial. Os valores numéricos já estão incluídos na prévia. Confira quais efeitos exigem controle manual.</small>
   ${q ? toggle('negative', 'Desvantagem · Lento nos aliados ao sair à força ou cair a 0 PV') : ''}
   ${q && d.rank === 'champion' ? select('boss', 'Habilidade de chefe', Object.fromEntries(Object.entries(bosses).map(([k, b]) => [k, b[0]]))) : ''}
   ${options[r]
@@ -267,6 +283,8 @@ export function openForge(enc = {}, original = null) {
       function reset() {
         d.skills = [];
         d.negative = false;
+        d.temper = false;
+        d.onHit = 'slow';
         d.boss = 'life';
         d.spell = spellList(d.method === 'quick' ? d.role : 'base')[0];
       }

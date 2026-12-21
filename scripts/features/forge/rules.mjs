@@ -17,6 +17,10 @@ export const species = {
   undead: 'Morto-vivo',
   plant: 'Planta',
 };
+export function statusOptions(role) {
+  const common = { slow: 'Lento', weak: 'Fraco', dazed: 'Confuso', shaken: 'Abalado' };
+  return role === 'saboteur' ? { ...common, poisoned: 'Envenenado', enraged: 'Furioso' } : common;
+}
 export const ranks = { soldier: 'Soldado', elite: 'Elite', champion: 'Campeão' };
 export const levels = [5, 10, 20, 30, 40, 50, 60];
 export const attrs = ['dex', 'ins', 'mig', 'wlp'];
@@ -91,7 +95,7 @@ export const skills = {
   magic: 'Ataque normal contra Defesa Mágica.',
   multi: 'Multi (2) no ataque normal.',
   bypass: 'Ataque normal ignora resistências.',
-  restore: 'Depois do ataque normal, recupere 10 PM (20 a partir do nível 30).',
+  restore: 'Após o ataque normal, recupera automaticamente 10 PM (20 a partir do nível 30).',
   resist: 'Resistência a dois tipos de dano não físicos.',
   slow: 'Ataque normal causa Lento ao acertar.',
   hp: 'Mais 10 PV antes da patente.',
@@ -106,10 +110,10 @@ export const skills = {
   huntStrong:
     'Ataque forte · Multi (2), RA + 15. Após resolvê-lo, acerte ou erre, não pode realizar ações nem ataques livres até o fim do próximo turno. Controle manual · p. 37.',
   disruptStrong:
-    'Ataque forte · RA + 5. O alvo não pode recuperar PV até o fim do próximo turno dele. Controle manual · p. 45.',
-  bait: 'Isca · Após um ataque corpo a corpo contra esta criatura com resultado par no teste de Precisão, acertando ou errando, faça um ataque livre normal contra o atacante com RA zero. Manual · p. 37.',
+    'Ataque forte · RA + 5. O alvo não pode recuperar PV até o fim do próximo turno dele. Efeito de turno do ProjectFU · p. 45.',
+  bait: 'Isca · Após um ataque corpo a corpo contra esta criatura com resultado par no teste de Precisão, acertando ou errando, faça um ataque livre normal contra o atacante com RA zero. Reação automática com mestre conectado · p. 37.',
   auraSlow: 'Aura tranquilizadora · Aliados que possam ver ou ouvir esta criatura ficam imunes a Lento. Manual · p. 49.',
-  ambush: 'Emboscada · Na primeira rodada, trate DES como um dado acima, até d12.',
+  ambush: 'Emboscada automática · Na primeira rodada, trate DES como um dado acima, até d12.',
   equipment: 'Usar equipamento.',
 };
 export const options = {
@@ -220,9 +224,18 @@ export function forge(d) {
     }
     pick(-1);
     if (['brute', 'sentinel'].includes(r)) pick(-1);
+    if (r === 'saboteur' && ['poisoned', 'enraged'].includes(d.onHit)) {
+      pick(-1);
+      notes.push('Vulnerabilidade adicional pela condição escolhida · Bestiário I, p. 44.');
+    }
     if (!champ) {
-      if (r === 'brute') hp += 10;
-      else if (r === 'mage') pick(2);
+      if (r === 'brute') {
+        if (d.temper)
+          notes.push(
+            'Mau humor · Em Crise, o ataque normal causa +5 de dano. Substitui os 10 PV da personalização. Automático · p. 32.',
+          );
+        else hp += 10;
+      } else if (r === 'mage') pick(2);
       else count++;
     }
     if (r === 'support' || r === 'brute') hp += 10; // diferença do perfil em relação à fórmula do ProjectFU
@@ -355,8 +368,13 @@ export function forge(d) {
         range: r !== 'brute' && d.strongRanged ? 'ranged' : 'melee',
         reminder: hunt ? skills.huntStrong : disrupt ? skills.disruptStrong : '',
       });
-    if (r === 'hunter') notes.push('Ataque normal contra criatura em Crise causa +5 de dano.');
-    if (['sentinel', 'saboteur'].includes(r)) notes.push('Cada alvo atingido pelo ataque normal sofre Lento.');
+    if (r === 'hunter') notes.push('Caçador · +5 ao aplicar o dano do ataque normal a cada alvo em Crise. Automático.');
+    if (['sentinel', 'saboteur'].includes(r)) {
+      const options = statusOptions(r),
+        id = d.onHit ?? 'slow';
+      check(Object.hasOwn(options, id), 'Condição incompatível com a função.');
+      notes.push('O ataque normal aplica ' + options[id] + ' automaticamente a cada alvo atingido.');
+    }
   }
   if (quick && r === 'support')
     check(!(chosen.includes('restore') && chosen.includes('slow')), 'Escolha Lento ou recuperar PM para o ataque normal.');

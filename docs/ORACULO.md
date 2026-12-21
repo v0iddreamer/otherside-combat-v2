@@ -1,4 +1,4 @@
-# Oráculo da Forja · prévia 0.7.18
+# Oráculo da Forja · prévia 0.7.19
 
 Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descrever criatura**. O mestre pode testar com **Usar exemplo** ou escrever uma descrição curta.
 
@@ -30,3 +30,12 @@ A Forja calcula os valores da ficha. Se a resposta incluir um campo como `hp` ou
 ## Limites
 
 Uma criatura por vez. O catálogo é parcial. O texto livre serve para sugerir escolhas e não cria efeitos mecânicos. Consulte [métodos, referências e limites da Forja](FORJA.md) para revisar a ficha antes da sessão.
+
+## Testes com descrições de campanha
+
+- “Lobo alfa” sugere Elite. Com a função Caçador fixada, o Oráculo tenta comprar o ataque forte antes dos demais poderes.
+- “Alquimista enlouquecido, sacrificou a vila pela pedra filosofal, vilão menor, usa poções para atacar” sugere Humanoide Sabotador e preserva a classificação de Vilão. Os frascos usam ataques à distância. A pedra filosofal é uma motivação.
+- “Cavaleiro morto vivo, guarda o cemitério e vê todos como seu carrasco, magia de sombra e veneno” sugere uma Sentinela com ataques de trevas e veneno. Confira os avisos se precisar de feitiços.
+- Gere “robô” duas vezes no mesmo rascunho para variar nomes e ataques. Os repertórios locais são finitos.
+
+Consulte as [automações e limitações](FORJA.md#automação-da-prévia-0719).

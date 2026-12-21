@@ -1,4 +1,4 @@
-# Forja de Criaturas · prévia 0.7.18
+# Forja de Criaturas · prévia 0.7.19
 
 Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Ative apenas o módulo de prévia. O mestre abre **Forja** no editor do mapa ou na proposta de encontro, **Forja de Criaturas** durante a preparação da cena ou **Forja de Criaturas · adaptar** no menu de um NPC. O acesso por macro é `game.modules.get("otherside-combat-v2-preview").api.openForge()`.
 
@@ -30,3 +30,16 @@ Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Ative apenas o módulo
 Teste primeiro o exemplo da p. 28 do Bestiário. Crie um Brutamontes Construto Elite de nível 30. Espere 260 PV, Crise 130, 70 PM, iniciativa 10, Precisão +3 e dano adicional +5. Verifique uma rolagem de ataque normal contra dois alvos e uma de ataque forte contra um. Teste o gasto de PM de Glacies com um Mago. Compare a ficha após recarregar o mundo. Se a validação detectar divergência após gravar o ator, ele fica para conferência sem entrar nas listas.
 
 A verificação automática cobre cálculos, dados de ficha e filtros. O Foundry real, as rolagens e o comportamento em vários clientes ainda precisam de validação. Partes independentes, transições de fase, catálogo completo de habilidades e conversões de patente de perfis externos ficam fora desta prévia.
+
+## Automação da prévia 0.7.19
+
+Use a ficha gerada pela Forja com o módulo ativo, o mestre conectado e a automação de duração de efeitos do ProjectFU ligada. A ficha e a HUD passam pelo mesmo cálculo de dano do sistema. Alterar PV manualmente ignora esse cálculo.
+
+- **Emboscada** eleva DES em um passo na primeira rodada, até d12. A Forja remove apenas o efeito que criou ao mudar de rodada ou encerrar o combate. A ficha fora de combate mostra o dado original.
+- **Caçador** soma 5 ao aplicar dano normal a cada alvo em Crise antes das afinidades. O valor genérico no cartão de ataque pode não incluir o bônus. A partir do nível 30, o ataque normal ignora resistência quando o Caçador está em Crise. O Sabotador faz isso fora de Crise. A opção de ignorar resistência da Sentinela também entra nesse cálculo.
+- **Isca** usa o resultado par de Precisão de um ataque corpo a corpo. No erro, dispara a reação. No acerto, aguarda a mensagem de dano correspondente. O ataque livre usa RA zero. Se o dano não gerar mensagem ou a ação passar por outro fluxo, confira a reação manualmente.
+- **Brutamontes** Soldado ou Elite pode trocar os 10 PV de personalização por Mau humor, com 5 de dano adicional no ataque normal em Crise. O Oráculo sugere essa opção para construtos dessa função.
+- **Sabotador e Sentinela** aplicam a condição escolhida em acertos normais. O Sabotador com Envenenado ou Furioso ganha uma vulnerabilidade adicional. O ataque forte do Sabotador aplica um efeito que zera o multiplicador de recuperação de PV até o fim do próximo turno do alvo. Acompanhe a expiração se o controle de duração estiver desligado.
+- **Recuperação de PM** após ataque normal aplica o valor do poder selecionado.
+
+O mestre ainda controla o impedimento de ações do ataque forte de Caçador, quem vê ou ouve a aura, regras de cena, invocações e outras decisões condicionais. Confira as reações se editar ou refizer um teste no chat. As automações usam os dados da Forja e os itens originais. Fichas antigas com o rascunho preservado usam o nome e a ordem do primeiro ataque como referência. Para receber os novos perfis, gere outra proposta. A atualização não reescreve fichas existentes.

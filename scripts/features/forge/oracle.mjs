@@ -15,7 +15,8 @@ const kinds = {
   construct: /\b(golem|construto|automato|maquina|robo\b|armadura animada)/,
   beast: /\b(fera|lob[oa]|urs[oa]|tigre|pantera|raposa|aguia|tubarao|javali|serpente)/,
   monster: /\b(monstro|dragao|hidra|quimera|abominacao)/,
-  humanoid: /\b(humano|cavaleir|soldado|bandido|goblin|elf[oa]|pirata|guerreir|feiticeir|brux|arqueir|mag[oa]\b)/,
+  humanoid:
+    /\b(alquimist|boticari|artific[e]|engenheir|humano|cavaleir|soldado|bandido|goblin|elf[oa]|pirata|guerreir|feiticeir|brux|arqueir|mag[oa]\b)/,
 };
 const jobs = {
   support: /\b(suporte|cura\b|curandeir|sacerdot|curar|cura os|medic[oa])/,
@@ -93,13 +94,23 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const notices = [];
   if (/\b(sem|nao|exceto|evitar)\b/.test(raw)) notices.push('Há restrições no texto. Confira cada escolha antes de salvar.');
   const s = raw.replace(/\b(?:sem|nao|exceto|evitar)\b[^.,;\n]*/g, ' ');
+  const alchemy = /\b(alquimista|boticari[oa]|formulas? alquimicas?)\b/.test(s);
+  const relic = /\bpedra filosofal\b/.test(s);
+  const elements = s.replace(/\bpedra filosofal\b/g, '');
+  const knight = /\bcavaleir[oa]\b/.test(s);
   const leader = /\b(?:chefe|lider|alfa|matriarca|patriarca)\b/.test(s) && /\b(?:matilha|alcateia|bando|lob[oa])\b/.test(s);
   const wolf = /\blob[oa]\b/.test(s);
   const explicit = match(s, { champion: /\b(campeao|campea\b|chefe|boss)\b/, elite: /\belite\b/, soldier: /\bsoldado\b/ });
-  const job = match(s.replace(/\blob[oa]\b/g, ''), jobs) ?? (leader ? 'sentinel' : wolf ? 'hunter' : undefined),
+  const job =
+      match(s.replace(/\blob[oa]\b/g, ''), jobs) ??
+      (alchemy ? 'saboteur' : leader ? 'sentinel' : wolf ? 'hunter' : undefined),
     kind = match(s, kinds);
-  const dmg = match(s.match(/(?:ataques?|dano|golpes?) (?:de |com )?(\w+)/)?.[1] ?? '', element) ?? match(s, element);
+  const dmg =
+    match(elements.match(/(?:ataques?|dano|golpes?) (?:de |com )?(\w+)/)?.[1] ?? '', element) ??
+    match(elements, element) ??
+    (alchemy ? 'poison' : undefined);
   if (!job && !kind && !dmg && !explicit) throw Error('Não reconheci o perfil. Tente incluir espécie, função ou elemento.');
+  if (!kind && !job && !explicit) throw Error('Reconheci apenas o elemento. Informe também uma espécie ou função.');
   const d = {
     ...defaults,
     ...cleanContext(seed),
@@ -181,7 +192,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
               : 'life';
     notices.push('Habilidade de chefe sugerida · ' + bosses[d.boss][0] + '.');
   }
-  d.ranged = /\b(arqueir|flecha|distancia|disparo|rifle|atirador)/.test(s);
+  d.ranged = alchemy || /\b(arqueir|flecha|distancia|disparo|rifle|atirador)/.test(s);
   const noun =
     match(s, {
       Urso: /\burso\b/,
@@ -216,9 +227,83 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     /\bantig|seculos/.test(s) ? 'ancestral' : 'persistente',
     /\bimita/.test(s) ? 'imitador' : 'territorial',
   ].join(', ');
-  d.attack = (d.ranged ? 'Disparo' : noun === 'Lobo' ? 'Mordida' : 'Golpe') + ' ' + title;
-  d.strong = 'Impacto ' + title;
-  d.strongDamage = d.damage;
+  const choose = (arr, prev) => {
+    const i = arr.indexOf(prev);
+    return arr[i < 0 ? 0 : (i + 1) % arr.length];
+  };
+  const blades = {
+    ice: ['Fio de Geada', 'Avalanche'],
+    fire: ['Talho de Brasa', 'Pira Ardente'],
+    poison: ['Corte de Cicuta', 'Sangue Ácido'],
+    dark: ['Fio da Noite', 'Último Rito'],
+    light: ['Lâmina Solar', 'Juízo da Aurora'],
+    bolt: ['Arco Voltaico', 'Sobrecarga'],
+    air: ['Corte de Vento', 'Vendaval'],
+    earth: ['Punho de Pedra', 'Falha Sísmica'],
+    physical: ['Estocada', 'Quebra-guarda'],
+  };
+  [d.attack, d.strong] = blades[d.damage];
+  if (d.ranged) d.attack = 'Tiro Perfurante';
+  if (d.species === 'construct') {
+    const cold = ['esquecido', 'gelo'].includes(d.theme) || dmg === 'ice';
+    const model = choose(
+      cold
+        ? ['Vigia da Caldeira Fria', 'Sentinela de Escória', 'Ferro Velho, Série IX']
+        : ['Vigia de Latão', 'Autômato de Cerco', 'Carrasco de Bronze'],
+      seed.name,
+    );
+    d.name = quoted ?? (noun === 'Golem' ? 'Golem ' + title : model);
+    d.attack = choose(
+      d.ranged ? ['Rajada de Rebites', 'Canhão de Pulso'] : ['Garras de Aço', 'Punho Hidráulico', 'Serra Circular'],
+      seed.attack,
+    );
+    d.strong = choose(['Prensa de Impacto', 'Martelo de Pistão', 'Ruptura do Núcleo'], seed.strong);
+    if (d.role === 'brute' && d.rank !== 'champion') d.temper = true;
+  }
+  if (alchemy) {
+    d.name =
+      quoted ??
+      choose(
+        relic
+          ? ['Silas, o Destilador de Almas', 'Aurel, o Falso Filósofo', 'Mestre do Rubedo']
+          : ['Alquimista do Vidro Negro', 'O Boticário de Cinzas', 'Mestre dos Reagentes'],
+        seed.name,
+      );
+    d.traits = [
+      /enlouquec|insan/.test(s) ? 'insano' : 'meticuloso',
+      relic ? 'obcecado' : 'curioso',
+      /sacrific/.test(s) ? 'impiedoso' : 'furtivo',
+      'inventivo',
+    ].join(', ');
+    d.attack = choose(['Ampola Cáustica', 'Frasco de Vitríolo', 'Névoa Corrosiva'], seed.attack);
+    d.strong = choose(['Elixir da Ruína', 'Transmutação Reversa', 'Sangue de Mercúrio'], seed.strong);
+    d.strongDamage = dmg === 'poison' ? 'dark' : d.damage;
+    d.strongRanged = true;
+    if (relic)
+      d.manual = /sacrific.*vila/.test(s) ? 'Sacrificou uma vila em busca da pedra filosofal.' : 'Busca a pedra filosofal.';
+    notices.push('Alquimia · os frascos são ataques à distância. Revise os tipos de dano sugeridos.');
+  }
+  if (knight && d.species === 'undead') {
+    d.name =
+      quoted ??
+      choose(
+        /cemiterio|carrasco/.test(s)
+          ? ['O Condenado das Sete Covas', 'Sir Aldren, o Insepulto', 'O Vigia dos Sem-Nome']
+          : ['O Cavaleiro sem Túmulo', 'O Último Jurado'],
+        seed.name,
+      );
+    d.attack = choose(['Fio do Sepulcro', 'Corte do Exílio', 'Espada da Vigília'], seed.attack);
+    d.strong = 'Sentença do Carrasco';
+    if (/sombr|trevas/.test(s) && /venen/.test(s)) {
+      d.damage = 'dark';
+      d.strongDamage = 'poison';
+      d.strong = choose(['Cicuta do Carrasco', 'Lâmina de Beladona', 'Veneno do Cadafalso'], seed.strong);
+    }
+    if (/vinganca/.test(s)) d.traits = 'vingativo, obstinado, atormentado, implacável';
+    if (/cemiterio|carrasco/.test(s)) d.routine = 'Defenda o cemitério. Cada intruso tem o rosto do carrasco.';
+    if (/magia/.test(s) && d.role === 'sentinel')
+      notices.push('A Sentinela usa ataques elementais. Para conjurar, escolha Mago.');
+  }
   if (d.species === 'beast' && !wolf && !d.ranged) {
     const strikes = {
       Urso: ['Garrada', 'Esmagamento'],
@@ -234,7 +319,8 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     d.strong = leader ? 'Investida Alfa' : 'Salto Predatório';
     d.traits = leader ? 'dominante, protetor, territorial, vigilante' : 'ágil, instintivo, gregário, furtivo';
   }
-  const wantsStrong = /\b(ataque forte|dois ataques|2 ataques|golpe forte)\b/.test(s);
+  if (d.role === 'saboteur' && (alchemy || /envenena/.test(s)) && d.damage === 'poison') d.onHit = 'poisoned';
+  const wantsStrong = (wolf && leader) || alchemy || /\b(ataque forte|dois ataques|2 ataques|golpe forte)\b/.test(s);
   const caster = ['mage', 'support'].includes(d.role),
     strong = ['brute', 'sentinel'].includes(d.role);
   if (caster) d.spell = d.role === 'support' ? 'Curar' : (magic[d.damage] ?? 'Glacies');
@@ -270,7 +356,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     d.routine =
       'Após o ataque forte, pule as ações e ataques livres até terminar o próximo turno. Retome o ciclo manualmente.';
   }
-  if (d.skills.includes('disruptStrong')) d.sequence = 'N F G';
+  if (d.skills.includes('disruptStrong')) d.sequence = 'F N G';
   if (leader && d.role === 'sentinel')
     d.routine =
       'Abra com o ataque normal e alterne com o ataque forte. Mantenha os aliados ao alcance da aura se ela estiver ativa.';

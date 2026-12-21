@@ -36,10 +36,10 @@ export function actorData(d) {
       damage: { melee: m.damage, ranged: m.damage, spell: m.damage },
     },
   };
-  const items = m.attacks.map((a) => ({
+  const items = m.attacks.map((a, attackSlot) => ({
     type: 'basic',
     name: a.name,
-    flags: { [MODULE_ID]: { multi: a.multi } },
+    flags: { [MODULE_ID]: { multi: a.multi, attackSlot } },
     system: {
       attributes: attributes(a.hit),
       accuracy: val(0),
