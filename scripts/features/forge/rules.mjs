@@ -103,15 +103,21 @@ export const skills = {
   armor: 'Mais Defesa · DEF +2 e DEFM +1.',
   ward: 'Mais Defesa · DEF +1 e DEFM +2.',
   fast: 'Mais Iniciativa · +4.',
+  huntStrong:
+    'Ataque forte · Multi (2), RA + 15. Após resolvê-lo, acerte ou erre, não pode realizar ações nem ataques livres até o fim do próximo turno. Controle manual · p. 37.',
+  disruptStrong:
+    'Ataque forte · RA + 5. O alvo não pode recuperar PV até o fim do próximo turno dele. Controle manual · p. 45.',
+  bait: 'Isca · Após um ataque corpo a corpo contra esta criatura com resultado par no teste de Precisão, acertando ou errando, faça um ataque livre normal contra o atacante com RA zero. Manual · p. 37.',
+  auraSlow: 'Aura tranquilizadora · Aliados que possam ver ou ouvir esta criatura ficam imunes a Lento. Manual · p. 49.',
   ambush: 'Emboscada · Na primeira rodada, trate DES como um dado acima, até d12.',
   equipment: 'Usar equipamento.',
 };
 export const options = {
   brute: ['collapse', 'guard', 'recover', 'magic'],
-  hunter: ['magic', 'ambush'],
+  hunter: ['ambush', 'bait', 'huntStrong', 'magic'],
   mage: ['restore', 'resist'],
-  saboteur: ['multi', 'magic'],
-  sentinel: ['bypass', 'multi', 'resist'],
+  saboteur: ['multi', 'magic', 'disruptStrong'],
+  sentinel: ['bypass', 'multi', 'resist', 'auraSlow'],
   support: ['restore', 'slow', 'magic', 'multi'],
   base: ['aim', 'focus', 'armor', 'ward', 'fast', 'hp', 'damage', 'cast', 'immune', 'equipment', 'multi', 'magic', 'slow'],
 };
@@ -312,16 +318,42 @@ export function forge(d) {
     range: d.ranged ? 'ranged' : 'melee',
   };
   attacks.push(normal);
-  if (quick) {
-    if (['brute', 'sentinel'].includes(r))
+  if (!quick) {
+    for (const [i, extra] of (d.extraAttacks ?? []).entries()) {
+      check(
+        typeof extra.name === 'string' &&
+          !!extra.name.trim() &&
+          !/[<>]/.test(extra.name) &&
+          attrs.includes(extra.first) &&
+          attrs.includes(extra.second) &&
+          types.includes(extra.type) &&
+          ['melee', 'ranged'].includes(extra.range),
+        'Confira nome, dados, alcance e dano do ataque ' + (i + 2) + '.',
+      );
       attacks.push({
-        name: d.strong || 'Ataque forte',
-        hit: r === 'brute' ? 'mig mig' : 'dex mig',
-        damage: 10,
+        name: extra.name.trim(),
+        hit: extra.first + ' ' + extra.second,
+        damage: 5,
         defense: 'def',
         multi: 1,
+        type: extra.type,
+        range: extra.range,
+      });
+    }
+  }
+  if (quick) {
+    const hunt = chosen.includes('huntStrong'),
+      disrupt = chosen.includes('disruptStrong');
+    if (['brute', 'sentinel'].includes(r) || hunt || disrupt)
+      attacks.push({
+        name: d.strong || 'Ataque forte',
+        hit: hunt || disrupt ? 'dex ins' : r === 'brute' ? 'mig mig' : 'dex mig',
+        damage: hunt ? 15 : disrupt ? 5 : 10,
+        defense: 'def',
+        multi: hunt ? 2 : 1,
         type: d.strongDamage ?? 'physical',
-        range: 'melee',
+        range: r !== 'brute' && d.strongRanged ? 'ranged' : 'melee',
+        reminder: hunt ? skills.huntStrong : disrupt ? skills.disruptStrong : '',
       });
     if (r === 'hunter') notes.push('Ataque normal contra criatura em Crise causa +5 de dano.');
     if (['sentinel', 'saboteur'].includes(r)) notes.push('Cada alvo atingido pelo ataque normal sofre Lento.');
@@ -332,7 +364,7 @@ export function forge(d) {
   const maxHP = (2 * l + 5 * a[2] + hp) * n,
     maxMP = (l + 5 * a[3] + mp) * (champ ? 2 : 1);
   const sequence = (d.sequence ?? '').toUpperCase().replace(/[ ,→-]/g, '');
-  const allowed = 'NG' + (attacks.length > 1 ? 'F' : '') + (magic.length ? 'M' : '');
+  const allowed = 'NG' + (quick && attacks.length > 1 ? 'F' : '') + (magic.length ? 'M' : '');
   check(
     [...(sequence + (d.crisisMove ?? ''))].every((k) => allowed.includes(k)),
     'Use apenas as ações disponíveis na rotina · ' + allowed,

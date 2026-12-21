@@ -1,4 +1,4 @@
-# Forja de Criaturas · prévia 0.7.16
+# Forja de Criaturas · prévia 0.7.18
 
 Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Ative apenas o módulo de prévia. O mestre abre **Forja** no editor do mapa ou na proposta de encontro, **Forja de Criaturas** durante a preparação da cena ou **Forja de Criaturas · adaptar** no menu de um NPC. O acesso por macro é `game.modules.get("otherside-combat-v2-preview").api.openForge()`.
 
@@ -10,6 +10,12 @@ Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Ative apenas o módulo
 4. Para sugerir ações, escreva por exemplo `N F G` na rotina de uma Sentinela. A sequência considera as rodadas e a posição do turno, sem interpretar o histórico de ações. N usa o ataque normal, F o forte, M a magia e G a guarda. A prioridade em Crise é opcional. O mestre decide se executa a sugestão.
 5. Se desejar, marque a inclusão nas listas de lugar e tema. Salve e confira a ficha na pasta **OtherSide · Forja**. Sorteie novamente no encontro. A inclusão torna a criatura candidata, sem garantir a seleção. O filtro **Listas do mestre** inclui adições manuais. Os ajustes de ameaça e de NPCs aliados valem para a proposta atual.
 6. A biblioteca abre o rascunho da Forja para criar uma variante. Alterações posteriores na ficha precisam ser revistas. Uma ficha externa arrastada para a janela gera uma cópia de nível adaptado. A adaptação não cadastra automaticamente o resultado nas listas.
+
+## Ataques e sorteios
+
+- **Livro Básico, p. 303** · Use **Adicionar ataque básico** para criar quantos ataques precisar, cada um com nome, dados, alcance e tipo de dano próprios. Os adicionais começam em RA + 5. Neste editor os poderes que modificam um ataque básico se aplicam ao primeiro. Configure outras combinações diretamente na ficha.
+- **Bestiário I, pp. 32, 37, 45 e 48** · Brutamontes e Sentinela já têm ataque forte. Caçador e Sabotador podem escolhê-lo em Poderes. A versão do Caçador usa DES + AST e Multi (2). A do Sabotador impede recuperação de PV até o fim do próximo turno do alvo. Os efeitos condicionais exigem controle manual. A quantidade de ataques disponíveis não aumenta os turnos da criatura.
+- **Encontros** · Ao escolher lugar ou tema, você pode permitir o sorteio da criatura em cada lista indicada. Deixe desmarcado para criar só a ficha. O aviso de revisão lembra de conferir efeitos manuais antes de salvar.
 
 ## Escopo das regras
 

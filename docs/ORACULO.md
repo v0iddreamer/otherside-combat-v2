@@ -1,4 +1,4 @@
-# Oráculo da Forja · prévia 0.7.17
+# Oráculo da Forja · prévia 0.7.18
 
 Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descrever criatura**. O mestre pode testar com **Usar exemplo** ou escrever uma descrição curta.
 
@@ -7,7 +7,13 @@ Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descr
 1. Use **Gerar proposta**. O Oráculo interpreta palavras-chave em português e monta um rascunho de Criação rápida. O exemplo sugere uma Sentinela de nível 10, o patamar seguinte ao nível 6 do grupo. Confira a ameaça no encontro.
 2. Leia as pistas e os avisos. Revise as escolhas sugeridas, inclusive as que você deixou em aberto. O termo “chefe” sozinho não concede Pontos Ultima. Restrições e frases ambíguas podem exigir ajustes manuais.
 3. Confira os quatro traços, poderes, ataques e arte. A proposta preserva o retrato, o tema e o lugar. **Restaurar rascunho anterior** desfaz a última proposta enquanto ela estiver disponível.
-4. Confirme a revisão e salve para criar a ficha. A inclusão nas listas de encontros é opcional.
+4. Use **Criar ficha** depois da revisão. A inclusão nas listas de encontros é opcional.
+
+## Como comparar duas propostas
+
+Com função e patente livres, experimente “lobo normal” e depois “lobo chefe de matilha”. A primeira proposta usa Caçador Soldado com Mordida, Emboscada e Isca. A segunda sugere Sentinela Campeão com Mordida Imobilizadora, Investida Alfa e aura. São escolhas editáveis de criação. Se o chefe lutar acompanhado, ajuste a equivalência em soldados. O nome de chefe por si só não dá Pontos Ultima.
+
+Para pedir dois ataques a um Caçador, experimente “lobo caçador com dois ataques”. O ataque forte usa uma escolha de poder e impede ações e ataques livres até o fim do turno seguinte após o uso. O mestre controla essa restrição. A opção **Adicionar ataque básico** fica no método **Livro Básico**. Gerar uma nova proposta pelo Oráculo volta à Criação rápida.
 
 ## Importação manual opcional
 

@@ -31,6 +31,7 @@ export function initial(enc = {}) {
     damage: 'physical',
     strongDamage: 'physical',
     attack: '',
+    extraAttacks: [],
     strong: '',
     skills: [],
     negative: false,
@@ -73,7 +74,7 @@ export function preview(d, src, enc = {}) {
   const m = forge(d);
   if (m.errors.length) return `<p class="osf-error">${m.errors.map(esc).join('<br>')}</p>`;
   const [dex, ins, mig, wlp] = m.a;
-  return `<small>${esc(species[d.species])} · ${ranks[d.rank]} · NV ${d.level}</small>
+  return `<small>${esc(species[d.species])} · ${ranks[d.rank]} · ${d.method === 'quick' ? roles[d.role] : 'Livro Básico'} · NV ${d.level}</small>
  <h3>${esc(d.name || 'Nova criatura')}</h3>
  ${stats({ PV: m.maxHP, Crise: m.crisis, PM: m.maxMP, INI: m.init })}
  ${stats({ DES: 'd' + dex, AST: 'd' + ins, VIG: 'd' + mig, VON: 'd' + wlp })}
@@ -90,7 +91,7 @@ export function preview(d, src, enc = {}) {
    )
    .join('')}
  ${m.immune.length ? '<p>Imunidades · ' + m.immune.map((k) => status[k]).join(', ') + '</p>' : ''}
- <h4>Ações</h4>
+ <h4>Ataques · ${m.attacks.length}</h4>
  ${m.attacks
    .map(
      (a) =>
@@ -99,7 +100,7 @@ export function preview(d, src, enc = {}) {
          .map((k) => labels[k])
          .join(
            ' + ',
-         )} + ${m.acc} vs ${a.def === 'mdef' ? 'DEFM' : 'DEF'}<br>RA + ${a.damage + m.damage} · ${damage[a.type]} ${a.multi === 2 ? '· Multi (2)' : ''}</p>`,
+         )} + ${m.acc} vs ${a.defense === 'mdef' ? 'DEFM' : 'DEF'}<br>RA + ${a.damage + m.damage} · ${damage[a.type]} · ${a.range === 'ranged' ? 'À distância' : 'Corpo a corpo'} ${a.multi === 2 ? '· Multi (2)' : ''}</p>`,
    )
    .join('')}
  ${m.magic.map((k) => '<p>' + esc(k) + ' · ProjectFU</p>').join('')}
@@ -183,8 +184,29 @@ export function openForge(enc = {}, original = null) {
   }
   <h4>Ataques e afinidades</h4>
   <div class="osf-grid">${!q ? select('primary', 'Primeiro dado', labels) + select('secondary', 'Segundo dado', labels) : ''}${input('attack', 'Ataque normal')}${select('damage', 'Dano', damage)}
-  ${q && ['brute', 'sentinel'].includes(r) ? input('strong', 'Ataque forte') + select('strongDamage', 'Dano forte', damage) : ''}
+  ${q && (['brute', 'sentinel'].includes(r) || d.skills.some((k) => ['huntStrong', 'disruptStrong'].includes(k))) ? input('strong', 'Ataque forte') + select('strongDamage', 'Dano forte', damage) + (r === 'brute' ? '' : toggle('strongRanged', 'Forte à distância')) : ''}
   ${select('priority', 'Primeira afinidade livre', damage, d.priority[0])}${toggle('ranged', 'Normal à distância')}</div>
+  ${
+    q
+      ? '<small>' +
+        (['hunter', 'saboteur'].includes(r)
+          ? 'Para um segundo ataque, escolha Ataque forte em Poderes.'
+          : ['brute', 'sentinel'].includes(r)
+            ? 'A função inclui dois ataques.'
+            : 'A função inclui um ataque básico e magia.') +
+        ' Para montar outros ataques, use Livro Básico.</small>'
+      : `<small>Livro Básico, p. 303 · Cada ataque adicional começa com RA + 5. Os poderes de ataque acima da base ficam no ataque normal.</small>
+  ${(d.extraAttacks ?? [])
+    .map(
+      (a, i) => `<fieldset><legend>Ataque ${i + 2}</legend><div class="osf-grid">
+  <label>Nome<input type="text" data-field="extra-${i}-name" value="${esc(a.name)}"></label>
+  ${select('extra-' + i + '-range', 'Alcance', { melee: 'Corpo a corpo', ranged: 'À distância' }, a.range)}
+  ${select('extra-' + i + '-first', 'Primeiro dado', labels, a.first)}${select('extra-' + i + '-second', 'Segundo dado', labels, a.second)}
+  ${select('extra-' + i + '-type', 'Dano', damage, a.type)}${button('delAttack-' + i, 'Remover ataque')}</div></fieldset>`,
+    )
+    .join('')}
+  ${button('addAttack', 'Adicionar ataque básico')}`
+  }
   ${button('shuffle', 'Variar afinidades livres')}
   <h4>Escolhas de poderes · ${d.skills.length} / ${m.count ?? '—'}</h4>
   <small>Seleção parcial. Os valores numéricos já estão incluídos na prévia. Efeitos condicionais são lembretes.</small>
@@ -203,9 +225,8 @@ export function openForge(enc = {}, original = null) {
   ${select('crisisMove', 'Em Crise · sugestão prioritária', { '': 'Seguir ciclo', N: 'Ataque normal', F: 'Ataque forte', M: 'Magia', G: 'Guarda' })}
   ${input('routine', 'Instruções táticas')}${input('manual', 'Anotação do mestre · sem efeito automático')}
   <h4>Encontros</h4><div class="osf-grid">${select('place', 'Lugar', { '': 'Nenhum', ...places })}${select('theme', 'Tema', { '': 'Nenhum', ...THEMES })}</div>
-  ${toggle('publish', 'Incluir nas listas selecionadas ao salvar')}`
-  }
-  ${toggle('review', 'Conferi a ficha, as afinidades e os efeitos manuais', false)}`;
+  ${d.place || d.theme ? toggle('publish', 'Permitir sorteio em encontros de ' + [places[d.place], THEMES[d.theme]].filter(Boolean).join(' e ')) + '<small>Opcional. Desmarcado, salva apenas a ficha. Marcado, a criatura poderá aparecer em cada lista selecionada.</small>' : '<small>Apenas a ficha será criada. Escolha um lugar ou tema para habilitar o sorteio em encontros.</small>'}`
+  }`;
   }
   return foundry.applications.api.DialogV2.wait({
     window: { title: 'OtherSide · Forja de Criaturas' },
@@ -229,13 +250,19 @@ export function openForge(enc = {}, original = null) {
           left.scrollTop = y;
         }
         const y = right.scrollTop;
-        right.innerHTML = preview(d, src, enc) + button('save', src ? 'Criar cópia' : 'Criar ficha');
+        const missing = !d.name.trim()
+          ? 'Informe o nome.'
+          : !src && d.traits.split(',').filter((t) => t.trim()).length !== 4
+            ? 'Preencha quatro traços separados por vírgulas.'
+            : '';
+        right.innerHTML =
+          preview(d, src, enc) +
+          '<p>' +
+          (missing || 'Revise as afinidades e os efeitos manuais antes de criar.') +
+          '</p>' +
+          button('save', src ? 'Criar cópia' : 'Criar ficha');
         right.scrollTop = y;
-        right.querySelector('button').disabled =
-          busy ||
-          !left.querySelector('[data-field=review]').checked ||
-          !d.name.trim() ||
-          (!src && forge(d).errors.length > 0);
+        right.querySelector('button').disabled = busy || !!missing || (!src && forge(d).errors.length > 0);
       }
       function reset() {
         d.skills = [];
@@ -259,8 +286,6 @@ export function openForge(enc = {}, original = null) {
         }
         if (!key || busy) return;
         const [group, id] = key.split('-');
-        if (key !== 'review') left.querySelector('[data-field=review]').checked = false;
-        if (key === 'review') return refresh(false);
         if (key === 'library') {
           if (t.value) load(game.actors.get(t.value));
           return refresh();
@@ -269,6 +294,10 @@ export function openForge(enc = {}, original = null) {
           if (t.checked) locks.add(id);
           else locks.delete(id);
           return;
+        }
+        if (group === 'extra') {
+          d.extraAttacks[id][key.split('-')[2]] = t.value;
+          return refresh(false);
         }
         if (key === 'hpTimes') d.skills = [...d.skills.filter((k) => k !== 'hp'), ...Array(Number(t.value)).fill('hp')];
         else if (group === 'skills' || group === 'vulnerable')
@@ -279,12 +308,16 @@ export function openForge(enc = {}, original = null) {
           d[key] = ['level', 'x', 'segments'].includes(key) ? Number(t.value) : t.type === 'checkbox' ? t.checked : t.value;
         if (['method', 'role'].includes(key)) {
           reset();
+          d.sequence = '';
+          d.crisisMove = '';
+          d.routine = '';
           if (key === 'method') {
             d.level = 10;
             d.vulnerable = [];
             d.dice = [8, 8, 8, 8];
           }
         }
+        if (!d.place && !d.theme) d.publish = false;
         if (t.type === 'number' && key === 'level') return refresh(false);
         refresh(t.type !== 'text');
       };
@@ -355,7 +388,6 @@ export function openForge(enc = {}, original = null) {
           return;
         }
         if (key === 'save') {
-          if (!left.querySelector('[data-field=review]').checked) return;
           busy = true;
           root.inert = true;
           try {
@@ -371,6 +403,21 @@ export function openForge(enc = {}, original = null) {
           }
           return;
         }
+        if (key === 'addAttack') {
+          (d.extraAttacks ??= []).push({
+            name: 'Ataque ' + ((d.extraAttacks?.length ?? 0) + 2),
+            first: 'dex',
+            second: 'mig',
+            range: 'melee',
+            type: 'physical',
+          });
+          refresh();
+          const field = left.querySelector('[data-field="extra-' + (d.extraAttacks.length - 1) + '-name"]');
+          field.focus();
+          field.select();
+          return;
+        }
+        if (key.startsWith('delAttack-')) d.extraAttacks.splice(Number(key.split('-')[1]), 1);
         if (key === 'new') {
           src = null;
           d = initial(enc);

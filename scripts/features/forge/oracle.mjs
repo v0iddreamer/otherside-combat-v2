@@ -1,5 +1,5 @@
 // Interpretação local em português. O único destino é um rascunho da Forja.
-import { forge, roles, ranks, species, types, levels, options, bosses, spellList } from './rules.mjs';
+import { forge, roles, ranks, species, types, levels, options, skills, bosses, spellList } from './rules.mjs';
 
 const fold = (s) =>
   s
@@ -93,8 +93,10 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const notices = [];
   if (/\b(sem|nao|exceto|evitar)\b/.test(raw)) notices.push('Há restrições no texto. Confira cada escolha antes de salvar.');
   const s = raw.replace(/\b(?:sem|nao|exceto|evitar)\b[^.,;\n]*/g, ' ');
+  const leader = /\b(?:chefe|lider|alfa|matriarca|patriarca)\b/.test(s) && /\b(?:matilha|alcateia|bando|lob[oa])\b/.test(s);
+  const wolf = /\blob[oa]\b/.test(s);
   const explicit = match(s, { champion: /\b(campeao|campea\b|chefe|boss)\b/, elite: /\belite\b/, soldier: /\bsoldado\b/ });
-  const job = match(s, jobs),
+  const job = match(s.replace(/\blob[oa]\b/g, ''), jobs) ?? (leader ? 'sentinel' : wolf ? 'hunter' : undefined),
     kind = match(s, kinds);
   const dmg = match(s.match(/(?:ataques?|dano|golpes?) (?:de |com )?(\w+)/)?.[1] ?? '', element) ?? match(s, element);
   if (!job && !kind && !dmg && !explicit) throw Error('Não reconheci o perfil. Tente incluir espécie, função ou elemento.');
@@ -103,7 +105,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     ...cleanContext(seed),
     role: job ?? 'brute',
     species: kind ?? 'monster',
-    rank: explicit ?? 'soldier',
+    rank: explicit ?? (leader ? 'elite' : 'soldier'),
     damage: dmg ?? 'physical',
   };
   for (const k of ['role', 'species', 'rank'])
@@ -111,6 +113,30 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
       d[k] = seed[k];
       if (k === 'rank') d.x = seed.x;
     }
+  for (const k of locks)
+    if ({ role: job, rank: explicit, species: kind }[k] && { role: job, rank: explicit, species: kind }[k] !== d[k])
+      notices.push(
+        'Escolha fixada prevaleceu sobre a descrição · ' +
+          { role: roles[d.role], rank: ranks[d.rank], species: species[d.species] }[k],
+      );
+  if (leader)
+    notices.push('Liderança da matilha · sugestão editável. Confira a patente e a equivalência se houver acompanhantes.');
+  if (dmg && dmg !== 'physical') {
+    const counter = {
+      fire: 'ice',
+      ice: 'fire',
+      bolt: 'earth',
+      earth: 'air',
+      air: 'earth',
+      light: 'dark',
+      dark: 'light',
+      poison: 'fire',
+    }[dmg];
+    const affinity = ['elemental', 'monster', 'demon'].includes(d.species)
+      ? [dmg, counter]
+      : [counter, ...d.priority.filter((k) => k !== dmg), dmg];
+    d.priority = [...new Set([...affinity, ...d.priority])];
+  }
   const party = s.match(/\b(?:jogadores|grupo|herois|pjs) (?:de |no )?(?:nivel|nv\.?) *(\d+)/);
   if (party && !enc.group) {
     d.level = levels.find((l) => l >= Number(party[1])) ?? 60;
@@ -146,7 +172,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     d.boss =
       summon && d.villain
         ? 'summon'
-        : /\bcrise/.test(s)
+        : leader || /\bcrise/.test(s)
           ? 'crisis'
           : /\b(adapt|assimila)/.test(s)
             ? 'adapt'
@@ -158,6 +184,19 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   d.ranged = /\b(arqueir|flecha|distancia|disparo|rifle|atirador)/.test(s);
   const noun =
     match(s, {
+      Urso: /\burso\b/,
+      Tigre: /\btigre\b/,
+      Pantera: /\bpantera\b/,
+      Serpente: /\bserpente\b/,
+      Raposa: /\braposa\b/,
+      Javali: /\bjavali\b/,
+      Tubarão: /\btubarao\b/,
+      Águia: /\baguia\b/,
+      Arqueiro: /\barqueiro\b/,
+      Bandido: /\bbandido\b/,
+      Goblin: /\bgoblin\b/,
+      Esqueleto: /\besqueleto\b/,
+      Loba: /\bloba\b/,
       Lobo: /\blobo\b/,
       Cavaleiro: /\bcavaleiro\b/,
       Gigante: /\bgigante\b/,
@@ -166,7 +205,11 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
       Golem: /\bgolem\b/,
     }) ?? names[d.species];
   const title = dmg ? titles[dmg] : (themes[d.theme] ?? titles.physical);
-  d.name = quoted ?? noun + ' ' + title;
+  d.name =
+    quoted ??
+    (wolf
+      ? noun + (leader ? ' · Chefe da Matilha' : '') + (dmg ? ' ' + title : '')
+      : noun + (leader ? ' · Líder do Bando' : '') + ' ' + title);
   d.traits = [
     style[d.role],
     /\besquec/.test(s) ? 'esquecido' : 'reservado',
@@ -176,6 +219,22 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   d.attack = (d.ranged ? 'Disparo' : noun === 'Lobo' ? 'Mordida' : 'Golpe') + ' ' + title;
   d.strong = 'Impacto ' + title;
   d.strongDamage = d.damage;
+  if (d.species === 'beast' && !wolf && !d.ranged) {
+    const strikes = {
+      Urso: ['Garrada', 'Esmagamento'],
+      Javali: ['Presas', 'Atropelo'],
+      Águia: ['Bicada', 'Mergulho'],
+      Serpente: ['Bote', 'Constrição'],
+      Tubarão: ['Mordida', 'Frenesi'],
+    };
+    [d.attack, d.strong] = strikes[noun] ?? ['Mordida', 'Salto Predatório'];
+  }
+  if (wolf) {
+    if (!d.ranged) d.attack = leader && d.role === 'sentinel' ? 'Mordida Imobilizadora' : 'Mordida';
+    d.strong = leader ? 'Investida Alfa' : 'Salto Predatório';
+    d.traits = leader ? 'dominante, protetor, territorial, vigilante' : 'ágil, instintivo, gregário, furtivo';
+  }
+  const wantsStrong = /\b(ataque forte|dois ataques|2 ataques|golpe forte)\b/.test(s);
   const caster = ['mage', 'support'].includes(d.role),
     strong = ['brute', 'sentinel'].includes(d.role);
   if (caster) d.spell = d.role === 'support' ? 'Curar' : (magic[d.damage] ?? 'Glacies');
@@ -183,13 +242,22 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   d.sequence = caster ? 'M N G' : strong ? 'N F G' : 'N G';
   if (/\bcrise/.test(s)) d.crisisMove = strong ? 'F' : caster ? 'M' : 'N';
   const wanted = [];
+  if (leader && d.role === 'sentinel') wanted.push('auraSlow', 'multi');
+  if (wantsStrong && !strong) {
+    if (d.role === 'hunter') wanted.push('huntStrong');
+    else if (d.role === 'saboteur') wanted.push('disruptStrong');
+    else notices.push('Segundo ataque indisponível para esta função no catálogo rápido. Use o método Livro Básico.');
+  }
   if (/\b(multi|varios alvos|area)\b/.test(s) && d.role !== 'brute') wanted.push('multi');
   if (/\bresistent/.test(s) && !['brute', 'sentinel', 'support'].includes(d.role)) wanted.push('resist');
   if (/\bemboscada/.test(s)) wanted.push('ambush');
-  for (const k of new Set([...wanted, ...options[d.role]])) {
+  const pool = options[d.role].filter(
+    (k) => !['huntStrong', 'disruptStrong'].includes(k) && !(wolf && k === 'magic' && !/magia|magico|magica/.test(s)),
+  );
+  for (const k of new Set([...wanted, ...pool])) {
     const trial = { ...d, skills: [...d.skills, k] };
     if (!forge(trial).errors.length) d.skills.push(k);
-    else if (wanted.includes(k)) notices.push('Pedido sem opção compatível nesta ficha · ' + k + '.');
+    else if (wanted.includes(k)) notices.push('Pedido sem opção compatível nesta ficha · ' + skills[k] + '.');
   }
   if (/\b(imita|atrai|transform|regenera|invisiv|ressuscita)/.test(s))
     notices.push('Confira os efeitos narrativos. Nenhum efeito especial é criado a partir de texto livre.');
@@ -197,6 +265,19 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     notices.push(
       'Sugestão para dados ausentes · ' + [!job && roles[d.role], !kind && species[d.species]].filter(Boolean).join(' • '),
     );
+  if (d.skills.includes('huntStrong')) {
+    d.sequence = '';
+    d.routine =
+      'Após o ataque forte, pule as ações e ataques livres até terminar o próximo turno. Retome o ciclo manualmente.';
+  }
+  if (d.skills.includes('disruptStrong')) d.sequence = 'N F G';
+  if (leader && d.role === 'sentinel')
+    d.routine =
+      'Abra com o ataque normal e alterne com o ataque forte. Mantenha os aliados ao alcance da aura se ela estiver ativa.';
+  if (wolf && d.role === 'hunter' && !d.routine)
+    d.routine = 'Persiga inimigos em Crise para aproveitar o dano adicional da Mordida.';
+  if (forge(d).count > d.skills.length)
+    notices.push('Restam escolhas de poder. Revise as opções disponíveis antes de salvar.');
   const read = [
     kind && species[kind],
     job && roles[job],
@@ -242,6 +323,7 @@ export function promptFor(text, seed, enc = {}, locks = new Set()) {
         attack: 'Lança de gelo',
         skills: [],
       }),
+    'Use strong somente para brute, sentinel, hunter com huntStrong ou saboteur com disruptStrong. Para o chefe da matilha, considere sentinel com auraSlow.',
     'Opcionais: ranged (booleano), strong (nome), spell (obrigatório para Mago ou Suporte), x (1 a 6, obrigatório para Campeão), boss (obrigatório para Campeão), villain. Reforços (summon) requer Vilão. Se tiver dúvida, use skills vazio.',
     JSON.stringify({
       ...enums,
@@ -293,6 +375,12 @@ export function importDraft(text, seed, defaults, locks = new Set()) {
     throw Error('Confira boss e x. Use os dois somente para Campeão.');
   const caster = ['mage', 'support'].includes(o.role);
   if (caster ? !spellList(o.role).includes(o.spell) : 'spell' in o) throw Error('Feitiço incompatível.');
+  if (
+    'strong' in o &&
+    !['brute', 'sentinel'].includes(o.role) &&
+    !o.skills.some((k) => ['huntStrong', 'disruptStrong'].includes(k))
+  )
+    throw Error('Ataque forte indisponível. Confira a função e os poderes escolhidos.');
   const d = { ...defaults, ...cleanContext(seed), ...o, traits: o.traits.join(', '), strongDamage: o.damage };
   return requireValid(d);
 }

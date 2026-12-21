@@ -48,7 +48,7 @@ export function actorData(d) {
       damageType: val(a.type),
       defense: a.defense,
       type: val(a.range),
-      description: a.multi > 1 ? '<p>Multi (2)</p>' : '',
+      description: (a.multi > 1 ? '<p>Multi (2)</p>' : '') + (a.reminder ? '<p>' + esc(a.reminder) + '</p>' : ''),
     },
   }));
   if (d.skills.includes('collapse'))
@@ -148,9 +148,13 @@ export async function saveCreature(d, source) {
   const ActorClass = CONFIG.Actor.documentClass;
   const verify = (a) => {
     const s = a.system;
-    if (!source && (attrs.some((k,i)=>s.attributes[k].base!==m.a[i]) ||
-        Object.entries(m.aff).some(([k,v])=>s.affinities[k].base!==v) ||
-        m.immune.some(k=>!s.immunities[k].base))) throw Error('Atributos ou afinidades divergiram da prévia.');
+    if (
+      !source &&
+      (attrs.some((k, i) => s.attributes[k].base !== m.a[i]) ||
+        Object.entries(m.aff).some(([k, v]) => s.affinities[k].base !== v) ||
+        m.immune.some((k) => !s.immunities[k].base))
+    )
+      throw Error('Atributos ou afinidades divergiram da prévia.');
     if (s.resources.hp.max !== (source ? m.hp : m.maxHP) || s.resources.mp.max !== (source ? m.mp : m.maxMP))
       throw Error('PV ou PM divergiram. Confira o original e os efeitos ativos.');
     if (
