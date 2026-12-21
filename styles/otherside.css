@@ -1804,3 +1804,10 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 .osf label.osf-check{flex-wrap:nowrap}
 .osf input[type=checkbox]{flex:none}
 @media(max-width:690px){.osf{display:block;max-height:68vh;overflow:auto}.osf :is(section,aside){max-height:none}}
+.osf .os-oracle{border:1px solid #7353a9;border-left:3px solid #86f5ef;padding:10px 12px;background:linear-gradient(115deg,#30234e,#161627);margin-bottom:12px}
+.osf .os-oracle>summary{color:#96f5ee;letter-spacing:.05em;margin:0;line-height:1.6}
+.osf .os-oracle textarea{width:100%;min-height:68px;resize:vertical;background:#100d21;color:#fafaff;padding:8px;border:1px solid #756397;margin-top:7px;font:14px/1.4 system-ui}
+.osf .os-oracle textarea::placeholder{color:#bcb5d5}
+.osf .os-oracle button{min-height:32px;font:600 13px system-ui}
+.osf .os-oracle [data-forge=suggest]{background:#9af2eb;color:#181329}
+.osf .os-oracle-msg{white-space:pre-line;overflow-wrap:anywhere;color:#ffdb9a}

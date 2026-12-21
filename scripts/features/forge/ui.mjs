@@ -1,3 +1,4 @@
+import { interpret, importDraft, promptFor } from './oracle.mjs';
 import { MODULE_ID, esc } from '../../util.mjs';
 import { DMG_TYPES_PT as damage, HAZARD_STATUS as status } from '../../fu.mjs';
 import { TERRAINS } from '../../explore-travel.mjs';
@@ -116,7 +117,28 @@ export function openForge(enc = {}, original = null) {
     src = null,
     busy = false;
   const locks = new Set();
+  let concept = '',
+    response = '',
+    message = '',
+    opened = false,
+    undo = null;
+  const oracle = () => `<details class="os-oracle" ${opened ? 'open' : ''}>
+    <summary>✦ Oráculo · descrever criatura</summary>
+    <small>Uma criatura por vez · Criação rápida. Palavras-chave locais, sem envio de dados. A proposta substitui o rascunho e preserva retrato, tema e lugar.</small>
+    <textarea data-oracle="concept" maxlength="1500" rows="3" aria-label="Conceito" placeholder="Cavaleiro morto-vivo de gelo que protege ruínas. Chefe para quatro heróis de nível 6.">${esc(concept)}</textarea>
+    <div class="osf-grid">${button('suggest', 'Gerar proposta')}${button('example', 'Usar exemplo')}</div>
+    <details><summary>Usar ChatGPT manualmente</summary>
+    <small>Copie o conceito, as opções e o contexto do encontro. Envie por conta própria e cole abaixo a resposta JSON.</small>
+    ${button('copy', 'Copiar prompt')}
+    <textarea data-oracle="response" rows="3" maxlength="6000" aria-label="Resposta JSON" placeholder="Cole o JSON aqui">${esc(response)}</textarea>
+    ${button('import', 'Validar e importar')}</details>
+    <div class="os-oracle-msg" role="status">${esc(message)}</div>
+    ${undo ? button('undo', 'Restaurar rascunho anterior') : ''}
+  </details>`;
   const load = (a) => {
+    undo = null;
+    message = '';
+    opened = false;
     const draft = a.getFlag(MODULE_ID, 'forge')?.draft;
     src = draft ? null : a;
     d = draft
@@ -139,7 +161,7 @@ export function openForge(enc = {}, original = null) {
     const library = Object.fromEntries(
       game.actors.filter((a) => a.type === 'npc' && a.getFlag(MODULE_ID, 'forge')).map((a) => [a.id, a.name]),
     );
-    return `<div class="osf-grid">${select('library', 'Biblioteca · carregar uma cópia', { '': 'Escolha ou arraste um NPC', ...library })}${button('new', 'Nova criatura')}</div>
+    return `${src ? '' : oracle()}<div class="osf-grid">${select('library', 'Biblioteca · carregar uma cópia', { '': 'Escolha ou arraste um NPC', ...library })}${button('new', 'Nova criatura')}</div>
   <small>Arraste um NPC para adaptar. A biblioteca recupera o rascunho original, sem edições posteriores da ficha.</small>
   <div class="osf-grid">${input('name', 'Nome')}${src ? input('level', 'Nível da cópia', 'number') : select('method', 'Método', { quick: 'Bestiário · Rápido', base: 'Livro Básico' })}</div>
   ${
@@ -199,6 +221,11 @@ export function openForge(enc = {}, original = null) {
         if (full) {
           const y = left.scrollTop;
           left.innerHTML = editor();
+          const panel = left.querySelector('.os-oracle');
+          if (panel)
+            panel.ontoggle = () => {
+              if (panel.isConnected) opened = panel.open;
+            };
           left.scrollTop = y;
         }
         const y = right.scrollTop;
@@ -222,6 +249,14 @@ export function openForge(enc = {}, original = null) {
       left.oninput = (e) => {
         const t = e.target,
           key = t.dataset.field;
+        if (t.dataset.oracle === 'concept') {
+          concept = t.value;
+          return;
+        }
+        if (t.dataset.oracle === 'response') {
+          response = t.value;
+          return;
+        }
         if (!key || busy) return;
         const [group, id] = key.split('-');
         if (key !== 'review') left.querySelector('[data-field=review]').checked = false;
@@ -270,6 +305,55 @@ export function openForge(enc = {}, original = null) {
       root.onclick = async (e) => {
         const key = e.target.closest('[data-forge]')?.dataset.forge;
         if (!key || busy) return;
+        if (['suggest', 'example', 'copy', 'import', 'undo'].includes(key)) {
+          const info = left.querySelector('.os-oracle-msg');
+          try {
+            if (key === 'example') {
+              concept =
+                'Um cavaleiro morto-vivo que protege ruínas congeladas. Usa ataques de gelo. Chefe para quatro heróis de nível 6, agressivo em Crise.';
+              left.querySelector('[data-oracle=concept]').value = concept;
+              return;
+            }
+            if (key === 'copy') {
+              const prompt = promptFor(concept, d, enc, locks);
+              try {
+                await navigator.clipboard.writeText(prompt);
+                info.textContent = 'Prompt copiado. Cole a resposta no campo JSON.';
+              } catch {
+                const area = document.createElement('textarea');
+                area.readOnly = true;
+                area.value = prompt;
+                info.textContent = 'Copie manualmente com Ctrl+C.';
+                info.append(area);
+                area.select();
+              }
+              return;
+            }
+            if (key === 'undo') {
+              d = undo;
+              undo = null;
+              message = 'Rascunho restaurado.';
+            } else {
+              const result =
+                key === 'import'
+                  ? {
+                      draft: importDraft(response, d, initial(enc), locks),
+                      notices: ['Resposta validada. Confira as escolhas antes de criar.'],
+                    }
+                  : interpret(concept, d, initial(enc), enc, locks);
+              undo = d;
+              d = result.draft;
+              message = result.notices.join('\n');
+            }
+            opened = true;
+            refresh();
+            left.scrollTop = 0;
+            right.scrollTop = 0;
+          } catch (err) {
+            info.textContent = err.message;
+          }
+          return;
+        }
         if (key === 'save') {
           if (!left.querySelector('[data-field=review]').checked) return;
           busy = true;
@@ -291,6 +375,11 @@ export function openForge(enc = {}, original = null) {
           src = null;
           d = initial(enc);
           locks.clear();
+          undo = null;
+          message = '';
+          concept = '';
+          response = '';
+          opened = false;
         }
         if (key === 'roll') {
           for (const [k, values] of Object.entries({ role: roles, species, rank: ranks }))
