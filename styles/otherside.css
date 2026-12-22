@@ -1831,3 +1831,17 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 .os-roster label[hidden]{display:none}
 .os-roster output{display:block;color:#7cf2e5;padding:8px 0;border-top:1px solid #776794}
 .os-roster label:has(input:focus-visible){background:#463865}
+
+/* Seleção local de artes da Forja */
+.osf .os-art {margin:10px 0 6px;padding:8px 0;border-block:1px solid #685683}
+.osf .os-art-head,.osf .os-art-selected {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.osf .os-art-head strong {color:#96f5ee}
+.osf .os-art-selected {justify-content:start;margin:5px 0}
+.osf .os-art img {display:block;object-fit:contain;width:64px;height:64px;image-rendering:pixelated;border:0}
+.osf .os-art .os-art-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:5px;margin-top:6px}
+.osf .os-art [data-results] {max-height:245px;overflow:auto;overscroll-behavior:contain;padding:2px 6px 3px 1px}
+.osf .os-art .os-art-grid button {display:flex;align-items:center;justify-content:start;flex-direction:column;height:auto;white-space:normal;line-height:1.2;padding:4px 2px 6px;background:#171329;border:1px solid #6d5b8e;color:#eae6ff}
+.osf .os-art .os-art-grid button span {font:500 11px/1.25 system-ui;overflow-wrap:anywhere}
+.osf .os-art .os-art-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {background:#2c3451;border-color:#96f5ee;color:#96f5ee}
+.osf .os-art input[type=search] {height:32px;background:#100d21;color:#fafaff;width:100%;border:1px solid #756397;padding:5px}
+.osf .os-art details summary {margin:8px 0;color:#cbb8ff}

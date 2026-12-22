@@ -1,3 +1,5 @@
+import { gallery, searchGallery, suggestions, artButtons } from './art.mjs';
+import { profiles } from './catalog.mjs';
 import { openRoster } from './roster.mjs';
 import { interpret, importDraft, promptFor } from './oracle.mjs';
 import { MODULE_ID, esc } from '../../util.mjs';
@@ -138,20 +140,46 @@ export function openForge(enc = {}, original = null) {
     message = '',
     opened = false,
     undo = null;
+  let suggested=[], previousImg=null, artSearch='', browsing=false;
+  function resetArt() {
+    suggested=[];
+    previousImg=null;
+    artSearch='';
+    browsing=false;
+  }
+  const artPanel = () => {
+    const current=gallery.find(a=>a.path===d.img);
+    return `<div class="os-art">
+      <div class="os-art-head"><strong>Arte da criatura</strong><small>Pixel art · CC0 · 32 × 32</small></div>
+      ${current ? `<div class="os-art-selected"><img alt="" src="${esc(current.path)}"><b>${esc(current.title)}</b></div>`
+        : d.img ? '<small>Retrato próprio mantido. Selecionar uma arte troca o retrato e o token do rascunho.</small>'
+        : '<small>Escolha uma arte para a ficha e o token.</small>'}
+      ${previousImg!==null ? button('restoreArt',previousImg?'Restaurar retrato anterior':'Remover arte') : ''}
+      ${suggested.length ? '<div class="os-art-grid">'+artButtons(suggested,d.img)+'</div>'
+        : message.startsWith('Pistas') ? '<small>Sem arte compatível. Escolha na coleção ou use seu próprio arquivo.</small>' : ''}
+      <details data-collection ${browsing?'open':''}><summary>Explorar coleção · ${gallery.length} artes</summary>
+        <input type="search" data-oracle="search" aria-label="Buscar arte" placeholder="Buscar por criatura ou elemento" maxlength="64" value="${esc(artSearch)}">
+        <div class="os-art-grid" data-results>${browsing?artButtons(searchGallery(artSearch),d.img):''}</div>
+        <small>RL Tiles e artistas de Dungeon Crawl Stone Soup · OpenGameArt</small>
+      </details>
+    </div>`;
+  };
   const oracle = () => `<details class="os-oracle" ${opened ? 'open' : ''}>
     <summary>✦ Oráculo · descrever criatura</summary>
-    <small>Interpretação local, sem envio de dados. Gere novamente para variar o perfil. Fixe função, espécie ou patente para mantê-las. A proposta preserva retrato, tema e lugar.</small>
+    <small>${profiles.length} perfis locais, sem envio de dados. Gere novamente para variar o perfil. Fixe função, espécie ou patente para mantê-las. A proposta preserva retrato, tema e lugar.</small>
     <textarea data-oracle="concept" maxlength="1500" rows="3" aria-label="Conceito" placeholder="Cavaleiro morto-vivo de gelo que protege ruínas. Chefe para quatro heróis de nível 6.">${esc(concept)}</textarea>
     <div class="osf-grid">${button('suggest', 'Gerar proposta')}${button('example', 'Usar exemplo')}</div>
+    <div class="os-oracle-msg" role="status">${esc(message)}</div>
+    ${artPanel()}
     <details><summary>Usar ChatGPT manualmente</summary>
     <small>Copie o conceito, as opções e o contexto do encontro. Envie por conta própria e cole abaixo a resposta JSON.</small>
     ${button('copy', 'Copiar prompt')}
     <textarea data-oracle="response" rows="3" maxlength="6000" aria-label="Resposta JSON" placeholder="Cole o JSON aqui">${esc(response)}</textarea>
     ${button('import', 'Validar e importar')}</details>
-    <div class="os-oracle-msg" role="status">${esc(message)}</div>
     ${undo ? button('undo', 'Restaurar rascunho anterior') : ''}
   </details>`;
   const load = (a) => {
+    resetArt();
     undo = null;
     message = '';
     opened = false;
@@ -256,6 +284,19 @@ export function openForge(enc = {}, original = null) {
         root = app.element.querySelector('.osf'),
         left = root.querySelector('section'),
         right = root.querySelector('aside');
+      function updateCollection() {
+        const grid=left.querySelector('[data-results]');
+        grid.innerHTML=artButtons(searchGallery(artSearch),d.img)||'<small>Nenhum resultado.</small>';
+        grid.scrollTop=0;
+      }
+      function bindCollection() {
+        const collection = left.querySelector('[data-collection]');
+        if (collection) collection.ontoggle=()=>{
+          if (!collection.isConnected) return;
+          browsing=collection.open;
+          if (browsing) updateCollection();
+        };
+      }
       function refresh(full = true) {
         if (full) {
           const y = left.scrollTop;
@@ -265,6 +306,7 @@ export function openForge(enc = {}, original = null) {
             panel.ontoggle = () => {
               if (panel.isConnected) opened = panel.open;
             };
+          bindCollection();
           left.scrollTop = y;
         }
         const y = right.scrollTop;
@@ -298,6 +340,10 @@ export function openForge(enc = {}, original = null) {
       left.oninput = (e) => {
         const t = e.target,
           key = t.dataset.field;
+        if (t.dataset.oracle === 'search') {
+          artSearch=t.value;
+          return updateCollection();
+        }
         if (t.dataset.oracle === 'concept') {
           concept = t.value;
           return;
@@ -308,6 +354,8 @@ export function openForge(enc = {}, original = null) {
         }
         if (!key || busy) return;
         const [group, id] = key.split('-');
+        if (key === 'img') previousImg=null;
+        if (['species','theme','place','damage','role','rank'].includes(key)) suggested=[];
         if (key === 'library') {
           if (t.value) load(game.actors.get(t.value));
           return refresh();
@@ -339,6 +387,13 @@ export function openForge(enc = {}, original = null) {
             d.dice = [8, 8, 8, 8];
           }
         }
+        if (key==='img') {
+          const panel=left.querySelector('.os-art');
+          if (panel) {
+            panel.outerHTML=artPanel();
+            bindCollection();
+          }
+        }
         if (!d.place && !d.theme) d.publish = false;
         if (t.type === 'number' && key === 'level') return refresh(false);
         refresh(t.type !== 'text');
@@ -360,6 +415,22 @@ export function openForge(enc = {}, original = null) {
       root.onclick = async (e) => {
         const key = e.target.closest('[data-forge]')?.dataset.forge;
         if (!key || busy) return;
+        if (key.startsWith('art-') || key==='restoreArt') {
+          if (key==='restoreArt') {
+            if (previousImg===null) return;
+            d.img=previousImg;
+            previousImg=null;
+          } else {
+            const choice=gallery.find(a=>a.id===key.slice(4));
+            if (!choice || d.img===choice.path) return;
+            previousImg ??= d.img || '';
+            d.img=choice.path;
+          }
+          browsing=false;
+          opened=true;
+          refresh();
+          return;
+        }
         if (['suggest', 'example', 'copy', 'import', 'undo'].includes(key)) {
           const info = left.querySelector('.os-oracle-msg');
           try {
@@ -385,7 +456,10 @@ export function openForge(enc = {}, original = null) {
               return;
             }
             if (key === 'undo') {
-              d = undo;
+              d = undo.draft;
+              suggested=undo.suggested;
+              previousImg=undo.previousImg;
+              browsing=false;
               undo = null;
               message = 'Rascunho restaurado.';
             } else {
@@ -396,7 +470,9 @@ export function openForge(enc = {}, original = null) {
                       notices: ['Resposta validada. Confira as escolhas antes de criar.'],
                     }
                   : interpret(concept, d, initial(enc), enc, locks);
-              undo = d;
+              undo = { draft:d, suggested, previousImg };
+              resetArt();
+              if (key==='suggest') suggested=suggestions(result);
               d = result.draft;
               message = result.notices.join('\n');
             }
@@ -446,6 +522,7 @@ export function openForge(enc = {}, original = null) {
         }
         if (key.startsWith('delAttack-')) d.extraAttacks.splice(Number(key.split('-')[1]), 1);
         if (key === 'new') {
+          resetArt();
           src = null;
           d = initial(enc);
           locks.clear();
@@ -456,6 +533,7 @@ export function openForge(enc = {}, original = null) {
           opened = false;
         }
         if (key === 'roll') {
+          suggested=[];
           for (const [k, values] of Object.entries({ role: roles, species, rank: ranks }))
             if (!locks.has(k)) d[k] = shuffle(Object.keys(values))[0];
           reset();

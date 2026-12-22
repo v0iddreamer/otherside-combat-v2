@@ -2,6 +2,8 @@
 
 Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Entre as variantes do OtherSide, ative apenas a V2 estável. O mestre abre **Forja** no editor do mapa ou na proposta de encontro, **Forja de Criaturas** durante a preparação da cena ou **Forja de Criaturas · adaptar** no menu de um NPC. O acesso por macro é `game.modules.get("otherside-combat-v2").api.openForge()`.
 
+O [Oráculo e a galeria de arte](ORACULO.md) ajudam a montar uma proposta e escolher o retrato. A imagem selecionada vale também para o token da nova ficha.
+
 ## Testar uma criatura em combate
 
 1. No menu do mestre, abra **Mesa → Forja de Criaturas**. Use **Criar e adicionar ao combate** para salvar a ficha e abrir o seletor com uma cópia marcada. Se cancelar o seletor, a ficha continua salva.
