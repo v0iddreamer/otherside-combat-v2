@@ -1,3 +1,4 @@
+import { awardSession } from './operations.mjs';
 /**
  * 0.27.0 — Interlúdio: descanso e cena de descanso.
  *
@@ -17,7 +18,7 @@ import { Bus, isActiveGM } from '../../core/bus.mjs';
 import { fail } from '../../core/log.mjs';
 import { Shell } from '../shell/shell.mjs';
 import { Settlements, TENT_IP } from '../settlements/settlement.mjs';
-import { artOf, BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, fpOf, isVillain, addExp, res } from '../../fu.mjs';
+import { artOf, BOND_PAIRS, BOND_MAX, emotionPt, bondsOf, writeBonds, fpOf, isVillain, res } from '../../fu.mjs';
 
 import { activityPanel, preview, buffs, catalog, choices, chooseFlavor, cooking, eligible, ingredients, known, resolveActivity, snapshot, tastes } from './camp.mjs';
 
@@ -46,6 +47,7 @@ export const Interlude = {
 
   registerSettings() {
     game.settings.register(MODULE_ID, 'interlude', { scope: 'world', config: false, type: Object, default: {}, onChange: () => this.refresh() });
+    game.settings.register(MODULE_ID, 'restPending', {scope:'world',config:false,type:Object,default:{}});
     game.settings.register(MODULE_ID, 'sessionPoints', { scope: 'world', config: false, type: Object, default: { fabula: 0, ultima: 0 }, onChange: () => this.refresh() });
   },
 
@@ -151,7 +153,8 @@ export const Interlude = {
   },
 
   async toggle(place = null, opts = {}) {
-    if (!game.user.isGM || this.moving || this.resting) return;
+    if (!isActiveGM() || this.moving || this.resting) return;
+    if(this.st().on && this.visible() && setting('restPending')?.kind)return ui.notifications.warn('Retome o descanso antes de sair do interlúdio.');
     this.moving = true;
     const s = this.st();
     const origin = canvas.scene;
@@ -281,6 +284,7 @@ export const Interlude = {
       this.selection = this.selection === id ? null : id;
       return this.refresh();
     }
+    if(['members','place'].includes(a) && setting('restPending')?.kind)return ui.notifications.warn('Conclua o descanso antes de trocar o grupo ou local.');
     if(a==='members' && gm && !this.st().rested && !this.resting){
       const members=[...this.root.querySelectorAll('[name="member"]:checked')].map(input=>input.value);
       if(!members.length) return ui.notifications.warn('Escolha quem vai descansar.');
@@ -292,6 +296,7 @@ export const Interlude = {
     if ((a.startsWith('set-') || a==='rested') && gm && !this.st().rested && !this.resting) {
       this.resting=true;
       try {
+        if(a==='rested' && setting('restPending')?.kind)return ui.notifications.warn('Retome o descanso pendente antes de confirmar.');
         if(a==='rested') return await this._confirmRest();
         const level=this.st().place==='assentamento'?Number(b.dataset.v)||2:0;
         return await Settlements.action(a,{level,place:this.st().place},null,this.heroes(),async before=>{
@@ -313,7 +318,8 @@ export const Interlude = {
     if(a==='used' && actor?.isOwner) return this._req('used',{actorId:id,id:b.dataset.v});
     if (a === 'bond' && actor?.isOwner) return this._bond(actor, box);
     if (a === 'bondskip' && actor?.isOwner) return this._req('pick', { actorId: actor.id, key: 'bond', value: 'pulou' });
-    if (a === 'exp' && gm) return this._exp();
+    if(a==='new-session' && gm)return this.newSession();
+    if (a === 'exp' && gm) return this._exp().catch(err=>ui.notifications.error('EXP · '+err.message));
   },
 
   async _bond(actor, box) {
@@ -359,21 +365,72 @@ export const Interlude = {
     const fab=points('fab'),ult=points('ult');
     return {heroes,fab,ult,each:5+ult+Math.floor(fab/Math.max(1,heroes.length))};
   },
-  async _exp() {
-    const box = this.root.querySelector('[data-box="exp"]');
-    if(!box || this.awarding) return;
-    const {heroes,fab,ult,each}=this._shares(box);
-    if(!heroes.length) return ui.notifications.warn('Escolha os participantes.');
+  async newSession(){
+    if(!isActiveGM() || this.awarding || !setting('sessionPoints')?.receipt)return;
+    if(!await foundry.applications.api.DialogV2.confirm({
+      window:{title:'Nova sessão'},content:'<p>A distribuição anterior já foi concluída. Iniciar outra sessão mantendo os gastos novos?</p>',defaultYes:false
+    }))return;
+    const reset=async()=>{
+      const current=setting('sessionPoints');
+      if(isActiveGM() && current.receipt)await game.settings.set(MODULE_ID,'sessionPoints',{fabula:current.fabula,ultima:current.ultima});
+    };
+    this.pointWrites=(this.pointWrites??Promise.resolve()).then(reset,reset);
+    return this.pointWrites;
+  },
+  _xpFields(heroes,sp){
+    return `<div class="camp-grid">${this.heroes(true).map(h=>`<label><input type="checkbox" name="xpMember" value="${h.id}" ${heroes.includes(h)?'checked':''}>${esc(h.name)}</label>`).join('')}</div>
+      <label>Fabula gastos <input type="number" name="fab" min="0" step="1" value="${sp.fabula}"></label>
+      <label>Ultima gastos <input type="number" name="ult" min="0" step="1" value="${sp.ultima}"></label>`;
+  },
+  async openSession(){
+    if(this.awarding || this.sessionDialog)return;
+    if(!isActiveGM())return ui.notifications.warn('Apenas o mestre ativo distribui EXP.');
+    this.sessionDialog=true;
+    try{
+      await this.pointWrites;
+      const D=foundry.applications.api.DialogV2;
+      const sp=setting('sessionPoints');
+      if(sp.receipt){
+        const result=await D.wait({window:{title:'Sessão concluída'},rejectClose:false,
+          content:`<p>${sp.receipt.count} fichas receberam ${sp.receipt.each} EXP cada.</p>`,
+          buttons:[{action:'close',label:'Fechar',default:true},{action:'new',label:'Nova sessão',callback:()=>true}]});
+        if(result===true)await this.newSession();
+        return;
+      }
+      const selection=sp.award?null:await D.wait({window:{title:'Fim da sessão · EXP'},rejectClose:false,
+        content:'<p>Marque quem participou da sessão e confira os gastos.</p>'+this._xpFields(this.heroes(true),sp),
+        buttons:[{action:'review',label:'Conferir EXP',callback:(_e,b)=>this._shares(b.form)},{action:'close',label:'Cancelar'}]});
+      if(!sp.award && !selection?.heroes)return;
+      if(selection && !selection.heroes.length)throw Error('Escolha os participantes.');
+      const names=selection?selection.heroes.map(h=>h.name):sp.award.changes.filter(c=>!c.done).map(c=>this.heroes(true).find(h=>(h.uuid??h.id)===c.id)?.name??c.id);
+      const each=selection?.each??sp.award.each;
+      if(!await D.confirm({window:{title:selection?'Distribuir EXP':'Retomar distribuição'},
+        content:`<p>${each} EXP por participante · ${esc(names.join(', ')||'Concluir recibo')}</p><p>Confirme que a EXP desta sessão não foi paga por outra ferramenta.</p>`,defaultYes:false}))return;
+      if(JSON.stringify(sp)!==JSON.stringify(setting('sessionPoints')))throw Error('Os gastos mudaram. Reabra Fim da sessão.');
+      await this._exp(selection);
+    }catch(err){ui.notifications.error('EXP · '+err.message);}
+    finally{this.sessionDialog=false;}
+  },
+  async _exp(selection=undefined) {
+    if(this.awarding)return;
     this.awarding=true;
     try {
-      const lines = [];
-      for (const h of heroes) {
-        const v = await addExp(h, each);
-        lines.push(`${h.name}: +${each} EXP (agora ${v})${Number(h.system.level?.value)>=50 ? ' · nível máximo' : v >= 10 ? ' · subir 1 nível e gastar 10 EXP na ficha' : ''}`);
-      }
-      await ChatMessage.create({ speaker: { alias: 'Fim da sessão' }, content: `<div class="osc-exp-chat"><b>FIM DA SESSÃO · LB p.226</b><p>5 + ${ult} Ultima + ${fab} Fabula ÷ ${heroes.length} PJ = ${each} EXP cada</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>` });
+      const all=this.heroes(true);
+      const choice=selection===undefined && !setting('sessionPoints')?.award ? this._shares(this.root.querySelector('[data-box="exp"]')) : selection;
+      const distribute=()=>awardSession(choice,all);
+      const pending=(this.pointWrites??Promise.resolve()).then(distribute,distribute);
+      this.pointWrites=pending.catch(()=>{});
+      const award=await pending;
+      const {changes,each,ult,fab}=award;
+      const lines=changes.map(c=>{
+        const h=all.find(x=>(x.uuid??x.id)===c.id);
+        return (h?.name??c.id)+' · +'+each+' EXP (agora '+c.after+')'+
+          (Number(h?.system.level?.value)>=50?' · nível máximo':c.after>=10?' · subir 1 nível e gastar 10 EXP na ficha':'');
+      });
       this.selection=null;
-      await game.settings.set(MODULE_ID, 'sessionPoints', { fabula: 0, ultima: 0 });
+      try{
+        await ChatMessage.create({speaker:{alias:'Fim da sessão'},content:`<div class="osc-exp-chat"><b>FIM DA SESSÃO · LB p.226</b><p>5 + ${ult} Ultima + ⌊${fab} Fabula ÷ ${changes.length} PJ⌋ = ${each} EXP cada</p><ul>${lines.map(l=>'<li>'+esc(l)+'</li>').join('')}</ul></div>`});
+      }catch(err){ui.notifications.warn('EXP creditada. Falhou apenas o aviso no chat.');}
     } finally { this.awarding=false; }
   },
 
@@ -445,11 +502,11 @@ export const Interlude = {
     const restBox = gm
       ? `<div class="osc-il-gm">
           <div class="osc-xk" data-box="exp">FIM DA SESSÃO · LB p.226
-            <div class="camp-grid">${this.heroes(true).map(h=>`<label><input type="checkbox" name="xpMember" value="${h.id}" ${heroes.includes(h)?'checked':''}>${esc(h.name)}</label>`).join('')}</div>
-            <span>Fabula gastos <input type="number" name="fab" min="0" value="${sp.fabula}"></span>
-            <span>Ultima gastos <input type="number" name="ult" min="0" value="${sp.ultima}"></span>
+            ${sp.receipt?`<p>✓ ${sp.receipt.each} EXP por participante · ${sp.receipt.count} fichas.</p><button data-il="new-session">Nova sessão</button>`:
+              sp.award?`<p>Distribuição pendente · ${sp.award.each} EXP por participante.</p><button data-il="exp">Retomar distribuição</button>`:`
+            ${this._xpFields(heroes,sp)}
             <output>${5 + Number(sp.ultima) + Math.floor(Number(sp.fabula) / Math.max(1, heroes.length))} EXP cada</output>
-            <button class="osc-xb sm" data-il="exp">Distribuir EXP</button>
+            <button class="osc-xb sm" data-il="exp">Distribuir EXP</button>`}
           </div>
         </div>`
       : '';

@@ -135,7 +135,7 @@ export function autoFrame(box, ar, W, H, { fill = 0.97, cx = 0.5, maxW = 2.2 } =
   }
   const bw = box.x1 - box.x0;
   const bh = box.y1 - box.y0;
-  if (bh > 0.96 && bw > 0.96) return null; // arte recortada certinho
+  if (bh > 0.96 && bw > 0.96 && ar <= W / H) return null; // arte recortada certinho
   let ih = (H * fill) / bh;
   if (bw * ih * ar > W * maxW) ih = (W * maxW) / (bw * ar);
   const iw = ih * ar;

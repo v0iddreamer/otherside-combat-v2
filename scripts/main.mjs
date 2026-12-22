@@ -1,3 +1,8 @@
+import { registerMigration, openMigration, PREVIEW } from './core/migration.mjs';
+import { openRoster } from './features/forge/roster.mjs';
+import { initForge } from './features/forge/automation.mjs';
+import { openForge } from './features/forge/ui.mjs';
+import { initStaging } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
@@ -20,14 +25,17 @@ import { diagnose, quickCheck } from './core/diagnostics.mjs';
 import { wrap, missing } from './core/patches.mjs';
 import { quiet } from './core/log.mjs';
 
+const duplicate = () => MODULE_ID!==PREVIEW && game.modules.get(PREVIEW)?.active;
 Hooks.once('init', () => {
-  Explore.registerSettings();
-  Interlude.registerSettings();
+  if (duplicate()) return;
+  registerMigration();
   registerSettings(() => {
     Stage.refresh();
     updateFoeIdle();
     if (game.ready && game.user?.isGM) shareGmPersonal();
   });
+  Explore.registerSettings();
+  Interlude.registerSettings();
   // clique direito no ator (barra lateral): escolher a arte do busto e do cut-in
   for (const hook of ['getActorContextOptions', 'getActorDirectoryEntryContext']) {
     Hooks.on(hook, (_app, options) => {
@@ -38,6 +46,10 @@ Hooks.once('init', () => {
         return id ? game.actors.get(id) : null;
       };
       options.push(
+        { label:'Adicionar ao combate · OtherSide',icon:'<i class="fa-solid fa-plus"></i>',
+          visible:li=>game.user.isGM&&actorOf(li)?.type==='npc',callback:li=>openRoster(actorOf(li)) },
+        { label:'Forja de Criaturas · adaptar',icon:'<i class="fa-solid fa-hammer"></i>',
+          visible:li=>game.user.isGM&&actorOf(li)?.type==='npc',callback:li=>openForge({},actorOf(li)) },
         {
           label: 'Arte do busto e cut-in (Otherside)',
           icon: '<i class="fa-solid fa-user-astronaut"></i>',
@@ -56,17 +68,29 @@ Hooks.once('init', () => {
 });
 
 Hooks.once('setup', () => {
-  patchFaction();
+  if (!duplicate()) patchFaction();
 });
 
-Hooks.once('setup', () => registerBroadcastSettings(() => Stage.refresh()));
+Hooks.once('setup', () => !duplicate() && registerBroadcastSettings(() => Stage.refresh()));
 
 Hooks.once('ready', () => {
+  if (duplicate()) {
+    ui.notifications.error('OtherSide · Desative a prévia. A versão principal ficou suspensa para evitar duas automações.');
+    return;
+  }
   if (game.system.id !== 'projectfu') {
     ui.notifications.warn('Otherside — Combate JRPG funciona só com o sistema Fabula Ultima (projectfu).');
     return;
   }
+  if (isActiveGM() && !setting('layoutMigrated')) {
+    const migrate = async () => {
+      if (setting('combatLayout') === 'horizon') await game.settings.set(MODULE_ID,'tableLayout','horizon');
+      await game.settings.set(MODULE_ID,'layoutMigrated',true);
+    };
+    migrate().catch(err => console.warn('OtherSide | Migração da HUD',err));
+  }
   patchTargets();
+  initForge();
   quietTokenlessErrors();
   hideTurnMarker();
   hideFoundryTarget();
@@ -95,6 +119,7 @@ Hooks.once('ready', () => {
   setAnchorProvider((actor) => Stage.screenAnchor(actor));
   initAzureBridge();
   BattleBg.init();
+  initStaging();
   initScan();
   initBroadcast();
   shareGmPersonal();
@@ -104,6 +129,7 @@ Hooks.once('ready', () => {
   bindUiSounds(Stage.root);
   quickCheck();
   game.modules.get(MODULE_ID).api = {
+    openForge, openMigration,
     refresh: () => Stage.refresh(),
     /** Diagnóstico das animações do Azure Fabula */
     azureCheck,

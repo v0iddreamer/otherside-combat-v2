@@ -3,7 +3,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
-const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><div id="osc-root"></div>';
+const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><link rel="stylesheet" href="/styles/horizon.css"><div id="osc-root"></div>';
 async function run() {
  const root=resolve(__dirname,'../..');
  const srv=createServer(async(req,res)=>{
@@ -58,6 +58,161 @@ async function run() {
  });
  const click=sel=>page.locator(sel).first().click();
  const shot=async id=>{if(process.env.HUD_CAPTURE)await page.screenshot({path:process.env.HUD_CAPTURE+id+'.png'})};
+ if(process.env.REVIEW){
+   page.setDefaultTimeout(5000);
+   await page.evaluate(()=>{
+     const b=game.combat, cs=b.combatants;
+     b.combatant=cs[5]; b.system.currentTurn='hostile';
+     cs[5].actor.name='Arauto das tempestades do último inverno';
+     cs[5].actor.flags={'otherside-combat-v2':{forge:{draft:{method:'quick',role:'sentinel',boss:'charge',rank:'champion',skills:['auraSlow']}}}};
+     document.body.insertAdjacentHTML('afterbegin','<section id="chat-notifications" style="position:fixed;right:54px;top:20px;width:300px;height:400px"></section>');
+   });
+   for(const layout of ['original','horizon']) for(const [width,height] of [[1366,768],[1920,1080]]) for(const sidebar of [0,310]){
+     await page.setViewportSize({width,height});
+     await page.evaluate(({sidebar,layout})=>{
+       config.tableLayout=layout;
+       document.querySelector('#sidebar').style.width=sidebar+'px';
+       const cs=game.combat.combatants;
+       cs.splice(8);
+       if(sidebar) for(let i=8;i<12;i++)cs.push({...cs[7],id:String(i),actor:{...cs[7].actor,id:String(i),uuid:'Actor.'+i}});
+       test.Shell.render();test.Stage.refresh();
+     },{layout,sidebar});
+     await page.waitForTimeout(500);
+     const label=layout+width+'-'+sidebar;
+     await shot(label);
+     const panel=page.locator('.osc-z3');
+     const cmd=panel.locator('[data-key="charge"]');
+     const end=panel.locator('.osc-grow.is-end');
+     assert.equal(await cmd.count(),1,label);
+     assert.equal(await panel.locator('[data-act="gmuse"]').count(),0,label);
+     assert.ok(await panel.evaluate(p=>p.scrollWidth<=p.clientWidth+1),label+' largura');
+     for(const el of [cmd,end]){
+       await el.scrollIntoViewIfNeeded();
+       await el.click({trial:true});
+     }
+     const gm=await panel.boundingBox(), party=await page.locator('.osc-cards').boundingBox();
+     assert.ok(gm.y>=0&&gm.y+gm.height<=height+1&&party.x+party.width<=width-sidebar+1,JSON.stringify({gm,party,label}));
+     assert.ok(gm.y+gm.height<=party.y || gm.x+gm.width<=party.x,label+' sobreposição');
+     assert.equal(await page.locator('#chat-notifications').isVisible(),false);
+     console.log(label,'OK');
+   }
+   assert.deepEqual(errors,[]);
+   return;
+ }
+ if(process.env.HORIZON){
+   page.setDefaultTimeout(8000);
+   await page.evaluate(()=>{
+     config.tableLayout='horizon';
+     document.body.style.background='url(/styles/arena.png) center/cover fixed';
+     document.querySelector('#sidebar').style.width='0px';
+     document.querySelector('#scene-controls').style.width='0px';
+     document.body.insertAdjacentHTML('afterbegin','<img src="/prototype/hud-2/horizon-scene.svg" style="position:fixed;left:12%;width:56%;top:33%;pointer-events:none">');
+     game.combat.combatants.forEach(({actor},i)=>{
+       actor.system.resources.hp.value=[41,18,36,47,0,48,39,28][i];
+       actor.system.resources.mp.value=[51,29,60,14,0,36,0,45][i];
+       if(i>=4) actor.name=i===5?'Guardião do vale':'Sentinela';
+     });
+     game.user.isGM=false;
+     game.user.character=game.combat.combatant.actor;
+     test.Stage.refresh();
+   });
+   const wait=async()=>page.waitForTimeout(410);
+   await wait();
+   assert.equal(await page.locator('.osc-z3:visible').count(),0);
+   await shot('jogador');
+   // Compare somente após a entrada do retrato (420 ms). A respiração da imagem é contínua.
+   const beforeChat={};
+   for(const sel of ['.osc-card','.osc-bust']){
+     const el=page.locator(sel).first();
+     await el.evaluate(e=>Promise.allSettled(e.getAnimations()
+       .filter(a=>Number.isFinite(a.effect.getTiming().iterations)).map(a=>a.finished)));
+     beforeChat[sel]=await el.boundingBox();
+   }
+   await page.evaluate(()=>document.body.insertAdjacentHTML('afterbegin','<section id="chat-notifications" style="position:fixed;right:54px;top:20px;width:300px"><div class="chat-message" style="height:400px">Teste</div></section>'));
+   await wait();
+   for(const sel of ['.osc-card','.osc-bust']){
+     const rect=await page.locator(sel).first().boundingBox();
+     assert.ok(rect);assert.equal(await page.locator('#chat-notifications').isVisible(),false);
+     assert.deepEqual(rect,beforeChat[sel]);
+   }
+   await page.evaluate(()=>document.querySelector('#chat-notifications').remove());
+   await wait();
+   await page.evaluate(()=>{game.user.isGM=true;test.Stage.refresh()});
+   await wait();
+   await click('.osc-z3-fold');
+   await wait();
+   await shot('mestre');
+   await click('[data-cat="spells"]');
+   await wait();
+   await shot('spell');
+   const spell=await page.locator('.osc-sub').boundingBox();
+   assert.ok(spell.y+spell.height<(await page.locator('.osc-fan').boundingBox()).y);
+   await click('[data-key="Vortex"]');
+   await click('[data-act="executeAction"]');
+   await wait();
+   assert.equal(await page.locator('.osc-trow.is-ally').count(),0);
+   await page.locator('.osc-card').first().click();
+   await wait();
+   assert.equal(await page.locator('.osc-card.is-target').count(),0);
+   const box=await page.locator('.osc-pick').boundingBox();
+   const confirm=await page.locator('.osc-pick [data-act="confirm"]').boundingBox();
+   assert.ok(confirm.y+confirm.height<=box.y+box.height+1);
+   await shot('attack');
+   await click('.osc-pick [data-act="back"]');
+   await click('[data-cat="spells"]');
+   await click('[data-key="Cura"]');
+   await wait();
+   await shot('detail');
+   const commands=await page.locator('.osc-fan').boundingBox();
+   const panel=await page.locator('.osc-detail').boundingBox();
+   assert.ok(commands && panel.y+panel.height<commands.y);
+   assert.equal(await page.locator('.osc-desc-txt:visible').count(),0);
+   await click('[data-act="executeAction"]');
+   for(const i of [1,2,3]) await page.locator('.osc-card').nth(i).click();
+   await wait();
+   await shot('heal');
+   assert.equal(await page.locator('.osc-card.is-target').count(),3);
+   await click('.osc-pick [data-act="back"]');
+   await wait();
+   await click('.osc-z3-fold');
+   const closed=await page.locator('.osc-bust').boundingBox();
+   await page.evaluate(()=>{document.querySelector('#sidebar').style.width='310px'});
+   await wait();
+   const opened=await page.locator('.osc-bust').boundingBox();
+   assert.ok(opened.x<closed.x-280 && Math.abs(opened.width-closed.width)<1);
+   await page.setViewportSize({width:1366,height:768});
+   for(const theme of ['arcade','azul','cartografia','legacy']){
+     await page.evaluate(t=>{config.hud2Theme=t;test.Shell.render();test.Stage.refresh()},theme);
+     await wait();
+     await shot(theme);
+     const rect=sel=>page.locator(sel).first().boundingBox();
+     const [a,b,c,d]=await Promise.all(['.osc-card','.osc-fan','.osc-bust','.osc-z3'].map(rect));
+     assert.ok(a.x+a.width<=1056 && b.x+b.width<=c.x && d.x+d.width<=a.x,JSON.stringify({theme,a,b,c,d}));
+   }
+   await page.evaluate(()=>{config.hud2Theme='arcade';game.combat.system.currentTurn='hostile';game.combat.combatant=game.combat.combatants[5];test.Shell.render();test.Stage.refresh()});
+   await wait();
+   await shot('inimigo');
+   const gm=await page.locator('.osc-z3').boundingBox();
+   const roster=await page.locator(".osc-banner").boundingBox();
+   assert.ok(gm.x<250 && gm.y>=roster.y+roster.height && gm.y+gm.height<=768,JSON.stringify(gm));
+   await click('[data-act="gmuse"]');
+   await page.waitForSelector('.osc-detail:not([hidden])');
+   await click('[data-act="dismissAction"]');
+   for(const ids of [['0'],['0','1','2','3']]){
+     await page.evaluate(ids=>{test.Stage.lastTargets=new Set(ids);test.Stage.refresh()},ids);
+     await page.waitForTimeout(850);
+     const def=await page.locator('.osc-def').boundingBox();
+     const party=await page.locator('.osc-cards').boundingBox();
+     assert.ok(def && def.x>gm.x+gm.width && def.y>=party.y+party.height && def.x+def.width<=1056,JSON.stringify({gm,def,party}));
+     await shot('def'+ids.length);
+   }
+   await page.evaluate(()=>{config.tableLayout='original';test.Stage.refresh()});
+   await wait();
+   assert.equal(await page.locator('[data-horizon="1"]').count(),0);
+   assert.deepEqual(errors,[]);
+   console.log('Horizonte OK');
+   return;
+ }
  await page.waitForTimeout(450);
  await click('[data-cat="spells"]');
  await page.waitForTimeout(300);
@@ -85,7 +240,7 @@ async function run() {
  assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'INIMIGOS');
  await shot('list');
  const scroll=await page.locator('.osc-tlist').evaluate(e=>{e.scrollTop=999;return e.scrollTop});
- assert.ok(scroll>0);
+ assert.equal(await page.locator('.osc-trow.is-ally').count(),0);
  await page.locator('.osc-trow').last().click();
  await page.waitForSelector('.osc-trow.is-on');
  assert.equal(await page.locator('.osc-tlist').evaluate(e=>e.scrollTop),scroll);

@@ -1,8 +1,7 @@
 // Livro Básico, pp. 90, 105 e 124–125. Os números são chaves de compatibilidade do mapa.
-import { snapshot } from '../interlude/camp.mjs';
-import { esc } from '../../util.mjs';
-import { fail } from '../../core/log.mjs';
-import { restHero, spendZenit, zenitOf, loseIP, ipRoom, gainIP } from '../../fu.mjs';
+import { resumeRest } from '../interlude/operations.mjs';
+import { esc, setting } from '../../util.mjs';
+import { spendZenit, zenitOf, ipRoom, gainIP } from '../../fu.mjs';
 
 export const IP_PRICE = 10;
 export const TENT_IP = 4;
@@ -91,30 +90,33 @@ export const Settlements = {
     });
   },
 
-  async _restAll(heroes, how, after) {
-    const before=snapshot(heroes);
-    for (const h of heroes) await restHero(h).catch((err) => fail(`descanso: ${h.name}`, err));
-    await this._chat('DESCANSO', [how, `${heroes.map((h) => h.name).join(', ')}: PV, PM e condições recuperados.`]);
-    await after?.(before);
+  async _restAll(heroes,how,after,party=null,kind='rest',payment=[]) {
+    try{
+      const paid=await resumeRest(heroes,party,kind,how,after,payment);
+      if(paid)await this._chat('DESCANSO',[paid,heroes.map(h=>h.name).join(', ')+': PV, PM e condições recuperados.'])
+        .catch(()=>ui.notifications.warn('Descanso concluído. O aviso do chat falhou.'));
+    }catch(err){
+      ui.notifications.error('Descanso pendente · '+err.message+' Retome pela mesma opção.');
+    }
   },
 
-  /** Ações do mestre. after = o que fazer depois do descanso (avançar para a manhã). */
-  async action(a, ct, party, heroes, after) {
-    const lv = levelOf(ct);
-    const L = LEVELS[lv];
-    if (a === 'set-inn' && L) {
-      const cost = L.inn * heroes.length;
-      if (!(await spendZenit(party, heroes, cost))) return ui.notifications.warn(`Otherside: o grupo não tem ${cost}z para a estalagem.`);
-      return this._restAll(heroes, `Estalagem (${L.label}): ${cost}z pagos.`, after);
+  async action(a,ct,party,heroes,after) {
+    const lv=levelOf(ct), L=LEVELS[lv];
+    const kind=a==='set-inn'?a+'-'+lv:a;
+    const rest=(how,payment=[])=>this._restAll(heroes,how,after,party,kind,payment);
+    if(setting('restPending')?.kind && a!=='set-ip')return rest('');
+    if(a==='set-inn' && L){
+      const cost=L.inn*heroes.length;
+      const charges=party?.system?.resources?.zenit ? [[party,'zenit',cost]] : heroes.map(h=>[h,'zenit',L.inn]);
+      return rest(`Estalagem (${L.label}) · ${cost}z pagos.`,charges);
     }
-    if (a === 'set-host') return this._restAll(heroes, 'Hospitalidade de alguém do lugar.', after);
-    if (ct.place==='ermos' && a === 'set-safe') return this._restAll(heroes, 'Local seguro, a critério do mestre.', after);
-    if (ct.place==='ermos' && a === 'set-tent') {
-      const can = heroes.filter((h) => Number(h.system?.resources?.ip?.value ?? 0) >= TENT_IP);
-      const who = await this._pickHero(can, 'Quem monta a barraca mágica? (gasta 4 PI)');
-      if (!who) return;
-      await loseIP(who, TENT_IP);
-      return this._restAll(heroes, `Barraca mágica de ${who.name} (−${TENT_IP} PI).`, after);
+    if(a==='set-host')return rest('Hospitalidade de alguém do lugar.');
+    if(ct.place==='ermos' && a==='set-safe')return rest('Local seguro, a critério do mestre.');
+    if(ct.place==='ermos' && a==='set-tent'){
+      const can=heroes.filter(h=>Number(h.system?.resources?.ip?.value??0)>=TENT_IP);
+      const who=await this._pickHero(can,'Quem monta a barraca mágica? (gasta 4 PI)');
+      if(who)return rest(`Barraca mágica de ${who.name} (−${TENT_IP} PI).`,[[who,'ip',TENT_IP]]);
+      return;
     }
     if (L && a === 'set-ip') return this._ipDialog(party, heroes);
   },

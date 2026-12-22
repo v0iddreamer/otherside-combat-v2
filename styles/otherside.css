@@ -1757,3 +1757,73 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 #osc-stage .osc-trow.is-ally { grid-template-columns: 18px 1fr auto; }
 .osc-target-options summary { cursor: pointer; padding: 5px 8px; font: 16px var(--f-px); text-transform: uppercase; color: var(--muted); }
 .osc-target-options summary:is(:hover,:focus-visible) { color: var(--ink); background: #ffffff12; }
+
+.osc-surface {display:grid;gap:9px;max-height:69vh;overflow:auto;padding:4px 8px;scrollbar-width:thin}
+.osc-surface [hidden] {display:none!important}
+.osc-surface canvas {display:block;width:100%;height:auto;max-height:32vh;object-fit:contain;background:#100d19;border-bottom:2px solid #ae8bff}
+.osc-surface label,.osc-surface .floor-path {display:flex;align-items:center;gap:10px;min-height:32px}
+.osc-surface .floor-path span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.osc-surface .floor-path button {flex:none;width:auto}
+.osc-surface select,.osc-surface input[type=range] {flex:1;margin-left:auto;max-width:58%;accent-color:#af90ff}
+.osc-surface output {font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+
+.osc-exp-form label.osc-xpool-row[hidden] { display: none !important; }
+.osc-xpool > b { display: block; padding: 6px 0; color: var(--osc-accent, #bef); }
+.osc-exp-form.osc-theme select, .osc-exp-form.osc-theme option {
+  color-scheme: dark;
+  color: #f6f3ff;
+  background: #19162a;
+}
+.osc-exp-form.osc-theme p { margin: 0 0 6px; line-height: 1.4; }
+
+/* Forja de Criaturas */
+.osf {
+  display:grid;grid-template-columns:1.15fr 1fr;gap:1px;
+  background:#423354;color:#eaeafc;line-height:1.4;font:14px/1.45 system-ui,sans-serif;
+  border-top:2px solid #b58fff;color-scheme:dark;
+}
+.osf :is(section,aside){min-width:0;max-height:min(69vh,700px);overflow:auto;padding:16px;background:#121022;scrollbar-width:thin}
+.osf aside{background:linear-gradient(145deg,#31204c,#101428 58%);overflow-wrap:anywhere}
+.osf label{display:block;font-size:13px;color:#e0d5fa;margin:5px 0}
+.osf :is(select,input:not([type=checkbox]),option){color:#faf8ff;background:#201b33;border:1px solid #53486d;width:100%;min-width:0;padding:4px 6px}
+.osf button{background:#332553;color:white;border:1px solid #8871ae;margin:6px 0;width:100%;height:auto;white-space:normal}
+.osf button:hover{background:#503b7e}
+.osf button[data-forge=save]{background:#a9fbef;color:#161129;position:sticky;bottom:0;font-weight:800}
+.osf button:disabled{opacity:.55;cursor:not-allowed}
+.osf :is(h3,h4,summary){color:#cdb4ff;font:bold 14px system-ui;letter-spacing:.06em;text-transform:uppercase;margin:13px 0 7px}
+.osf h3{color:white;font-size:21px;text-shadow:1px 1px #cd4980}
+.osf summary{cursor:pointer}
+.osf small{color:#bfb7d6}
+.osf-grid,.osf-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-items:end}
+.osf-stats{grid-template-columns:repeat(4,1fr);gap:3px;font:12px monospace}
+.osf-stats span{padding:7px;background:#100e20aa;color:#cfc1ea;margin-top:3px}
+.osf-stats b{display:block;color:#87f5ee;font-size:18px}
+.osf-chip{display:inline-block;font:13px monospace;color:#8bf7ea;background:#101126;padding:5px;margin:2px}
+.osf .v-1,.osf-error{color:#ff94ae}
+.osf-locks,.osf label.osf-check{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.osf label.osf-check{flex-wrap:nowrap}
+.osf input[type=checkbox]{flex:none}
+@media(max-width:690px){.osf{display:block;max-height:68vh;overflow:auto}.osf :is(section,aside){max-height:none}}
+.osf .os-oracle{border:1px solid #7353a9;border-left:3px solid #86f5ef;padding:10px 12px;background:linear-gradient(115deg,#30234e,#161627);margin-bottom:12px}
+.osf .os-oracle>summary{color:#96f5ee;letter-spacing:.05em;margin:0;line-height:1.6}
+.osf .os-oracle textarea{width:100%;min-height:68px;resize:vertical;background:#100d21;color:#fafaff;padding:8px;border:1px solid #756397;margin-top:7px;font:14px/1.4 system-ui}
+.osf .os-oracle textarea::placeholder{color:#bcb5d5}
+.osf .os-oracle button{min-height:32px;font:600 13px system-ui}
+.osf .os-oracle [data-forge=suggest]{background:#9af2eb;color:#181329}
+.osf .os-oracle-msg{white-space:pre-line;overflow-wrap:anywhere;color:#ffdb9a}
+
+.os-roster{background:#100f20;color:#faf8ff;padding:14px;max-height:65vh;overflow:auto;font:14px/1.4 system-ui}
+.os-roster h3{color:#c2a7ff;margin:8px 0;font:bold 15px system-ui}
+.os-roster>div{max-height:22vh;overflow:auto}
+.os-roster label{display:flex;align-items:center;gap:10px;padding:5px 8px;border-bottom:1px solid #bcaaff30}
+.os-roster label:hover{background:#7367ae30}
+.os-roster small{color:#79e8ec;margin-left:6px}
+.os-roster input[type=number]{margin-left:auto;width:76px;flex:none;background:#242039;color:white;border:1px solid #8479b5}
+.os-roster p{font-size:13px;color:#cbc5e2}
+
+.os-roster fieldset{display:flex;gap:8px;padding:0;border:0;margin:0 0 8px}
+.os-roster :is(input[type=search],select,option){background:#211c37;color:#f7f6ff;border:1px solid #7466a8;min-width:0}
+.os-roster select{flex:0 0 138px}
+.os-roster label[hidden]{display:none}
+.os-roster output{display:block;color:#7cf2e5;padding:8px 0;border-top:1px solid #776794}
+.os-roster label:has(input:focus-visible){background:#463865}

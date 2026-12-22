@@ -1,4 +1,4 @@
-import { MODULE_ID, setting } from './util.mjs';
+import { MODULE_ID, setting, esc } from './util.mjs';
 import { isHero, res, activeCombat, activeCombatant } from './fu.mjs';
 import { isActiveGM } from './core/bus.mjs';
 
@@ -13,6 +13,7 @@ export function outcomeOf(combat) {
   const party = all.filter(isHero);
   const foes = all.filter(c => !isHero(c));
   if (!party.length || !foes.length || all.length !== (combat.combatants.size ?? combat.combatants.length)) return null;
+  if(foes.every(down) && party.every(down))return 'end';
   return foes.every(down) ? 'win' : party.every(down) ? 'lose' : null;
 }
 
@@ -54,19 +55,35 @@ function observe() {
     run.pending.push(change);
     change.timer = setTimeout(() => settle(combat,run,change),1500);
   }
-  if (!outcomeOf(combat)) {
+  const outcome=outcomeOf(combat);
+  if(!outcome){
     clearTimeout(run.end);
-    run.end = null;
-  } else if (!run.end) {
-    run.end = setTimeout(async () => {
-      try {
-        for (const change of [...run.pending]) settle(combat,run,change);
+    run.end=null;
+    run.reviewed=null;
+  }else if(!run.end && !run.prompt && run.reviewed!==outcome){
+    run.end=setTimeout(async()=>{
+      run.end=null;
+      const valid=()=>activeCombat()===combat && isActiveGM() && setting('enabled')!==false && outcomeOf(combat)===outcome;
+      if(!valid())return;
+      run.prompt=true;
+      run.reviewed=outcome;
+      try{
+        const fallen=members(combat).filter(down).map(c=>esc(c.name??c.actor.name)).join(', ');
+        const title={win:'Oponentes fora de combate',lose:'Grupo fora de combate',end:'Os dois lados caíram'}[outcome];
+        const choice=await foundry.applications.api.DialogV2.wait({
+          window:{title:'OtherSide · Resolução pendente'},rejectClose:false,
+          content:`<h3>${title}</h3><p>${fallen}</p><p>Resolva efeitos de 0 PV, rendição ou sacrifício com os jogadores. Confira fuga, Ultima, objetivos e novas fases antes de encerrar.</p><p>Continuar mantém o rastreador aberto. O mestre pode encerrá-lo manualmente.</p>`,
+          buttons:[{action:'keep',label:'Continuar na cena',default:true},{action:'end',label:'Concluir combate',callback:()=>true}]
+        });
+        if(choice!==true || !valid())return;
+        for(const change of [...run.pending])settle(combat,run,change);
         await run.writes;
-        if (activeCombat() === combat && isActiveGM() && setting('enabled') !== false && outcomeOf(combat)) await finishBattle(combat);
-      } catch (err) {
-        console.error('OtherSide | Encerrar combate',err);
-      } finally { run.end = null; }
-    },2300);
+        if(valid())await finishBattle(combat);
+      }catch(err){
+        console.error('OtherSide | Resolução pendente',err);
+        ui.notifications.error('O combate continua aberto. Confira o rastreador.');
+      }finally{run.prompt=false;}
+    },600);
   }
 }
 
@@ -96,7 +113,7 @@ export function initBattleStats() {
   Hooks.on('projectfu.events.resource',({resource,source,amount,renderData}) => {
     if (resource !== 'hp' || !source?.actor || !renderData || !activeCombat()) return;
     renderData.flags ??= {};
-    renderData.flags[MODULE_ID] = { hpSource:key(source.actor), sign:Math.sign(amount) };
+    renderData.flags[MODULE_ID] = { ...renderData.flags[MODULE_ID], hpSource:key(source.actor), sign:Math.sign(amount) };
   });
   Hooks.on('createChatMessage',msg => {
     const combat = activeCombat();

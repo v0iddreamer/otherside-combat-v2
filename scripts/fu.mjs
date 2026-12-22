@@ -293,6 +293,7 @@ export function canAfford(actor, item) {
  */
 export function targetRule(item) {
   if (!item) return { rule: 'single', max: 1 };
+  if(item.type==='basic'&&item.flags?.[MODULE_ID]?.multi===2)return {rule:'multiple',max:2};
   const t = item.system?.targeting;
   if (!t?.rule && (WEAPON_TYPES.includes(item.type) || item.type === 'basic')) return { rule: 'single', max: 1 };
   const rule = t?.rule ?? 'special';
@@ -346,7 +347,7 @@ export function summaryOf(item) {
 let pendingTargets = null; // { actorId, actors: Actor[], until }
 
 /** Monta os dados de alvo no formato do FU (helpers/targeting.mjs constructData). */
-function targetData(actor) {
+export function targetData(actor) {
   const d = actor.system?.derived ?? {};
   const at = actor.system?.attributes ?? {};
   return {
@@ -557,9 +558,10 @@ export async function applyHazardDamage(actor, amount, type) {
   else if (aff === 2) loss = 0;
   else if (aff === 3) loss = -amount;
   const max = numOr(hp.max, hp.value);
-  const value = Math.max(0, Math.min(max, numOr(hp.value, 0) - loss));
+  const before=numOr(hp.value,0);
+  const value = Math.max(0, Math.min(max, before - loss));
   await actor.update({ 'system.resources.hp.value': value });
-  return { hp: value, loss, aff };
+  return { hp:value, loss:before-value, aff };
 }
 
 /** Condição (status do FU) num ator. */

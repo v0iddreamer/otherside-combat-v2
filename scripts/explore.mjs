@@ -1,3 +1,5 @@
+import { openForge } from './features/forge/ui.mjs';
+import { startEncounter, cancelEncounter, finishReturn, changingEncounter } from './features/encounters/session.mjs';
 import { buffs, ingredients } from './features/interlude/camp.mjs';
 /**
  * 0.23.0 — Modo Exploração: mapa de região com grade hexagonal do Foundry.
@@ -14,7 +16,8 @@ import { buffs, ingredients } from './features/interlude/camp.mjs';
 import { Shell } from './features/shell/shell.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelStep, travelIdea } from './explore-travel.mjs';
-import { stageScene, enterScene, clearArena, fillEncounterHP, formation } from './scenes.mjs';
+
+import { enterScene } from './scenes.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { Encounters, DUNGEON } from './features/encounters/encounter.mjs';
 import { TravelEvents } from './features/travel-events/travel-events.mjs';
@@ -61,7 +64,7 @@ export const Explore = {
 
   registerSettings() {
     game.settings.register(MODULE_ID, 'exploreOn', {
-      name: 'Modo Exploração (mapa de região)',
+      name: 'Exploração · Mapa de região',
       hint: 'Liga a névoa, o voto do caminho, o marcador de dia e período e o teste de Viagem nas cenas marcadas como mapa de região (clique direito na cena).',
       scope: 'world', config: true, type: Boolean, default: true, onChange: () => this.refresh(true),
     });
@@ -81,7 +84,7 @@ export const Explore = {
     // 0.24.0: campos do card de perigo/descoberta guardados ao mudar (o card é redesenhado com frequência)
     this.root.addEventListener('change', (ev) => {
       if(ev.target?.matches('[data-hex-hours]') && game.user.isGM && ev.target.validity.valid) this.save({hoursPerHex:Number(ev.target.value)||6});
-      if(ev.target?.matches('[data-day-hex]') && game.user.isGM && ev.target.validity.valid) this.save({hexPerDay:Number(ev.target.value)||2,travelLeft:0});
+      if(ev.target?.matches('[data-day-hex]') && game.user.isGM && ev.target.validity.valid) this.save({hexPerDay:Number(ev.target.value)||2,travelPaid:false,travelLeft:0});
       if (ev.target?.matches('[data-transport]') && game.user.isGM) this.save({transport:ev.target.value});
       if (ev.target?.dataset?.te && this._te()) TravelEvents.read(this.root, this._te());
       if (ev.target?.dataset?.dg === 'gm') this._dgNote(ev.target.value);
@@ -203,6 +206,7 @@ export const Explore = {
       hoursPerHex: Number(s.hoursPerHex)>0 ? Number(s.hoursPerHex) : 6,
       hexPerDay: Number(s.hexPerDay)>=1 ? Number(s.hexPerDay) : 2,
       travelLeft: Number(s.travelLeft)||0,
+      travelPaid: s.travelPaid ?? (Number(s.travelLeft)>0),
       transport: s.transport ?? 'walk',
       lastTravel:s.lastTravel,
       routeDie: Number(s.routeDie) || 0,
@@ -643,7 +647,7 @@ export const Explore = {
     const c = canvas.grid.getCenterPoint(parse(k));
     await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 }, { animate: false });
     const st = this.state();
-    await this.save({ party: t.id, travelLeft:0,routeDie:0,trail:[k], visited: st.visited.includes(k) ? st.visited : [...st.visited, k] });
+    await this.save({ party: t.id, travelPaid:false,travelLeft:0,routeDie:0,trail:[k], visited: st.visited.includes(k) ? st.visited : [...st.visited, k] });
   },
   async contentDialog(k,town=false,ruinBrush=false) {
     const c = this.content(k) ?? { type: 'combate', name: '', ref: '', actors: [], once: true, note: '' };
@@ -821,7 +825,12 @@ export const Explore = {
       const heroes = this.heroes();
       const mods = travelMods(heroes);
       const progress=travelStep(st,transport(mods,st.transport).current.mult);
-      const routeDie = Math.max(this.dieOf(from),this.dieOf(k));
+      const routeDie = Math.max(st.routeDie||0,this.dieOf(from),this.dieOf(k));
+      const destination=st.on && this.content(k);
+      const stop=['assentamento','ruina'].includes(this.terrainOf(k)) ||
+        ['assentamento','ruina'].includes(destination?.type);
+      const due=progress.due || stop;
+      const needsTest=due && !st.travelPaid;
       const c = canvas.grid.getCenterPoint(parse(k));
       if(!dragFrom) await t.document.update({ x: c.x - t.w / 2, y: c.y - t.h / 2 },{oscTravel:true});
       this._tokenHex=k;
@@ -829,11 +838,12 @@ export const Explore = {
       const terr = TERRAINS[this.terrainOf(k)]?.label ?? '';
       const log = [...st.log, { d: before.day, p: before.per, txt: `→ ${terr}` }].slice(-40);
       const trail = st.trail.at(-1) === from ? st.trail : [from];
-      await this.save({visited,log,routeDie:progress.due?routeDie:Math.max(st.routeDie||0,routeDie),travelLeft:progress.travelLeft,trail:[...trail,k].slice(-128)});
+      await this.save({visited,log,routeDie:st.travelPaid?0:routeDie,
+        travelPaid:!!st.travelPaid && !due,travelLeft:due?0:progress.travelLeft,trail:[...trail,k].slice(-128)});
       try { await game.time.advance(progress.seconds); }
       catch(err){console.warn('OtherSide | Relógio',err);ui.notifications.warn('O relógio não avançou. Confira o horário do mundo.');}
       try { this._emitPan(c, 1); } catch(err){ console.warn('OtherSide | Câmera',err); }
-      if(progress.due) await this._testTravel(k,routeDie,true);
+      if(needsTest) await this._testTravel(k,routeDie,true);
       if(!this.event) await this.arrive(k);
     } catch(err){
       console.error('OtherSide | Movimento',err);
@@ -880,7 +890,10 @@ export const Explore = {
     Bus.emit('xtravel',notice);
     this._notifyRoll(notice);
     const txt = `${reroll ? 'Cartografia' : 'Viagem'} d${r.die} → ${r.total} · ${r.kind ?? 'sem incidentes'}`;
-    try { await this.save({lastTravel:txt,routeDie:0,...(manual?{travelLeft:this.state().hexPerDay||2}:{}), log:[...this.state().log,{...this._now(),txt}].slice(-40)});
+    const st=this.state();
+    const advance=manual && !st.routeDie;
+    const progress=reroll ? {} : {routeDie:0,travelPaid:advance,travelLeft:advance?(st.hexPerDay||2):0};
+    try { await this.save({lastTravel:txt,...progress, log:[...st.log,{...this._now(),txt}].slice(-40)});
     } catch(err){
       console.warn("OtherSide | Diário",err);
       ui.notifications.warn("Viagem · Não foi possível salvar a rolagem no diário.");
@@ -989,14 +1002,14 @@ export const Explore = {
     let out = '';
     if (this.dgx.te) out += TravelEvents.html(this.dgx.te, heroes, this._teTables ?? []);
     if (r.kind === 'combate' || (r.kind === 'foco' && dg.focus.kind === 'antagonista')) {
-      out += this.dgx.enc ? Encounters.html(this.dgx.enc, 'Masmorra') : '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">GERAR COMBATE DA MASMORRA</button></div>';
+      out += this.dgx.enc ? Encounters.html(this.dgx.enc, TERRAINS[this.dgx.enc.place]?.label ?? 'Masmorra') : '<div class="osc-xev-btns"><button class="osc-xb" data-x="enc-new">GERAR COMBATE DA MASMORRA</button></div>';
     }
     return out;
   },
   async _dgEnc(opts = {}) {
     const prev = this.dgx.enc;
     const diff = opts.diff ?? prev?.diff;
-    const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes() });
+    const enc = await Encounters.build({ place: opts.place ?? prev?.place ?? DUNGEON, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev, theme: opts.theme, allies: opts.allies, threat: opts.threat, origin: opts.origin });
     this.dgx = { ...this.dgx, enc };
     this.refresh();
   },
@@ -1006,12 +1019,11 @@ export const Explore = {
     const actors = await Encounters.materialize(enc);
     if (!actors.length) return ui.notifications.warn('Otherside: não consegui criar as criaturas do encontro.');
     // O mestre marca a conclusão da sala após resolver a cena.
-    const origin = canvas.scene;
-    const log = [...this.state().log, { ...this._now(), txt: `Combate na masmorra: ${[...new Set(enc.entries.map(x => x.name))].join(', ')}` }].slice(-40);
-    await game.settings.set(MODULE_ID, 'exploreReturn', { scene: origin.id, k: d.k });
-    await this._startCombat({ type: 'combate', name: 'Masmorra', actors, generated: true, place: enc.place, night: enc.night }, null, d.k);
-    await this.save({ log, dg: Dungeons.pub(d.dg, d.k, d.ct.name) }, origin);
-    this.dgx = { ...this.dgx, enc: null };
+    const result=await this._startCombat({type:'combate',name:'Masmorra',actors,generated:true,place:enc.place,night:enc.night},null,d.k,{
+      dgx:this.dgx,log:{...this._now(),txt:'Combate na masmorra: '+[...new Set(enc.entries.map(x=>x.name))].join(', ')}
+    });
+    this.dgx=null;
+    return result;
   },
   async _dgNote(v) {
     const d = this._dgCt();
@@ -1190,7 +1202,7 @@ export const Explore = {
     const place = opts.place ?? prev?.place ?? (e.ct?.type === 'masmorra' ? DUNGEON : this.terrainOf(e.k));
     const diff = opts.diff ?? prev?.diff;
     clearTimeout(this._autoTimer);
-    const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes() });
+    const enc = await Encounters.build({ place, night: this.clock().per >= 2, diff, heroes: this.heroes(), previous: prev, theme: opts.theme, allies: opts.allies, threat: opts.threat, origin: opts.origin });
     if (this.event !== e && this.event?.k !== e.k) return;
     this.event = { ...this.event, enc, auto: 0 };
     this.refresh();
@@ -1202,14 +1214,11 @@ export const Explore = {
     if (!enc?.entries?.length || !game.user.isGM) return;
     const actors = await Encounters.materialize(enc);
     if (!actors.length) return ui.notifications.warn('Otherside: não consegui criar as criaturas do encontro.');
-    const { k, ct } = e;
-    const origin = canvas.scene;
-    const log = [...this.state().log, { ...this._now(), txt: `Combate: ${[...new Set(enc.entries.map((x) => x.name))].join(', ')}` }].slice(-40);
-    await game.settings.set(MODULE_ID, 'exploreReturn', { scene: origin.id, k, arrival:e.arrival??null });
-    this.closeEvent();
-    await this._startCombat({ type: 'combate', name: 'Encontro', actors, generated: true, place: enc.place, night: enc.night }, null, k);
-    if (ct && ct.once !== false) await this.setContent(k, { ...ct, done: true }, origin);
-    await this.save({ log }, origin);
+    if(this.event!==e)throw Error('O evento mudou. Confira a seleção.');
+    return this._startCombat({type:'combate',name:'Encontro',actors,generated:true,place:enc.place,night:enc.night},null,e.k,{
+      event:e, consume:!!e.ct && e.ct.once!==false,
+      log:{...this._now(),txt:'Combate: '+[...new Set(enc.entries.map(x=>x.name))].join(', ')}
+    });
   },
   _showEvent(ev) {
     this.event = game.user.isGM ? {...(this.event ?? {}),...ev} : {...ev};
@@ -1245,6 +1254,12 @@ export const Explore = {
     const e = this.event;
     if (!game.user.isGM || !e?.ct) return this.closeEvent();
     const { ct, k } = e;
+    if (ct.type==='combate'){
+      const ref=ct.ref ? await fromUuid(ct.ref) : null;
+      if(ct.ref && !ref)throw Error('Referência do encontro indisponível.');
+      if(this.event!==e)throw Error('O evento mudou.');
+      return this._startCombat(ct,ref,k,{event:e,consume:ct.once!==false,log:{...this._now(),txt:'Combate: '+ct.name}});
+    }
     this.closeEvent();
     const mapScene = canvas.scene;
     await game.settings.set(MODULE_ID, 'exploreReturn', { scene: mapScene.id, k });
@@ -1252,7 +1267,6 @@ export const Explore = {
     const log = [...this.state().log, { ...this._now(), txt: `${TYPES[ct.type]}: ${ct.name}` }].slice(-40);
     await this.save({ log });
     const ref = ct.ref ? await fromUuid(ct.ref).catch(() => null) : null;
-    if (ct.type === 'combate') return this._startCombat(ct, ref, k);
     if (ref?.documentName === 'Scene') return ref.activate();
     if (ref?.documentName === 'JournalEntry' || ref?.documentName === 'JournalEntryPage') {
       ref.sheet?.render(true);
@@ -1266,70 +1280,33 @@ export const Explore = {
     }
     if (ref?.documentName === 'Actor') return ref.sheet?.render(true);
   },
-  async _startCombat(ct, ref, k) {
-    let scene = ref?.documentName === 'Scene' ? ref : null;
-    if (!scene) {
-      const u = Encounters.battleScene(ct.place ?? this.terrainOf(k), ct.night ?? this.clock().per >= 2);
-      scene = u ? await fromUuid(u).catch(() => null) : null;
-    }
-    const heroes = this.heroes();
-    const origin = canvas.scene;
-    if (scene?.documentName !== 'Scene' || scene.id === origin.id || scene.pack) scene = await stageScene('arena');
-    if (scene.id === origin.id) throw Error('Escolha uma arena diferente do mapa.');
-    await clearArena(scene);
-    await enterScene(scene);
-    if (canvas.scene.id !== scene.id) throw Error('A arena não está ativa.');
-    const r = canvas.dimensions.sceneRect;
-    const actors = [];
-    for (const u of ct.actors ?? []) {
-      let a = await fromUuid(u).catch(() => null);
-      if (a?.documentName !== 'Actor') continue;
-      // criatura de compêndio: usa a cópia do mundo (ou importa uma)
-      if (a.pack) {
-        a = game.actors.find((x) => x._stats?.compendiumSource === u || x.flags?.core?.sourceId === u)
-          ?? (await game.actors.importFromCompendium(game.packs.get(a.pack), a.id));
-      }
-      if (a) actors.push(a);
-    }
-    if (ct.generated && !actors.length) throw Error('Não foi possível carregar os inimigos.');
-    const footprint = canvas.grid.size * Math.max(1,...actors.map(a => Math.max(a.prototypeToken?.width || 1,a.prototypeToken?.height || 1)));
-    const docs = await Promise.all(actors.map(async (actor, i) => {
-      const pos = formation(r, i, actors.length, canvas.grid.size, actor.prototypeToken, footprint);
-      const doc = await actor.getTokenDocument({ ...pos, hidden: false });
-      const data = doc.toObject();
-      if (ct.generated) data.actorLink = false;
-      foundry.utils.setProperty(data, `flags.${MODULE_ID}.spawned`, true);
-      return data;
-    }));
-    const tokens = docs.length ? await scene.createEmbeddedDocuments('Token', docs) : [];
-    if (ct.generated) await fillEncounterHP(tokens);
-    const combat = await Combat.create({ scene: scene.id, active: true,
-      flags: { [MODULE_ID]: { origin: origin.id } } });
-    const list = [
-      ...heroes.map((a) => {
-        const tk = scene.tokens.find((t) => t.actorId === a.id);
-        return tk ? { tokenId: tk.id, sceneId: scene.id, actorId: a.id } : { actorId: a.id };
-      }),
-      ...tokens.map((t) => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actorId })),
-    ];
-    if (list.length) await combat.createEmbeddedDocuments('Combatant', list);
-    await combat.startCombat();
+  async _startCombat(ct,ref,k,context) {
+    return startEncounter(this,ct,ref,k,context);
   },
   async _afterCombat(combat) {
-    if (!isActiveGM()) return;
+    if (!isActiveGM() || !combat.started && !(combat.round>0)) return;
     const origin = combat.getFlag(MODULE_ID, 'origin');
     const arena = combat.scene?.id;
     if (!origin || !arena) return;
     setTimeout(() => {
-      if (canvas.scene?.id === arena && setting('exploreReturn')?.scene === origin && !game.combat?.started) this.goBack();
+      if (canvas.scene?.id === arena && setting('exploreReturn')?.scene === origin && !game.combat?.started &&
+          (!setting('exploreReturn')?.attempt || setting('exploreReturn').combat===combat.id))
+        this.goBack().catch(err=>ui.notifications.error(err.message));
     }, 8000);
   },
   async goBack() {
     const ret = setting('exploreReturn') ?? {};
     const scene = game.scenes.get(ret.scene);
     if (!scene || !game.user.isGM) return;
-    await enterScene(scene);
-    await game.settings.set(MODULE_ID, 'exploreReturn', {});
+    if(changingEncounter() || this._returning)return;
+    if(ret.attempt && ret.phase!=='live') return cancelEncounter(this,ret);
+    if(ret.attempt && game.combats.get(ret.combat)) throw Error('Encerre o combate antes de voltar.');
+    this._returning=true;
+    try{
+      await enterScene(scene);
+      if(ret.attempt)await finishReturn(ret);
+      else await game.settings.set(MODULE_ID,'exploreReturn',{});
+    }finally{this._returning=false;}
     const t = this.partyToken();
     if (t) this._emitPan(t.center, 1);
     if(ret.arrival && ret.arrival===this.partyHex()) await this.arrive(ret.arrival);
@@ -1353,7 +1330,7 @@ export const Explore = {
     const next = dt + 6 * HOUR;
     await game.time.advance(next - dt);
     const log = [...st.log, { d: Math.floor(next / (24 * HOUR)) + 1, p: Math.floor((next % (24 * HOUR))/(6*HOUR)), txt: 'Descanso · 6 horas' }].slice(-40);
-    await this.save({ carto: false, log, routeDie: 0, travelLeft:0 }, scene);
+    await this.save({ carto: false, log, routeDie: 0, travelPaid:false,travelLeft:0 }, scene);
   },
 
   /* ------------------------------------------------------------ socket */
@@ -1434,6 +1411,7 @@ export const Explore = {
       const die = Number(b.dataset.v);
       const here = this.partyHex();
       if (!here || !DICE.includes(die)) return;
+      if(this.state().travelPaid)return ui.notifications.info('Este trecho já teve teste de viagem.');
       return this._testTravel(here,die);
     }
     if(a==='situation' && gm && this.event?.roll?.kind){
@@ -1457,7 +1435,7 @@ export const Explore = {
       return this.refresh();
     }
     if (a === 'cancel-plan' && gm) { this.planning = false; return this.refresh(); }
-    if (a === 'open' && gm) return this.openScene();
+    if (a === 'open' && gm) return this.openScene().catch(err=>ui.notifications.error(err.message));
     if (a === 'hold' && gm) {
       clearTimeout(this._autoTimer);
       this.event = { ...this.event, auto: 0 };
@@ -1477,7 +1455,36 @@ export const Explore = {
     }
     if ((a === 'enc-new' || a === 'enc-re') && gm) return this._buildEnc();
     if (a === 'enc-diff' && gm) return this._buildEnc({ diff: b.dataset.v });
-    if (a === 'enc-place' && gm) return this._buildEnc({ place: this.event?.enc?.place === DUNGEON ? this.terrainOf(this.event.k) : DUNGEON });
+    if(a==='forge'&&gm)return openForge(this.event?.enc??this.dgx?.enc??{});
+    if(a==='enc-settings'&&gm){
+      const enc=this.event?.enc??this.dgx?.enc;
+      if(!enc)return;
+      const opts=await Encounters.configure(enc);
+      if(opts&&enc===(this.event?.enc??this.dgx?.enc))return this._buildEnc(opts);
+      return;
+    }
+    if (a === 'themes' && gm) return Encounters.chooseTheme(undefined,true);
+    if (a === 'enc-theme' && gm) {
+      const enc=this.event?.enc ?? this.dgx?.enc;
+      if(!enc) return;
+      const theme=await Encounters.chooseTheme(enc.theme);
+      if(theme && enc===(this.event?.enc ?? this.dgx?.enc)) return this._buildEnc({theme});
+      return;
+    }
+    if ((a === 'enc-pool' || a === 'enc-theme-list') && gm) {
+      const enc=this.event?.enc ?? this.dgx?.enc;
+      if(!enc) return;
+      const key=enc.theme?.id?'tema-'+enc.theme.id:null;
+      const saved=await Encounters.poolDialog(a==='enc-theme-list' && key?key:enc.place,this._places(),this.heroes(),enc.threat);
+      if(saved && (saved===key || saved===enc.place) &&
+          enc===(this.event?.enc ?? this.dgx?.enc)) return this._buildEnc();
+      return;
+    }
+    if (a === 'enc-place' && gm) {
+      const enc=this.event?.enc ?? this.dgx?.enc;
+      const key=this.event?.k ?? this._dgCt()?.k;
+      return this._buildEnc({place:enc?.place===DUNGEON ? this.terrainOf(key) : DUNGEON});
+    }
     if (a === 'enc-go' && gm && !this._launching) {
       this._launching = true;
       try { await this._fightEnc(); }
@@ -1489,8 +1496,8 @@ export const Explore = {
     if (a === 'dg-enter' && gm) return this.enterDungeon(b.dataset.v);
     if (a.startsWith('dg-') && gm) return this._dgAction(a, b);
     if ((a.startsWith('set-') || a.startsWith('npc-')) && gm && this.event?.ct) return this._placeAction(a, b);
-    if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places());
-    if (a === 'back' && gm) return this.goBack();
+    if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places(), this.heroes());
+    if (a === 'back' && gm) return this.goBack().catch(err=>ui.notifications.error(err.message));
   },
 
   refresh(redraw = false) {
@@ -1500,7 +1507,7 @@ export const Explore = {
     const ret = setting('exploreReturn') ?? {};
     const map = this.isMap();
     const combat = game.combat?.started && game.combat?.scene?.id === canvas?.scene?.id;
-    const showBack = canvas.scene?.getFlag(MODULE_ID, "stageKind") !== "camp" && game.user.isGM && !map && ret.scene && !combat;
+    const showBack = canvas.scene?.getFlag(MODULE_ID, "stageKind") !== "camp" && game.user.isGM && (!map || (ret.attempt && ret.phase==='live' && !game.combats.get(ret.combat))) && ret.scene && !combat && !setting('staging')?.scene;
     if (!map && !showBack) {
       this.root.hidden = true;
       Shell.center('explore', null, false);
@@ -1511,7 +1518,7 @@ export const Explore = {
     const sc = document.querySelector('#scene-controls')?.getBoundingClientRect();
     this.root.style.setProperty('--xr', `${sb ? Math.max(12, window.innerWidth - sb.left + 12) : 12}px`);
     this.root.style.setProperty('--xl', `${sc ? sc.right + 12 : 80}px`);
-    if (!map) {
+    if (showBack) {
       this.root.innerHTML = `<div class="osc-exp-back"><button class="osc-xb hot" data-x="back">⟲ VOLTAR AO MAPA</button></div>`;
       Shell.center('explore', null, false);
       return;
@@ -1541,7 +1548,7 @@ export const Explore = {
       mods.cartography.length ? `<div><b class="c3">Cartografia</b> · ${esc(mods.cartography[0])} · pode rolar de novo</div>` : '',
       `<label class="osc-transport">Horas por hexágono a pé<input data-hex-hours type="number" min="0.01" step="any" value="${st.hoursPerHex||6}"></label>
        <label class="osc-transport">Hexágonos por dia a pé<input data-day-hex type="number" min="1" step="1" value="${st.hexPerDay||2}"></label>
-       <div>${st.travelLeft>0?'Até o próximo teste · '+Number(st.travelLeft.toFixed(2))+' hex. a pé':'Teste no próximo passo'}</div>`,
+       <div>${(st.travelPaid?'Teste já feito · restam ':'Até o teste · ')+Number((st.travelLeft||st.hexPerDay||2).toFixed(2))+' hex. a pé'}</div>`,
       `<label class="osc-transport">Deslocamento<select data-transport>${mode.choices.map(v=>`<option value="${esc(v.id)}" ${v.id===mode.current.id?'selected':''}>${esc(v.label)} · ×${v.mult}</option>`).join('')}</select></label>`,
     ].join('');
     const log = st.log.slice(-4).reverse().map((l) => `<div><span>D${l.d} ${PERIODS[l.p]?.slice(0, 5) ?? ''}</span> ${esc(l.txt)}</div>`).join('') || '<div class="dim">nada ainda</div>';
@@ -1624,7 +1631,7 @@ export const Explore = {
           </div>
           <div class="osc-xpal">${Object.entries(TERRAINS).map(([k, t]) => `<button class="osc-xsw ${this.brush === k && this.tool === 'paint' ? 'on' : ''}" data-x="brush" data-v="${k}"><i style="background:#${t.color.toString(16).padStart(6, '0')}"></i>${esc(t.label)}<em>d${t.die}</em></button>`).join('')}</div>
           <div class="osc-xhint">${{ paint: 'Clique e arraste para pintar.', threat: 'Clique: sobe o dado do hexágono (d6 → d20 → automático).', content: 'Clique num hexágono para ligar combate, masmorra, NPC, assentamento ou local.', reveal: 'Clique: marca ou desmarca como visitado (revela).', party: 'Clique: põe o grupo ali (selecione o token antes, se ainda não foi definido).', off: 'Escolha uma ferramenta.' }[this.tool]}</div>
-          <div class="osc-xrow"><button class="osc-xb sm" data-x="battle">CENAS DE BATALHA</button><button class="osc-xb sm" data-x="pools">CRIATURAS</button><button class="osc-xb sm ${this.asPlayer ? 'on' : ''}" data-x="asplayer">VER COMO JOGADOR</button></div>
+          <div class="osc-xrow"><button class="osc-xb sm" data-x="battle">CENAS DE BATALHA</button><button class="osc-xb sm" data-x="pools">CRIATURAS</button><button class="osc-xb sm" data-x="themes">TEMAS</button><button class="osc-xb sm" data-x="forge">FORJA</button><button class="osc-xb sm ${this.asPlayer ? 'on' : ''}" data-x="asplayer">VER COMO JOGADOR</button></div>
         </div>`
       : '';
 

@@ -10,10 +10,18 @@ test('PV efetivos, autoria, persistência e fim após o último inimigo',async (
   const unit = (name,type='character') => ({actor:{name,id:name,uuid:'Actor.'+name,type,system:{resources:{hp:{value:60,max:60}}}}});
   const luna = unit('Luna'), healer = unit('Sussubean'), wolf = unit('Wolf','npc');
   const list = [luna,healer,wolf];
-  let saved, ended=0;
+  let saved, ended=0, prompts=0;
   const combat = {id:'battle',started:true,isTurnStarted:true,combatant:luna,round:1,
     combatants:new Set(list), getFlag:()=>saved,setFlag:(_module,_flag,data)=>{saved=data;},delete:()=>++ended};
   globalThis.game = {combat,user:{id:'gm'},users:{activeGM:{id:'gm'}}};
+  globalThis.foundry={applications:{api:{DialogV2:{wait:async opts=>{
+    assert.equal(ended,0);
+    assert.equal(opts.buttons[0].default,true);
+    prompts++;
+    if(prompts===1)return 'keep';
+    if(prompts===2){wolf.defeated=false;hooks.updateCombatant();}
+    return opts.buttons[1].callback();
+  }}}}};
   initBattleStats();
   const apply = (unit,source,amount) => {
     const hp = unit.actor.system.resources.hp;
@@ -42,7 +50,18 @@ test('PV efetivos, autoria, persistência e fim após o último inimigo',async (
   assert.equal(outcomeOf(combat),null);
   wolf.defeated=true;
   hooks.updateCombatant();
-  await new Promise(resolve=>setTimeout(resolve,2400));
+  await new Promise(resolve=>setTimeout(resolve,750));
+  assert.equal(ended,0);
+  wolf.defeated=false;
+  hooks.updateCombatant();
+  wolf.defeated=true;
+  hooks.updateCombatant();
+  await new Promise(resolve=>setTimeout(resolve,750));
+  assert.equal(ended,0);
+  wolf.defeated=true;
+  hooks.updateCombatant();
+  await new Promise(resolve=>setTimeout(resolve,750));
+  assert.equal(prompts,3);
   assert.equal(ended,1);
   assert.equal(finished,1);
   assert.deepEqual(highlights(combat).rows.map(([,x])=>x),[
@@ -52,6 +71,8 @@ test('PV efetivos, autoria, persistência e fim após o último inimigo',async (
   wolf.defeated=false;
   luna.defeated=healer.defeated=true;
   assert.equal(outcomeOf(combat),'lose');
+  wolf.defeated=true;
+  assert.equal(outcomeOf(combat),'end');
   combat.combatants.delete(wolf);
   assert.equal(outcomeOf(combat),null);
 });

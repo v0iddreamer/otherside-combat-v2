@@ -26,7 +26,7 @@ export const NpcGen = {
 
   registerSettings() {
     game.settings.register(MODULE_ID, 'npcPortraits', {
-      name: 'Pasta de retratos dos personagens (NPC)',
+      name: 'Exploração · Retratos de NPCs',
       hint: 'O gerador de personagens sorteia uma imagem desta pasta. Vazio: usa o ícone padrão do Foundry.',
       scope: 'world', config: true, type: String, default: '', filePicker: 'folder',
       onChange: () => (this._portraits = null),

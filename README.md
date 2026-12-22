@@ -1,10 +1,15 @@
-# OtherSide Combat V2 — Cartografia (v0.7.9)
+# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.0)
 
-> Cópia da base funcional 0.28.0 do módulo [OtherSide Combat original](https://github.com/v0iddreamer/otherside-combat), para desenvolvimento separado da interface pelo ChatGPT. O repositório original permanece sob desenvolvimento independente.
+[Manifesto de instalação](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) · [Guia de atualização e testes](docs/ESTABILIZACAO.md) · [Regras e limites](docs/REGRAS.md)
+
+A versão estável da V2 reúne a Forja, a preparação de encontros em arena separada e as interfaces Original e Horizonte. O mestre escolhe a disposição da mesa em **Configurações → Interface · HUD de combate**. Use o Foundry 14 com o sistema ProjectFU 5.0.1.
 
 **Importante:** instale na pasta `Data/modules/otherside-combat-v2` e **ative somente um** entre `otherside-combat` e `otherside-combat-v2` em cada mundo. Ambos gerenciam o mesmo fluxo de combate/exploração e podem conflitar se ativos simultaneamente.
 
-O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Não há migração de dados implementada nesta versão inicial. Preserve um backup do mundo antes de testar.
+O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Para quem usava a prévia da V2, existe uma revisão manual em **Ajustes → Dados da prévia**. Faça backup antes de testar e mantenha apenas a V2 ativa.
+
+- 0.9.0: Revisão das HUDs Original e Horizonte, automações de combate da Forja, comandos de chefe e integração da arena, viagens e interlúdios. Faça backup do mundo antes de migrar.
+- 0.8.0 — [Guia de estabilização](docs/ESTABILIZACAO.md). Arena com retorno, confirmação de desfecho, EXP e descanso retomáveis, viagem, Estudo e Forja.
 
 - 0.7.9 — Cura e apoio destacam os alvos nos cartões de vida, com a lista recolhida e sem retratos extras.
 - 0.7.8: viagem automática, notificações para o grupo, preparação de combate em perigos e acampamento em ruínas.
@@ -124,7 +129,7 @@ Tema, cut-ins (todos / só grandes / só heróis / desligados), cut-in grande do
 ## Viagem automática e ruínas
 
 - Cada movimento para um hexágono vizinho por voto, clique do mestre ou arraste do grupo fora do editor avança o relógio. Por padrão são 6 horas por hexágono e 2 hexágonos por dia de viagem a pé. O mestre pode alterar os dois valores no painel do mapa. O transporte ajusta a duração e a distância.
-- O teste ocorre no primeiro passo de cada trecho, inclusive no início da jornada. A rolagem usa a maior ameaça conhecida entre origem e destino desse passo. Se já conhecer um risco maior mais adiante, use **Rolar viagem** antes de sair e escolha o dado do trecho inteiro. O teste manual cobre o próximo trecho. O resultado aparece no mapa, em notificação, no diário e no chat.
+- O teste automático usa a maior ameaça do trecho. É feito ao completar o deslocamento diário ou ao chegar a um assentamento ou ruína. Para cobrir a próxima jornada, use **Rolar viagem** antes de sair. Para encerrar um trecho mais curto, role depois do deslocamento e antes de descansar. O resultado aparece no mapa, em notificação, no diário e no chat.
 - Ao tirar 6 ou mais, o mestre pode escolher **Preparar combate** e a dificuldade, resolver com testes ou conduzir a situação por narração. **Sortear situação** consulta as sugestões do Guia do Mestre, pp. 24–27. A situação fica privada até ser revelada. Não há percentual extra de combate.
 - No editor, escolha **Ruína / acampamento** em **Tipo** ou use o pincel de ruína. Ao chegar, **Acampar nos ermos** abre o Interlúdio sem estalagem nem cobrança. O mestre decide se há um local seguro, hospitalidade ou necessidade de barraca mágica (Livro Básico, p. 90).
 

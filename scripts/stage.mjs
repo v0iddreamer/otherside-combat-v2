@@ -1,3 +1,7 @@
+import {mustCharge,powerControls,choosePower,permitted,locked,charged,actionSpent} from './features/forge/powers.mjs';
+import { openMigration } from './core/migration.mjs';
+import { openForge } from './features/forge/ui.mjs';
+import { openRoster } from './features/forge/roster.mjs';
 /**
  * O palco: toda a interface de combate, desenhada numa tela de 1280 px de largura (como o mockup)
  * e escalada para caber entre as barras do Foundry. Assim as proporções são sempre as do mockup.
@@ -174,7 +178,7 @@ export class Stage {
     // clique duplo no card (ou no retrato): abre a ficha do personagem
     root.addEventListener('dblclick', (ev) => {
       const el = ev.target.closest?.('.osc-card[data-id], .osc-bust, .osc-def-p[data-cid]');
-      if (!el) return;
+      if (!el || this.picking || (el.matches('.osc-card') && setting('cardDouble')!=='sheet')) return;
       const combat = FU.activeCombat();
       const cid = el.dataset.id ?? el.dataset.cid ?? (el.classList.contains('osc-bust') ? el.dataset.id : null);
       const c = combat?.combatants.get(cid);
@@ -251,6 +255,16 @@ export class Stage {
     for (const el of list) el.style.translate = '';
     const s = this.scale || 1;
     const stage = e.stage.getBoundingClientRect();
+    if(this.root.dataset.horizon==='1'){
+      const style=this.root.style;
+      const roster=e.banner.getBoundingClientRect();
+      style.setProperty('--hz-roster-bottom',Math.max(stage.top+18,roster.bottom+9)+'px');
+      style.setProperty('--hz-left',stage.left+16*s+'px');
+      const fanTop=e.fan.offsetHeight ? e.fan.getBoundingClientRect().top : stage.bottom;
+      style.setProperty('--hz-fan',Math.ceil((stage.bottom-fanTop)/s)+14+'px');
+      style.setProperty('--hz-above',Math.ceil(window.innerHeight-fanTop)+10+'px');
+      return;
+    }
     const placed = [];
     // o que já ocupa espaço fixo: retrato da vez e retratos na mira
     for (const el of [e.bust, e.def]) {
@@ -281,9 +295,9 @@ export class Stage {
       }
       // 0.20.3: nunca sai da tela (nem do palco), mesmo girada/inclinada
       if (r.right > maxR) dx -= r.right - maxR;
-      if (r.left + dx < minL) dx += minL - (r.left + dx);
-      if (r.top + dy < minT) dy += minT - (r.top + dy);
-      if (r.bottom + dy > maxB) dy -= r.bottom + dy - maxB;
+      else if (r.left < minL) dx += minL - r.left;
+      if (r.top < minT) dy += minT - r.top;
+      else if (r.bottom > maxB) dy -= r.bottom - maxB;
       el.style.translate = `${(dx / s).toFixed(1)}px ${(dy / s).toFixed(1)}px`;
       r = el.getBoundingClientRect();
       placed.push(r);
@@ -325,7 +339,15 @@ export class Stage {
     const h = Math.max(240, vh - top);
     // tela estreita (ex.: console aberto): em vez de encolher tudo, o palco fica mais estreito (até 950)
     // e os cards passam para duas fileiras
-    const s = Math.min(h / DESIGN_H, Math.max(w / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, w / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
+    // A largura da janela define a escala. Abrir a lateral desloca o grupo.
+    const span = vw - left;
+    const base = Math.min(h / DESIGN_H, Math.max(span / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, span / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
+    const s = this.root.dataset.horizon === '1' ? Math.min(base, h / 1000, span / 1380) : Math.min(base, w / 1210);
+    this.root.style.setProperty('--hz-clearance', Math.max(58,s*75)+'px');
+    this.root.style.setProperty('--hz-unit', s+'px');
+    this.root.style.setProperty('--hz-right', (vw-right)+'px');
+    this.root.style.setProperty('--hz-top', top+'px');
+    this.root.dataset.hzCompact = w < 1250 || w / s < 1650 ? '1' : '0';
     this.root.dataset.narrow = w / s < 1180 ? '1' : '0';
     this.scale = s;
     this.offset = { x: left, y: top };
@@ -373,6 +395,11 @@ export class Stage {
 
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
+    this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
+    if (this.root.dataset.horizon === '1' && this.layoutMode) {
+      this.layoutMode = false;
+      this.root.classList.remove('is-layout');
+    }
     const showStage = enabled && (!!combat || game.user.isGM);
     e.stage.hidden = !showStage;
     document.body.classList.toggle('osc-combat', enabled && !!combat);
@@ -623,7 +650,7 @@ export class Stage {
   }
 
   static #renderRoster(el, combat) {
-    const neon = ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
+    const neon = this.root.dataset.horizon === '1' || ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
     const html = neon ? this.#roster(combat) : this.#banner(combat);
     if (el._h === html) return;
     const old = new Map([...el.querySelectorAll('.osc-rank')].map(r => [r.dataset.unit, r]));
@@ -881,7 +908,7 @@ export class Stage {
     el.dataset.n = String(n);
     // a entrada deslizando só toca quando a fila muda, não quando chega o resultado
     const lineup = `${foe.id}:${heroes.map((c) => c.id).join(',')}`;
-    el.classList.toggle('is-enter', lineup !== this.#defLineup);
+    el.classList.toggle('is-enter', lineup !== this.#defLineup || (el.classList.contains('is-enter') && !R));
     this.#defLineup = lineup;
     this.#set(el, html);
     fitAll(el, '.osc-def-img');
@@ -1057,7 +1084,7 @@ export class Stage {
     if (!hover) return '';
     return `<div class="osc-desc-head">${hover.img ? `<img src="${esc(hover.img)}" alt="">` : ''}<span class="osc-desc-name">${esc(hover.name)}</span>${hover.cost ? `<span class="osc-desc-cost${hover.dim ? ' is-short' : ''}">${esc(hover.cost)}</span>` : ''}</div>
           ${hover.summary ? `<div class="osc-desc-sum">${esc(hover.summary)}</div>` : ''}
-          ${hover.desc ? `<div class="osc-desc-txt">${esc(hover.desc)}</div>` : ''}
+          ${hover.desc ? `<details class="osc-lore"><summary>Descrição</summary><div class="osc-desc-txt">${esc(hover.desc)}</div></details>` : ''}
           ${hover.dim ? '<div class="osc-desc-warn">RECURSO INSUFICIENTE</div>' : ''}`;
   }
 
@@ -1103,6 +1130,7 @@ export class Stage {
     for (const card of el.children) {
       const prev = old.get(card.dataset.id);
       if (!prev) continue;
+      if (this.root.dataset.horizon === '1' && card.matches('.is-target') && !prev.matches('.is-target')) card.classList.add('hz-locked');
       if (this.root.dataset.glitch === '1' && card.matches('.is-active') && !prev.matches('.is-active')) card.classList.add('signal');
       for (const bar of ['.osc-bar-hp i', '.osc-bar-mp i']) {
         const before = prev.querySelector(bar)?.style.width;
@@ -1133,7 +1161,7 @@ export class Stage {
         if (t.done) cls.push('is-done');
         if (r.hp.value <= 0 || c.isDefeated) cls.push('is-ko');
         if (crisis) cls.push('is-crisis');
-        if (pick) cls.push('is-pickable');
+        if (pick && !!pick.gm === !!pick.foesFirst) cls.push('is-pickable');
         if (isTarget) cls.push(pick?.draw ? 'is-drawn' : 'is-target');
         if (mine) cls.push('is-mine');
         const pct = (v, m) => (m > 0 ? clamp((v / m) * 100, 0, 100) : 0).toFixed(1);
@@ -1155,7 +1183,7 @@ export class Stage {
         let endb = '';
         if (t.canStart && !pick) {
           glow = '<span class="osc-card-orbit"></span>'; // 0.17.0: luz que corre pela borda (sem traços piscando)
-          tab = `<span class="osc-card-tab${armed ? ' is-armed' : ''}">${armed ? 'AGIR?' : 'DISPONÍVEL'}</span>`;
+          tab = setting('cardDouble')==='sheet' ? `<span class="osc-card-tab" data-act="start" data-id="${c.id}">▶ AGIR</span>` : `<span class="osc-card-tab${armed ? ' is-armed' : ''}">${armed ? 'AGIR?' : 'DISPONÍVEL'}</span>`;
           if (armed) cls.push('is-armed');
         } else if (t.active && t.mine && !pick) {
           endb = `<span class="osc-card-endbtn" data-act="end" data-id="${c.id}">ENCERRAR TURNO</span>`;
@@ -1169,7 +1197,7 @@ export class Stage {
         const flags = [tab, t.done ? '<span class="osc-card-done">JÁ AGIU</span>' : '', mine ? '<span class="osc-card-you">VOCÊ</span>' : '', mark].filter(Boolean).join('');
         const top = `<div class="osc-card-top">${flags ? `<div class="osc-card-flags">${flags}</div>` : ''}${endb ? `<div class="osc-card-endrow">${endb}</div>` : ''}${conds}</div>`;
         const stripe = setting('heroColors') !== false && colorOf(a);
-        return `<button type="button" class="${cls.join(' ')}" ${stripe ? `style="--hero:${stripe}"` : ''} title="Clique direito para personalizar a cor e o retrato" data-act="card"  data-id="${c.id}" data-actor="${a.id}">
+        return `<button type="button" class="${cls.join(' ')}" ${pick ? `aria-pressed="${!!isTarget}"` : ''} ${stripe ? `style="--hero:${stripe}"` : ''} title="Shift + clique para abrir a ficha · Clique direito para personalizar" data-act="card"  data-id="${c.id}" data-actor="${a.id}">
           ${glow}${top}${FU.hasGuard(a) ? '<span class="osc-card-shield" aria-hidden="true"></span>' : ''}<div class="osc-band"></div>
           <div class="osc-card-in">
             <div class="osc-card-head${nameSize}" title="${esc(a.name)}">${esc(nm)}</div>
@@ -1220,6 +1248,21 @@ export class Stage {
     const t = FU.turnInfo(combat, c);
     const atk = FU.attacksOf(a);
     const rows = [];
+    const forged=a.getFlag?.(MODULE_ID,'forge');
+    if(forged){
+      const draft=forged.draft;
+      const seq=draft?.sequence?.toUpperCase().replace(/[ ,→-]/g,'')??'';
+      const turn=(Math.max(1,combat.round)-1)*t.total+Math.min(t.total-1,Math.max(0,t.total-t.left));
+      const move=(FU.inCrisis(a)&&draft?.crisisMove)||seq[turn%seq.length];
+      if(move==='G')rows.push('<button type="button" class="osc-grow" data-act="gmguard">SUGESTÃO · GUARDA</button>');
+      if(['N','F','M'].includes(move)){
+        const cat=move==='M'?'spells':'attack';
+        const x=this.#entries(a,cat).find(entry=>entry.name===(move==='M'?draft.spell:move==='F'?draft.strong||'Ataque forte':draft.attack||'Ataque normal'));
+        if(x)rows.push(`<button type="button" class="osc-grow" data-act="gmuse" data-cat="${cat}" data-key="${x.key}" ${x.dim?'disabled':''}>SUGESTÃO · ${esc(x.name)} ${esc(x.cost)}</button>`);
+      }
+      const tips=[forged.draft?.routine,...(forged.notes??[]),forged.draft?.manual].filter(Boolean);
+      if(tips.length)rows.push(`<details><summary>Rotina e efeitos</summary>${tips.map(x=>'<p>'+esc(x)+'</p>').join('')}</details>`);
+    }
     for (const it of atk) {
       rows.push(`<button type="button" class="osc-grow is-attack" data-act="gmuse" data-cat="attack" data-key="${it.id}">▶ ATAQUE · ${esc(it.name)}</button>`);
     }
@@ -1246,6 +1289,13 @@ export class Stage {
         rows.push(`<button type="button" class="osc-grow is-sub" data-act="gmuse" data-cat="actions" data-key="${x.key}"><span>${esc(x.name)}</span></button>`);
       }
     }
+    if(locked(combat,c)||actionSpent(combat,c)||mustCharge(combat,c))rows.length=0;
+    else if(charged(combat,c)){
+      const it=atk.find(it=>permitted(combat,c,it.id));
+      rows.length=0;
+      if(it)rows.push(`<button type="button" class="osc-grow is-attack" data-act="gmuse" data-cat="attack" data-key="${esc(it.id)}">▶ ${esc(it.name)}</button>`);
+    }
+    rows.unshift(powerControls(combat,c));
     if (t.active) rows.push(`<button type="button" class="osc-grow is-end" data-act="end" data-id="${c.id}">ENCERRAR TURNO</button>`);
     else if (t.canStart) rows.push(`<button type="button" class="osc-grow is-start" data-act="start" data-id="${c.id}">INICIAR TURNO</button>`);
     const turnTxt = t.total > 1 ? ` · TURNO ${Math.min(t.total, t.total - t.left + 1)}/${t.total}` : '';
@@ -1344,7 +1394,7 @@ export class Stage {
     const secF = foes ? `<div class="osc-tsec"><div class="osc-tsec-h">INIMIGOS</div>${foes}</div>` : '';
     const scroll = e.pick.querySelector('.osc-tlist')?.scrollTop ?? 0;
     const focused = e.pick.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    const chips = p.foesFirst ? secF + secA : secA + secF;
+    const chips = p.foesFirst ? secF : secA;
     const expanded = e.pick.querySelector('.osc-target-options')?.open;
     const options = compact
       ? `<details class="osc-target-options"${expanded ? ' open' : ''}><summary>Lista de alvos</summary>${chips}</details>`
@@ -1449,8 +1499,9 @@ export class Stage {
       const label = !tags ? '' : on ? `<span class="osc-wlabel is-on">ALVO · ${esc(name)}</span>` : `<span class="osc-wlabel">${esc(name)}${rank ? ` · ${esc(rank)}` : ''}</span>`;
       const size = Math.max(r.w, r.h);
       const turn = c.id === active?.id && setting('glowTurn') !== false;
-      out.push(`<div class="osc-wtok${ko ? ' is-ko' : ''}${on ? ' is-on' : ''}${turn ? ' is-turn' : ''}${p ? ' is-pickable' : ''}" data-tok="${esc(key)}" style="left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;--sz:${size.toFixed(1)}px"
-        ${p && !p.draw ? `data-act="toggle" data-key="${esc(key)}"` : ''}>
+      const pickable=p && !p.draw && !!p.gm !== !!p.foesFirst;
+      out.push(`<div class="osc-wtok${ko ? ' is-ko' : ''}${on ? ' is-on' : ''}${turn ? ' is-turn' : ''}${pickable ? ' is-pickable' : ''}" data-tok="${esc(key)}" style="left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;--sz:${size.toFixed(1)}px"
+        ${pickable ? `data-act="toggle" data-key="${esc(key)}"` : ''}>
         ${ko ? '<span class="osc-ko-label">✕ DERROTADO</span>' : ''}
         ${turn ? '<span class="osc-glitch" ><i></i><i></i><i></i></span>' : ''}
         ${on ? '<span class="osc-reticle"></span>' : ''}
@@ -1780,6 +1831,10 @@ export class Stage {
 
   static #applyLayout() {
     if (!this.els?.grps) return;
+    if (this.root.dataset.horizon === '1') {
+      for (const key of Object.keys(this.els.grps)) this.#put(key, 0, 0);
+      return;
+    }
     for (const key of Object.keys(this.els.grps)) {
       const { dx, dy } = this.#off(key);
       this.#put(key, dx, dy);
@@ -1950,8 +2005,17 @@ export class Stage {
           await game.settings.set(MODULE_ID, 'layout', {});
           this.els.strip._h = null;
           return this.refresh();
+        case 'openforge':
+          return openForge();
+        case 'roster':
+          return openRoster();
         case 'addheroes':
-          return addHeroes();
+          return combat ? addHeroes() : openRoster();
+        case 'endsession': {
+          const {Interlude}=await import('./features/interlude/interlude.mjs');
+          return Interlude.openSession();
+        }
+        case 'migration': return openMigration();
         case 'settings':
           return openSettings();
         case 'personal':
@@ -1992,7 +2056,13 @@ export class Stage {
         case 'use':
           return this.#useHero(combat, b.dataset.key);
         case 'card':
-          if (ev.detail >= 2) return; // segundo clique de um clique duplo: abre a ficha (dblclick)
+          if (ev.shiftKey && !this.picking) {
+            const actor=combat?.combatants.get(b.dataset.id)?.actor;
+            this.armed=null;
+            if(actor?.isOwner || game.user.isGM || actor?.testUserPermission?.(game.user,'OBSERVER')) actor?.sheet?.render(true);
+            return;
+          }
+          if (ev.detail >= 2 && (this.picking || setting('cardDouble')==='sheet')) return;
           return this.#clickCard(combat, b);
         case 'toggle':
           return this.#toggle(b.dataset.key);
@@ -2019,10 +2089,13 @@ export class Stage {
           this.picking = null;
           canvas?.tokens?.releaseAll?.();
           return this.refresh();
+        case 'power':
+          await choosePower(combat,b.dataset);
+          return this.refresh();
         case 'gmguard': {
           this.preview = null;
           const c = combat?.combatants.get(this.gm.combatantId);
-          if (c) await FU.basicAction(c.actor, 'guard');
+          if (c && permitted(combat,c)) await FU.basicAction(c.actor, 'guard');
           return this.refresh();
         }
         case 'dismissAction':
@@ -2146,6 +2219,12 @@ export class Stage {
     this.#set(el, `${header}<div class="osc-desc">${this.#descHtml(x)}</div>
       <footer><button type="button" data-act="dismissAction">Voltar</button>
       <button type="button" data-act="executeAction">${['none','self'].includes(x.target?.rule ?? 'none') ? 'Usar' : 'Escolher alvos'} ▶</button></footer>`);
+    if (this.root.dataset.horizon === '1') {
+      el.style.removeProperty('top');
+      el.style.removeProperty('left');
+      el.style.removeProperty('width');
+      return;
+    }
     const r = (p.gm ? this.els.gm.closest('.osc-z3') : this.els.fan).getBoundingClientRect();
     const roster = theme && p.gm && this.els.banner.querySelector('.osc-roster');
     const edge = roster && roster.getBoundingClientRect().right + 12;
@@ -2184,6 +2263,10 @@ export class Stage {
   static #toggle(key) {
     const p = this.picking;
     if (!p || p.draw) return;
+    const target=this.#candidates(FU.activeCombat()).find(x=>this.#targetKey(x.a)===key);
+    if (!target) return;
+    const friendly=p.gm ? !target.hero : target.hero;
+    if (friendly === !!p.foesFirst) return;
     if (p.ids.has(key)) p.ids.delete(key);
     else {
       if (p.max === 1) p.ids.clear();
@@ -2200,6 +2283,7 @@ export class Stage {
     const c = combat?.combatants.get(b.dataset.id);
     if (!c) return;
     if (this.picking && !this.picking.draw) return this.#toggle(this.#targetKey(c.actor));
+    if (setting('cardDouble')==='sheet') return;
     // card com mini retrato = pode agir: o clique inicia o turno
     if (!FU.turnInfo(combat, c).canStart) return;
     if (this.armed && this.armed.id === c.id && this.armed.until > Date.now()) {
@@ -2231,6 +2315,7 @@ export class Stage {
   static async #run(combat, who, x, targets) {
     // os alvos escolhidos continuam em destaque até o resultado chegar no chat
     if (targets?.length) this.lastTargets = new Set(targets.filter(Boolean).map((t) => this.#targetKey(t.actor ?? t)));
+    if(!FU.isHero(who)&&!permitted(combat,who,x.key))return ui.notifications.warn('Ação indisponível neste turno.');
     await this.#ensureTurn(combat, who);
     this.openCat = null;
     this.refresh();
@@ -2276,7 +2361,8 @@ export async function addHeroes() {
   if (!game.user.isGM) return;
   const scene = canvas?.scene;
   if (!scene) return ui.notifications.warn('Abra uma cena antes.');
-  let combat = FU.sceneCombat();
+  const combat = FU.sceneCombat();
+  if (!combat) return openRoster();
   const inCombat = new Set([...(combat?.combatants ?? [])].map((c) => c.actor?.id));
   // todos os personagens (type character); os que têm jogador vêm marcados
   const isPlayers = (a) => a.hasPlayerOwner || game.users.some((u) => u.character?.id === a.id);
@@ -2300,7 +2386,6 @@ export async function addHeroes() {
     rejectClose: false,
   });
   if (!Array.isArray(ids) || !ids.length) return;
-  if (!combat) combat = await CONFIG.Combat.documentClass.create({ scene: scene.id, active: true });
   await combat.createEmbeddedDocuments('Combatant', ids.map((actorId) => ({ actorId, sceneId: scene.id, hidden: false })));
   ui.notifications.info(`${ids.length} herói(s) adicionado(s) ao combate.`);
 }

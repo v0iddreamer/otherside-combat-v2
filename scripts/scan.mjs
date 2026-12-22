@@ -2,7 +2,7 @@
  * Ficha do inimigo depois de Estudar (0.19.0), no estilo "scan" de JRPG.
  * O FU dispara projectfu.events.study (no computador que resolveu o teste, quase sempre o do mestre);
  * daqui a ficha vai para todas as telas pelo socket do módulo. Mostra só o que o resultado revela:
- *   básico  (10+, ou 7+ na regra revisada): espécie, patente, PV e PM
+ *   básico  (10+, ou 7+ na regra revisada): espécie, patente, máximos de PV e PM
  *   completo (13+ / 10+): + traços, atributos, defesas e afinidades
  *   detalhado (16+ / 13+): + ataques e magias
  */
@@ -42,14 +42,15 @@ function level(result) {
   return 0;
 }
 
-function cardHtml(actor, lv, result) {
+export function studyCard(actor, result) {
+  const lv=level(result);
   const s = actor.system ?? {};
   const { hp, mp } = FU.res(actor);
-  const rank = s.villain?.value ? FU.VILLAIN_PT[s.villain.value] : FU.RANK_PT[s.rank?.value] ?? '';
+  const rank = FU.RANK_PT[s.rank?.value] ?? '';
   const sp = SPECIES[s.species?.value] ?? '';
-  const lvl = num(s.level?.value);
+
   const lines = [];
-  lines.push(`<div class="osc-scan-row"><span>PV</span><b class="osc-hpn">${hp.value} / ${hp.max}</b><span>PM</span><b class="osc-mpn">${mp.value} / ${mp.max}</b></div>`);
+  lines.push(`<div class="osc-scan-row"><span>PV MÁX.</span><b class="osc-hpn">${hp.max}</b><span>PM MÁX.</span><b class="osc-mpn">${mp.max}</b></div>`);
   if (lv >= 2) {
     const attrs = ATTR.map(([k, l]) => `<span class="osc-scan-attr"><small>${l}</small>d${num(s.attributes?.[k]?.current ?? s.attributes?.[k]?.base) || '?'}</span>`).join('');
     const def = num(s.derived?.def?.value);
@@ -71,12 +72,12 @@ function cardHtml(actor, lv, result) {
     if (spl.length) lines.push(`<div class="osc-scan-list"><small>MAGIAS</small> ${esc(spl.join(' · '))}</div>`);
   }
   const next = tiers()[lv];
-  const more = lv < 3 ? `<div class="osc-scan-more">${lv === 0 ? 'NADA REVELADO' : 'MAIS DADOS'} COM ${next}+</div>` : '<div class="osc-scan-more is-full">ANÁLISE COMPLETA</div>';
+  const more = lv < 3 ? `<div class="osc-scan-more">${lv === 0 ? 'DADOS' : 'MAIS DADOS'} COM ${next}+</div>` : '<div class="osc-scan-more is-full">ANÁLISE COMPLETA</div>';
   return `<div class="osc-scan-card osc-neon">
     <div class="osc-scan-top"><img class="osc-scan-img" src="${esc(FU.artOf(actor))}" alt="">
-      <div class="osc-scan-id"><div class="osc-scan-kick">ANÁLISE · ${esc(String(result))}</div>
+      <div class="osc-scan-id"><div class="osc-scan-kick">ANÁLISE · ${esc(String(result))} · FAIXAS ${tiers().join('/')}</div>
       <div class="osc-scan-name osc-rgb">${esc(actor.name.toUpperCase())}</div>
-      <div class="osc-scan-sub">${esc([sp, rank, lvl ? `NÍVEL ${lvl}` : ''].filter(Boolean).join(' · '))}</div></div></div>
+      <div class="osc-scan-sub">${lv ? esc([sp,rank].filter(Boolean).join(' · ')) : 'NADA REVELADO'}</div></div></div>
     ${lv >= 1 ? lines.join('') : ''}${more}
     <i class="osc-scan-beam"></i></div>`;
 }
@@ -90,7 +91,7 @@ function show(actors, result, who) {
   layer = document.createElement('div');
   layer.className = 'osc-scan osc-z4';
   layer.innerHTML = `<div class="osc-scan-head"><span>${esc((who ?? '').toUpperCase())} ESTUDOU</span><button type="button" class="osc-scan-x" title="Fechar">✕</button></div>
-    <div class="osc-scan-cards">${actors.slice(0, 3).map((a) => cardHtml(a, lv, result)).join('')}</div>`;
+    <div class="osc-scan-cards">${actors.slice(0, 3).map((a) => studyCard(a, result)).join('')}</div>`;
   root.appendChild(layer);
   Shell.center('scan', layer, true);
   sfx('scan');

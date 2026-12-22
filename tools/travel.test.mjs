@@ -74,17 +74,19 @@ test('quatro passos, relógio, chat, aviso ao grupo e chegada após o perigo',as
   const token={w:1,h:1,document:{async update(){}}};
   const x=Object.assign(Object.create(Explore),{
     state:()=>st,save:async patch=>Object.assign(st,patch),heroes:()=>[],partyHex:()=>st.trail.at(-1)??'0,0',
-    partyToken:()=>token,votes:new Map(),dieOf:k=>k==='2,0'?12:8,terrainOf:()=> 'campo',
+    partyToken:()=>token,votes:new Map(),dieOf:k=>k==='3,0'?12:8,terrainOf:()=> 'campo',
     _emitPan(){},refresh(){},arrive:k=>arrived.push(k)
   });
   await Promise.all([x.step('1,0'),x.step('1,0')]);
+  assert.deepEqual(messages,[]);
   await x.step('2,0');
   await x.step('3,0');
+  assert.deepEqual(messages,['1d8']);
+  await x.step('4,0','3,0');
   assert.deepEqual(messages,['1d8','1d12']);
   assert.equal(x.event.kind,'perigo');
-  assert.deepEqual(arrived,['1,0','2,0']);
+  assert.deepEqual(arrived,['1,0','2,0','3,0']);
   await x._onClick({target:{closest:()=>({dataset:{x:'close'}})}});
-  await x.step('4,0','3,0');
   assert.equal(game.time.worldTime,86400);
   assert.deepEqual(arrived,['1,0','2,0','3,0','4,0']);
   assert.equal(notice.length,2);
@@ -94,20 +96,42 @@ test('quatro passos, relógio, chat, aviso ao grupo e chegada após o perigo',as
   assert.equal(x.event.kind,'descoberta');
   x.closeEvent();
   await x.step('5,0');
+  await x.step('6,0');
+  assert.equal(st.travelPaid,false);
   assert.equal(messages.length,3);
 });
 
 test('escala da mesa, transporte aéreo e as duas tabelas do Guia',()=>{
   const st={};
   const rolls=[];
-  for(let i=1;i<=7;i++){
+  for(let i=1;i<=12;i++){
     const step=travelStep(st,3);
     st.travelLeft=step.travelLeft;
     if(step.due) rolls.push(i);
     assert.equal(step.seconds,7200);
   }
-  assert.deepEqual(rolls,[1,7]);
+  assert.deepEqual(rolls,[6,12]);
   assert.deepEqual(travelStep({hoursPerHex:4,hexPerDay:1},1),{seconds:14400,due:true,travelLeft:0});
   for(const kind of ['perigo','descoberta']) for(let i=1;i<=20;i++) assert.ok(travelIdea(kind,i));
   assert.match(travelIdea('perigo',11),/vilão menor/);
+});
+
+test('Destino antes do fim do dia encerra o trecho uma vez e usa a maior ameaça',async()=>{
+  const st={on:true,hexPerDay:4,log:[],visited:[],trail:[],routeDie:0};
+  globalThis.canvas={scene:{id:'map'},grid:{getCenterPoint:()=>({x:1,y:1})}};
+  globalThis.game={user:{isGM:true},time:{worldTime:0,async advance(n){this.worldTime+=n;}},socket:{emit(){}}};
+  globalThis.ui={notifications:{info(){},warn:assert.fail,error:assert.fail}};
+  const order=[];
+  const x=Object.assign(Object.create(Explore),{
+    state:()=>({...st}),save:async patch=>Object.assign(st,patch),heroes:()=>[],partyHex:()=>st.trail.at(-1)??'0,0',
+    partyToken:()=>({w:1,h:1,document:{async update(){}}}),votes:new Map(),dieOf:k=>k==='1,0'?12:6,
+    terrainOf:()=> 'campo',content:k=>k==='2,0'?{type:'assentamento'}:null,
+    _emitPan(){},refresh(){},arrive:k=>order.push(k),
+    travelRoll:async (die,_m,_h,_r,rolled)=>{order.push(die);await rolled({die,total:4});}
+  });
+  await x.step('1,0');
+  await x.step('2,0');
+  assert.deepEqual(order,['1,0',12,'2,0']);
+  assert.equal(st.routeDie,0);
+  assert.equal(st.travelLeft,0);
 });

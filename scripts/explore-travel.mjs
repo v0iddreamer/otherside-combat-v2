@@ -124,9 +124,10 @@ export function transport(mods,id) {
 export function travelStep(st,mult){
   const distance=1/mult;
   const left=Number(st.travelLeft)||0;
+  const remaining=(left<1e-8 ? st.hexPerDay||2 : left)-distance;
   return {
-    due:left<1e-8,
-    travelLeft:Math.max(0,(left<1e-8 ? st.hexPerDay||2 : left)-distance),
+    due:remaining<1e-8,
+    travelLeft:remaining<1e-8 ? 0 : remaining,
     seconds:Math.round((st.hoursPerHex ?? 6)*3600*distance)
   };
 }
