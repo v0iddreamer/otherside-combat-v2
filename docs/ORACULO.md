@@ -1,4 +1,4 @@
-# Oráculo da Forja · 0.9.1
+# Oráculo da Forja · OtherSide V2
 
 Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descrever criatura**. O mestre pode testar com **Usar exemplo** ou escrever uma descrição curta.
 
@@ -13,9 +13,9 @@ Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descr
 
 Com função e patente livres, experimente “lobo normal” e depois “lobo chefe de matilha”. A primeira proposta usa Caçador Soldado com Mordida, Emboscada e Isca. A segunda sugere Sentinela Campeão com Mordida Imobilizadora, Investida Alfa e aura. São escolhas editáveis de criação. Se o chefe lutar acompanhado, ajuste a equivalência em soldados. O nome de chefe por si só não dá Pontos Ultima.
 
-Para pedir dois ataques a um Caçador, experimente “lobo caçador com dois ataques”. O ataque forte usa uma escolha de poder e impede ações e ataques livres até o fim do turno seguinte após o uso. O mestre controla essa restrição. A opção **Adicionar ataque básico** fica no método **Livro Básico**. Gerar uma nova proposta pelo Oráculo volta à Criação rápida.
+Para pedir dois ataques a um Caçador, experimente “lobo caçador com dois ataques”. O ataque forte usa uma escolha de poder e impede ações e ataques livres até o fim do turno seguinte após o uso. A HUD aplica a restrição a criaturas da Forja. Confira ações disparadas diretamente pela ficha ou por macros. A opção **Adicionar ataque básico** fica no método **Livro Básico**. Gerar uma nova proposta pelo Oráculo volta à Criação rápida.
 
-## Como comparar propostas
+## Variações e exemplos de teste
 
 Clique em **Gerar proposta** mais de uma vez na mesma janela. Uma função em aberto permite alternar perfis. Com a função definida, o Oráculo varia escolhas livres compatíveis, como afinidades secundárias e poderes. As possibilidades são finitas. Os números continuam vindo da Criação rápida. O Oráculo interpreta palavras-chave locais e não executa instruções livres como efeitos de ficha.
 

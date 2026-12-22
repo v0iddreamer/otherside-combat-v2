@@ -1,3 +1,4 @@
+import { sessionExp } from '../../rules/table.mjs';
 import { MODULE_ID, setting } from '../../util.mjs';
 import { restHero } from '../../fu.mjs';
 import { snapshot } from './camp.mjs';
@@ -29,14 +30,26 @@ async function apply(change,actors){
   change.done=true;
 }
 
-export async function awardSession(selection,all){
+let awarding = false;
+export async function awardSession(selection, all) {
+  if (awarding) throw Error('Distribuição de EXP em andamento.');
+  awarding = true;
+  try { return await distribute(selection, all); }
+  finally { awarding = false; }
+}
+
+async function distribute(selection,all){
   host();
   const points=()=>setting('sessionPoints') ?? {};
   if(points().receipt)throw Error('EXP já distribuída. Abra outra sessão antes de distribuir novamente.');
   let award=structuredClone(points().award);
   if(!award){
-    const {heroes,each,fab,ult}=selection;
-    if(!heroes.length || !Number.isSafeInteger(each) || each<0)throw Error('Revise os participantes e a EXP.');
+    const { heroes = [], fab, ult } = selection ?? {};
+    const each = sessionExp(heroes.length, fab, ult);
+    const valid = new Set(all.map(id));
+    if (!each || each !== selection.each || new Set(heroes.map(id)).size !== heroes.length ||
+        heroes.some(h => !valid.has(id(h)) || h.type === 'npc'))
+      throw Error('Revise os participantes e a EXP.');
     award={each,fab,ult,changes:heroes.map(h=>movement(h,'exp',each)),base:[points().fabula??0,points().ultima??0]};
     await save('sessionPoints',{...points(),award});
   }

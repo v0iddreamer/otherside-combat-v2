@@ -125,7 +125,7 @@ function fill(name, event) {
     }
     // cura/apoio sem teste: o FU manda o evento sem alvo quando os aliados não têm token (0.17.0)
     if (!event.targets?.length) {
-      const picked = recentTargets(event.actor);
+      const picked = recentTargets(event.actor, event.item);
       if (picked.length) {
         const list = picked.map((a) => ({ actor: a, token: a.getActiveTokens?.()[0] ?? null }));
         try {

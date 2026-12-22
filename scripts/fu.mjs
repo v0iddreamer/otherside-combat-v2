@@ -1,13 +1,16 @@
+import { inCrisis } from './rules/table.mjs';
+export { inCrisis };
 /**
  * Ponte com o sistema Fabula Ultima (projectfu 5.x).
  * Tudo que lê combate, turnos, recursos e itens, e tudo que executa ações, passa por aqui.
  */
-import { MODULE_ID, num, warn } from './util.mjs';
-import { wrap, wrapGetter, missing } from './core/patches.mjs';
+import { MODULE_ID, num } from './util.mjs';
+import { wrapGetter, missing } from './core/patches.mjs';
 import { quiet } from './core/log.mjs';
 
-export const FRIENDLY = 'friendly';
-export const HOSTILE = 'hostile';
+import { FRIENDLY, isHero, outOfFight, actorKey } from './state/combat.mjs';
+export { FRIENDLY, HOSTILE, isHero, activeCombatant, turnsLeftMap, roundState, currentSide, turnInfo, outOfFight, combatState, turnKey } from './state/combat.mjs';
+export { advanceRound, finishIfOnlyDefeated, startTurn, endTurn } from './features/combat/turns.mjs';
 
 /* ------------------------------------------------------------------ */
 /* Combate e turnos                                                    */
@@ -29,8 +32,6 @@ export function sceneCombat() {
   return c;
 }
 
-export const isHero = (c) => !!c?.actor && (c.actor.type === 'character' || c.faction === FRIENDLY);
-
 /**
  * O FU decide o lado pelo token (disposição). Herói sem token na cena viraria "inimigo".
  * Aqui: personagem (character) sem token é sempre do grupo.
@@ -44,96 +45,14 @@ export function patchFaction() {
   });
 }
 
-export function turnsLeftMap(combat) {
-  try {
-    return combat?.countTurnsLeft?.() ?? {};
-  } catch (err) {
-    quiet('fu: contar turnos', err);
-    return {};
-  }
-}
-
-const rawSide = combat => combat?.getCurrentTurn?.() ?? combat?.system?.currentTurn ?? null;
-export function outOfFight(c) {
-  const hp = c?.actor?.system?.resources?.hp;
-  return !!c?.isDefeated || (hp?.max > 0 && hp.value <= 0);
-}
-
-// O FU pode contar combatentes derrotados quando skipDefeated está desligado.
-// Não consumir turnos nem alterar a configuração global do tracker.
-export function roundState(combat) {
-  const side = rawSide(combat);
-  if (!combat?.started || combat.isTurnStarted) return { side };
-  const left = turnsLeftMap(combat);
-  const units = [...combat.combatants].filter(c => c.actor);
-  const alive = units.filter(c => !outOfFight(c));
-  // Uma vitória ou derrota não deve iniciar outra rodada durante a faixa final.
-  if (units.some(isHero) && units.some(c => !isHero(c)) && (!alive.some(isHero) || !alive.some(c => !isHero(c)))) return { side:null, finished:true };
-  const pending = alive.filter(c => left[c.id] > 0);
-  if (pending.length) return { side: pending.some(c => c.faction === side) ? side : pending[0].faction };
-  const complete = alive.length > 0 && alive.every(c => Number.isFinite(left[c.id]) && left[c.id] <= 0)
-    && combat.currentRoundTurnsTaken?.length > 0;
-  return { side: complete ? null : side, complete };
-}
-export const currentSide = combat => roundState(combat).side;
-const advancing = new WeakSet();
-export async function advanceRound(combat, expected) {
-  if (!game.user.isGM || !combat || combat.round !== expected || advancing.has(combat) || !roundState(combat).complete) return;
-  advancing.add(combat);
-  try { await combat.nextRound(); }
-  finally { advancing.delete(combat); }
-}
-export const activeCombatant = (combat) => (combat?.isTurnStarted ? combat.combatant : null);
-
-/** Estado de turno de um combatente. */
-export function turnInfo(combat, c) {
-  const left = num(turnsLeftMap(combat)[c.id]);
-  const total = num(c.totalTurns) || 1;
-  const active = activeCombatant(combat)?.id === c.id;
-  const busy = !!activeCombatant(combat);
-  const side = currentSide(combat);
-  const defeated = outOfFight(c);
-  const mine = game.user.isGM || !!c.actor?.isOwner;
-  const canStart = !busy && !defeated && left > 0 && side === c.faction && mine;
-  return { left, total, active, canStart, defeated, done: left <= 0 && !active, mine };
-}
-
-export async function startTurn(combat, c) {
-  if (!combat || !c) return;
-  try {
-    if (turnInfo(combat, c).canStart) await combat.startTurn(c);
-  } catch (err) {
-    warn('startTurn', err);
-    ui.notifications.error('Não consegui iniciar o turno (veja o console, F12).');
-  }
-}
-
-export async function finishIfOnlyDefeated(combat, round) {
-  if (!game.user.isGM || combat.round !== round || combat.isTurnStarted) return;
-  if (roundState(combat).complete) await advanceRound(combat, round);
-}
-
-export async function endTurn(combat, c) {
-  if (!combat || !c) return;
-  try {
-    if (activeCombatant(combat)?.id !== c.id) return;
-    const round = combat.round;
-    await combat.endTurn(c);
-    await finishIfOnlyDefeated(combat, round);
-  } catch (err) {
-    warn('endTurn', err);
-    ui.notifications.error('Não consegui encerrar o turno (veja o console, F12).');
-  }
-}
-
 /** Heróis do combate (um por ator), na ordem do combate. */
 export function partyOf(combat) {
   const seen = new Set();
   const out = [];
   for (const c of combat?.combatants ?? []) {
-    if (!isHero(c) || seen.has(c.actor.id)) continue;
+    if (!isHero(c) || seen.has(actorKey(c.actor))) continue;
     if (c.hidden && !game.user.isGM) continue;
-    seen.add(c.actor.id);
+    seen.add(actorKey(c.actor));
     out.push(c);
   }
   return out;
@@ -158,7 +77,7 @@ export function bossesOf(combat) {
     if (va !== vb) return vb - va;
     return num(b.actor.system.rank?.replacedSoldiers) - num(a.actor.system.rank?.replacedSoldiers);
   });
-  return list.filter((c) => !c.isDefeated).slice(0, 2);
+  return list.filter((c) => !outOfFight(c)).slice(0, 2);
 }
 
 /* ------------------------------------------------------------------ */
@@ -169,12 +88,6 @@ export function res(actor) {
   const r = actor?.system?.resources ?? {};
   const pair = (x) => ({ value: num(x?.value), max: num(x?.max) });
   return { hp: pair(r.hp), mp: pair(r.mp), ip: pair(r.ip), fp: num(r.fp?.value) };
-}
-
-export function inCrisis(actor) {
-  const { hp } = res(actor);
-  if (actor?.statuses?.has?.('crisis')) return true;
-  return hp.max > 0 && hp.value > 0 && hp.value <= Math.floor(hp.max / 2);
 }
 
 const STATUS_PT = {
@@ -342,125 +255,7 @@ export function summaryOf(item) {
   return parts.join(' · ');
 }
 
-/* ---- alvos sem token: a checagem do FU lê os alvos daqui ----------- */
-
-let pendingTargets = null; // { actorId, actors: Actor[], until }
-
-/** Monta os dados de alvo no formato do FU (helpers/targeting.mjs constructData). */
-export function targetData(actor) {
-  const d = actor.system?.derived ?? {};
-  const at = actor.system?.attributes ?? {};
-  return {
-    name: actor.name,
-    uuid: actor.uuid,
-    link: actor.link,
-    result: 'none',
-    def: num(d.def?.value),
-    mdef: num(d.mdef?.value),
-    defenses: {
-      def: num(d.def?.value),
-      mdef: num(d.mdef?.value),
-      dex: num(at.dex?.current),
-      ins: num(at.ins?.current),
-      mig: num(at.mig?.current),
-      wlp: num(at.wlp?.current),
-    },
-    isOwner: actor.isOwner,
-  };
-}
-
-/**
- * O FU pega os alvos de game.user.targets (só tokens). Heróis sem token não podem ser alvo assim.
- * Trocamos "alvos padrão" pelos alvos escolhidos na interface enquanto a ação estiver em andamento.
- */
-export function patchTargets() {
-  const cfg = game.projectfu?.CheckConfiguration;
-  if (!cfg?.configure) return missing('fu.setDefaultTargets', 'CheckConfiguration do FU não encontrado: alvos sem token não vão funcionar');
-  let proto;
-  try {
-    proto = Object.getPrototypeOf(cfg.configure({ additionalData: {}, modifiers: [] }));
-  } catch (err) {
-    return missing('fu.setDefaultTargets', `não consegui ler CheckConfigurer: ${err?.message ?? err}`);
-  }
-  wrap('fu.setDefaultTargets', proto, 'setDefaultTargets', (original) => function (...args) {
-    const p = pendingTargets;
-    if (p && p.until > Date.now()) {
-      try {
-        return this.setTargets(p.actors.map(targetData));
-      } catch (err) {
-        warn('alvos', err);
-      }
-    }
-    return original.apply(this, args);
-  });
-}
-
-/** Marca também os tokens (quando existem) para os efeitos visuais de outros módulos. */
-function markTokens(actors) {
-  try {
-    const want = new Set(actors.map((a) => a.uuid));
-    const tokens = canvas?.tokens?.placeables ?? [];
-    for (const t of tokens) {
-      const on = !!t.actor && want.has(t.actor.uuid);
-      if (on !== t.isTargeted) t.setTarget(on, { releaseOthers: false });
-    }
-  } catch (err) {
-    quiet('fu: sem canvas', err);
-  }
-}
-
-/** Solta todos os alvos marcados deste usuário (o FU e outros módulos leem game.user.targets). */
-export function clearTargets() {
-  try {
-    for (const t of [...(game.user.targets ?? [])]) t.setTarget?.(false, { releaseOthers: false, groupSelection: true });
-  } catch (err) {
-    quiet('fu: sem canvas', err);
-  }
-}
-
-/** Usa um item com os alvos escolhidos (atores, com ou sem token). */
-/** Últimos alvos escolhidos no módulo (0.17.0): a ponte do Azure usa quando o evento do FU vem sem alvo. */
-let lastUse = null;
-export function recentTargets(actor) {
-  if (!lastUse || !actor || lastUse.actorId !== actor.id || Date.now() - lastUse.at > 20000) return [];
-  return lastUse.actors;
-}
-
-export async function useItem(actor, item, targets = null) {
-  if (!item) return;
-  lastUse = targets?.length ? { actorId: actor.id, actors: targets, at: Date.now() } : null;
-  // sem alvo escolhido, nada de alvo que sobrou de outra ação (0.15.0)
-  markTokens(targets ?? []);
-  if (targets) pendingTargets = { actorId: actor.id, actors: targets, until: Date.now() + 120000 };
-  try {
-    await item.roll();
-  } catch (err) {
-    warn('roll', err);
-    ui.notifications.error(`Não consegui usar ${item.name} (veja o console, F12).`);
-  } finally {
-    pendingTargets = null;
-    setTimeout(clearTargets, 2500);
-  }
-}
-
-/** Ações básicas do FU (Guarda, Estudar, Atrapalhar, Equipamento, Objetivo). */
-export async function basicAction(actor, kind, targets = null) {
-  const Handler = game.projectfu?.ActionHandler;
-  if (!Handler) return ui.notifications.error('Ações do FU não encontradas.');
-  lastUse = targets?.length ? { actorId: actor.id, actors: targets, at: Date.now() } : null;
-  if (targets) {
-    markTokens(targets);
-    pendingTargets = { actorId: actor.id, actors: targets, until: Date.now() + 120000 };
-  }
-  try {
-    await new Handler(actor).handleAction(kind);
-  } catch (err) {
-    warn('action', kind, err);
-  } finally {
-    // Estudar abre uma janela de teste: os alvos ficam valendo até ela rolar (ou 2 min)
-    if (kind !== 'study' && kind !== 'hinder') pendingTargets = null;
-  }
-}
+export { basicAction, useItem, targetData, patchTargets, clearTargets, recentTargets } from './bridges/projectfu-actions.mjs';
 
 export const hasGuard = (actor) => !!actor?.statuses?.has?.('guard');
 
@@ -468,7 +263,7 @@ export const hasGuard = (actor) => !!actor?.statuses?.has?.('guard');
 export function provoker(actor) {
   if (!actor?.statuses?.has?.('provoked')) return null;
   for (const e of actor.effects ?? []) {
-    if (!e.statuses?.has?.('provoked')) continue;
+    if (e.disabled || e.isSuppressed || !e.statuses?.has?.('provoked')) continue;
     try {
       const o = e.origin ? fromUuidSync(e.origin) : null;
       const a = o?.actor ?? (o?.documentName === 'Actor' ? o : null);

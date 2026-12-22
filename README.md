@@ -1,5 +1,7 @@
 # OtherSide Combat V2 — Cartografia e Horizonte (v0.9.2)
 
+**Desenvolvimento da 0.9.3** · [Auditoria das regras](docs/AUDITORIA-0.9.3.md) · [Arquitetura](docs/ARQUITETURA.md) · [Pendências](docs/PENDENCIAS-REGRAS.md)
+
 [Manifesto de instalação](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) · [Guia de atualização e testes](docs/ESTABILIZACAO.md) · [Regras e limites](docs/REGRAS.md)
 
 A versão estável da V2 reúne a Forja, a preparação de encontros em arena separada e as interfaces Original e Horizonte. O mestre escolhe a disposição da mesa em **Configurações → Interface · HUD de combate**. Use o Foundry 14 com o sistema ProjectFU 5.0.1.

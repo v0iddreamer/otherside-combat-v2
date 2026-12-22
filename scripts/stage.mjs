@@ -1,3 +1,6 @@
+import { actorKey } from './state/combat.mjs';
+import { canAct, guardOnce } from './features/combat/turns.mjs';
+import { candidates, drawPool, drawTargets, resolveSelection } from './features/combat/targets.mjs';
 import {mustCharge,powerControls,choosePower,permitted,locked,charged,actionSpent} from './features/forge/powers.mjs';
 import { openMigration } from './core/migration.mjs';
 import { openForge } from './features/forge/ui.mjs';
@@ -70,7 +73,7 @@ function plain(html, max = 240) {
 
 const ACTIONS = [
   { key: 'study', name: 'Estudar', note: 'Teste aberto, normalmente AST + AST. O mestre define os atributos.', target: { rule: 'single', max: 1 } },
-  { key: 'hinder', name: 'Impedimento', note: 'Teste para impor uma condição ou atrapalhar.', target: null },
+  { key: 'hinder', name: 'Impedimento', note: 'Teste para impor uma condição ou atrapalhar.', target: { rule: 'single', max: 1 } },
   { key: 'objective', name: 'Objetivo', note: 'Teste para avançar um relógio ou objetivo.', target: null },
   { key: 'equipment', name: 'Equipamento', note: 'Guardar ou equipar itens, exceto armadura.', target: null },
 ];
@@ -89,7 +92,7 @@ export class Stage {
   static selectedId = null; // combatente herói que este usuário está comandando
   static openCat = null;
   static hoverKey = null;
-  static picking = null; // { actorId, label, use, rule, max, ids:Set, foesFirst, draw }
+  static picking = null; // { source, combatantId, turn, label, entry, max, ids:Set, foesFirst, draw }
   static gm = { combatantId: null, openCat: null };
   static armed = null; // { id, until }: herói com o AGIR? esperando o segundo clique
   static #lastActive = undefined;
@@ -158,8 +161,8 @@ export class Stage {
       strip: () => {
         const combat = FU.activeCombat();
         if (!combat) return null;
-        const side = FU.currentSide(combat);
-        const sideTxt = FU.roundState(combat).complete ? 'FIM DA RODADA' : side ? (side === FU.FRIENDLY ? 'VEZ DOS HERÓIS' : 'VEZ DAS CRIATURAS') : '';
+        const { side, complete } = FU.roundState(combat);
+        const sideTxt = complete ? 'FIM DA RODADA' : side ? (side === FU.FRIENDLY ? 'VEZ DOS HERÓIS' : 'VEZ DAS CRIATURAS') : '';
         const round = num(combat.round);
         return { round, side: sideTxt, label: `RODADA ${round}${sideTxt ? ` · ${sideTxt}` : ''}` };
       },
@@ -433,12 +436,14 @@ export class Stage {
     }
 
     const party = FU.partyOf(combat);
-    const active = FU.activeCombatant(combat);
+    const state = FU.combatState(combat);
+    const active = state.active;
+    const turn = FU.turnKey(combat);
     if (!this.#seen.size) this.#snapshot(combat);
 
     // quem este usuário comanda
-    if (this.#lastActive !== (active?.id ?? null)) {
-      this.#lastActive = active?.id ?? null;
+    if (this.#lastActive !== turn) {
+      this.#lastActive = turn;
       this.preview = null;
       this.#lastAct = null;
       this.picking = null;
@@ -463,9 +468,9 @@ export class Stage {
     this.#bust(bustOf);
     const commanding = !!hero && (hero.actor.isOwner || game.user.isGM);
     // espectador ao vivo: quem comanda conta o que está escolhendo; os outros veem o leque espelhado
-    Sync.reset(active?.id ?? null);
-    if (active?.id !== this.#focusCid) {
-      this.#focusCid = active?.id ?? null;
+    Sync.reset(turn);
+    if (turn !== this.#focusCid) {
+      this.#focusCid = turn;
       this.lastTargets = new Set();
       this.defResult = null;
     }
@@ -479,16 +484,16 @@ export class Stage {
     }
     if (!commanding) this.#fanHero = null;
     const spectating = !!hero && !commanding;
-    this.#set(e.fan, commanding ? this.#fan(combat, hero) : spectating ? this.#fan(combat, hero, remote ?? {}) : '');
+    this.#set(e.fan, commanding ? this.#fan(combat, hero, state) : spectating ? this.#fan(combat, hero, state, remote ?? {}) : '');
     this.#renderWatch(spectating ? hero : null, remote);
     this.#renderSub(commanding ? hero : null);
     // vez das criaturas: tudo cinza menos a criatura, o menu dela e os alvos
     const foeTurn = !!active && !activeHero && setting('foeFocus') !== false;
     this.root.dataset.foeturn = foeTurn ? '1' : '0';
     this.#renderDef(combat, party, active && !activeHero ? active : null);
-    this.#renderCards(e.cards, this.#cards(combat, party, active));
+    this.#renderCards(e.cards, this.#cards(combat, party, state));
     this.#guardFx(party, activeHero);
-    this.#renderGm(combat);
+    this.#renderGm(combat, state);
     this.#renderPick(combat);
     this.#renderDetail(combat);
     this.root.dataset.picking = this.picking ? '1' : '0';
@@ -518,7 +523,7 @@ export class Stage {
   static #defDamaged(actor) {
     const hits = this.#defHits;
     if (!hits?.size) return;
-    if (!hits.delete(this.#targetKey(actor)) || hits.size) return;
+    if (!hits.delete(actorKey(actor)) || hits.size) return;
     clearTimeout(this.#defTimer);
     // deixa o número de dano subir e o card tremer antes de sair
     this.#defTimer = setTimeout(() => this.#defLeave(), 1800 / attackRate());
@@ -570,6 +575,11 @@ export class Stage {
     this.lastTargets = new Set();
     this.defResult = null;
     this.#focusCid = null;
+    if (this.#lastActive) FU.clearTargets();
+    this.#lastActive = undefined;
+    this.remote = null;
+    this.picking = null;
+    Sync.reset(null);
     this.#defLineup = '';
     for (const k of ['def', 'watch']) {
       if (!e[k]) continue;
@@ -688,7 +698,7 @@ export class Stage {
     const tier = this.#tierOf(a);
     const { hp, fp } = FU.res(a);
     const pct = hp.max > 0 ? clamp(hp.value / hp.max, 0, 1) : 1;
-    const ko = hp.value <= 0 || c.isDefeated;
+    const ko = FU.outOfFight(c);
     const turns = clamp(num(c.totalTurns) || 1, 1, 6);
     const n = big ? turns : 1; // chefes: um segmento por turno
     let segs = '';
@@ -779,7 +789,7 @@ export class Stage {
     }
     const art = FU.artOf(c.actor, c);
     e.bust.hidden = false;
-    e.bust.classList.toggle('is-ko', !!c.isDefeated || FU.res(c.actor).hp.value <= 0);
+    e.bust.classList.toggle('is-ko', FU.outOfFight(c));
     e.bust.classList.toggle('is-crisis', FU.inCrisis(c.actor) && FU.res(c.actor).hp.value > 0);
     const a = c.actor;
     this.#set(e.bustPlate, this.#nameplate(c, 'VEZ DE'));
@@ -836,7 +846,7 @@ export class Stage {
         const a = t?.uuid ? fromUuidSync(t.uuid) : null;
         const actor = a?.actor ?? a;
         if (!actor) continue;
-        const k = this.#targetKey(actor);
+        const k = actorKey(actor);
         keys.add(k);
         if (t.result === 'hit' || t.result === 'miss') res[k] = t.result;
       }
@@ -870,7 +880,7 @@ export class Stage {
   static #renderDef(combat, party, foe) {
     const el = this.els.def;
     const focus = foe ? this.focusTargets() : new Set();
-    const heroes = foe ? party.filter((c) => c.actor && focus.has(this.#targetKey(c.actor))).slice(0, 4) : [];
+    const heroes = foe ? party.filter((c) => c.actor && focus.has(actorKey(c.actor))).slice(0, 4) : [];
     if (!heroes.length) {
       el.hidden = true;
       this.#defLineup = '';
@@ -882,7 +892,7 @@ export class Stage {
     const html = heroes
       .map((c, i) => {
         const a = c.actor;
-        const k = this.#targetKey(a);
+        const k = actorKey(a);
         const r = R?.res?.[k];
         const { hp } = FU.res(a);
         const color = setting('heroColors') !== false && colorOf(a);
@@ -926,7 +936,7 @@ export class Stage {
       if (!check && !itemUuid) return;
       const item = itemUuid ? fromUuidSync(itemUuid) : null;
       const actor = check?.actorUuid ? fromUuidSync(check.actorUuid) : (item?.parent ?? null);
-      if (actor && actor.uuid !== active.actor?.uuid && actor.id !== active.actor?.id) return;
+      if (actor && (!active.actor || actorKey(actor) !== actorKey(active.actor))) return;
       const KIND = { weapon: 'ATAQUE', customWeapon: 'ATAQUE', basic: 'ATAQUE', spell: 'MAGIA', consumable: 'ITEM', skill: 'HABILIDADE', heroic: 'HABILIDADE HEROICA', miscAbility: 'HABILIDADE' };
       const prev = this.#lastAct?.cid === active.id && Date.now() - this.#lastAct.t < 4000 ? this.#lastAct : null;
       const act = prev ?? { cid: active.id, t: Date.now(), name: '', kind: '', total: null, crit: false, fumble: false, targets: [] };
@@ -1005,9 +1015,9 @@ export class Stage {
     this.#set(el, `<span class="osc-watch-who">${esc(name)} ESTÁ ESCOLHENDO</span><span class="osc-watch-what">${esc(what)}</span>`);
   }
 
-  static #fan(combat, hero, mirror = null) {
+  static #fan(combat, hero, state, mirror = null) {
     const a = hero.actor;
-    const t = FU.turnInfo(combat, hero);
+    const t = FU.turnInfo(combat, hero, state);
     const r = FU.res(a);
     const lists = {
       attack: FU.attacksOf(a),
@@ -1064,6 +1074,7 @@ export class Stage {
       targetTxt: FU.targetText(it),
       target: FU.targetRule(it),
       melee: it.system?.type?.value==='melee',
+      attackOrSpell: cat === 'attack' || cat === 'spells',
       offensive: FU.isOffensive(it),
       run: (targets) => FU.useItem(actor, it, targets),
     });
@@ -1142,24 +1153,24 @@ export class Stage {
     }
   }
 
-  static #cards(combat, party, _active) {
+  static #cards(combat, party, state) {
     const pick = this.picking;
     const focus = this.focusTargets();
     return party
       .map((c) => {
         const a = c.actor;
-        const t = FU.turnInfo(combat, c);
+        const t = FU.turnInfo(combat, c, state);
         const r = FU.res(a);
         const crisis = FU.inCrisis(a);
         const tags = FU.statusTags(a);
         const sel = c.id === this.selectedId && (a.isOwner || game.user.isGM);
-        const isTarget = pick ? pick.ids.has(this.#targetKey(a)) : focus.has(this.#targetKey(a));
+        const isTarget = pick ? pick.ids.has(actorKey(a)) : focus.has(actorKey(a));
         const mine = !game.user.isGM && (game.user.character?.id === a.id || a.testUserPermission?.(game.user, 'OWNER'));
         const cls = ['osc-card'];
         if (t.active) cls.push('is-active');
         if (sel) cls.push('is-selected');
         if (t.done) cls.push('is-done');
-        if (r.hp.value <= 0 || c.isDefeated) cls.push('is-ko');
+        if (t.defeated) cls.push('is-ko');
         if (crisis) cls.push('is-crisis');
         if (pick && !pick.draw) cls.push('is-pickable');
         if (isTarget) cls.push(pick?.draw ? 'is-drawn' : 'is-target');
@@ -1215,12 +1226,13 @@ export class Stage {
       if (FU.outOfFight(active)) return [{ act: 'end', id: active.id, label: 'Encerrar turno de ' + active.name }];
       return this.gm.closedId === active.id ? [{ act: 'reopen', label: 'Reabrir ação da criatura' }] : [];
     }
-    if (FU.roundState(combat).complete) return [{ act: 'advanceRound', v: combat.round, main:true, label: 'Iniciar rodada ' + (combat.round + 1) }];
-    return FU.foesOf(combat).filter(c => FU.turnInfo(combat,c).canStart)
+    const state = FU.combatState(combat);
+    if (state.complete) return [{ act: 'advanceRound', v: combat.round, main:true, label: 'Iniciar rodada ' + (combat.round + 1) }];
+    return FU.foesOf(combat).filter(c => FU.turnInfo(combat,c,state).canStart)
       .map(c => ({act:'start', id:c.id, label:'Agir · ' + (c.token?.name ?? c.actor.name)}));
   }
 
-  static #renderGm(combat) {
+  static #renderGm(combat, state) {
     const e = this.els;
     if (!game.user.isGM) {
       e.gm.hidden = true;
@@ -1245,7 +1257,7 @@ export class Stage {
       return;
     }
     const a = c.actor;
-    const t = FU.turnInfo(combat, c);
+    const t = FU.turnInfo(combat, c, state);
     const atk = FU.attacksOf(a);
     const rows = [];
     const forged=a.getFlag?.(MODULE_ID,'forge');
@@ -1319,23 +1331,6 @@ export class Stage {
   }
 
   /* ---- escolha de alvos / sorteio ---- */
-  static #candidates(combat) {
-    const heroes = FU.partyOf(combat).map((c) => ({ c, a: c.actor, hero: true }));
-    const foes = FU.foesOf(combat).map((c) => ({ c, a: c.actor, hero: false }));
-    // atores repetidos (vários combatentes do mesmo ator) aparecem uma vez
-    const seen = new Set();
-    return [...heroes, ...foes].filter((x) => {
-      const k = x.a.isToken ? x.a.uuid : x.a.id;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-  }
-
-  static #targetKey(actor) {
-    return actor.isToken ? actor.uuid : actor.id;
-  }
-
   static #renderPick(combat) {
     const e = this.els;
     const p = this.picking;
@@ -1348,9 +1343,9 @@ export class Stage {
       this.#set(e.pick, '');
       return;
     }
-    const cands = this.#candidates(combat);
+    const cands = candidates(combat);
     if (p.draw) {
-      const chosen = cands.filter((x) => p.ids.has(this.#targetKey(x.a)));
+      const chosen = cands.filter((x) => p.ids.has(actorKey(x.a)));
       const names = chosen.map((x) => x.a.name.toUpperCase()).join(', ') || '—';
       e.pick.hidden = !!dock;
       this.#set(
@@ -1375,13 +1370,13 @@ export class Stage {
     const hint = `Abra um grupo ou marque no mapa e nos cartões.${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`;
     const friendly = x => p.gm ? !x.hero : x.hero;
     const row = (x) => {
-      const on = p.ids.has(this.#targetKey(x.a));
+      const on = p.ids.has(actorKey(x.a));
       const { hp } = FU.res(x.a);
-      const ko = hp.value <= 0;
+      const ko = FU.outOfFight(x.c);
       const pct = hp.max > 0 ? clamp((hp.value / hp.max) * 100, 0, 100) : 0;
       const img = x.c.token?.texture?.src && !x.hero ? x.c.token.texture.src : x.a.img;
       const nums = x.hero || game.user.isGM ? `<small>${hp.value}/${hp.max}</small>` : '';
-      return `<button type="button" class="osc-trow${on ? ' is-on' : ''}${friendly(x) ? ' is-ally' : ''}${ko ? ' is-ko' : ''}" aria-pressed="${on}" data-act="toggle" data-key="${esc(this.#targetKey(x.a))}">
+      return `<button type="button" class="osc-trow${on ? ' is-on' : ''}${friendly(x) ? ' is-ally' : ''}${ko ? ' is-ko' : ''}" aria-pressed="${on}" data-act="toggle" data-key="${esc(actorKey(x.a))}">
         <span class="osc-trow-mark">${on ? '◉' : '○'}</span>${x.hero ? '' : `<img src="${esc(img)}" alt="">`}
         <span class="osc-trow-name">${esc((x.c.token?.name ?? x.a.name).toUpperCase())}<i style="--p:${pct.toFixed(1)}%"></i></span>${nums}</button>`;
     };
@@ -1391,7 +1386,7 @@ export class Stage {
     const section = (ally) => {
       const group = ally ? 'ally' : 'foe';
       const entries = cands.filter(x => friendly(x) === ally);
-      const selected = entries.filter(x => p.ids.has(this.#targetKey(x.a))).length;
+      const selected = entries.filter(x => p.ids.has(actorKey(x.a))).length;
       const expanded = p === e.pick._picker && listBefore?.querySelector(`[data-group="${group}"]`)?.open;
       return `<details class="osc-target-options" data-group="${group}"${expanded ? ' open' : ''}>
         <summary><span class="osc-tsec-h${ally ? ' is-ally' : ''}">${ally ? 'ALIADOS' : 'INIMIGOS'}</span>
@@ -1477,23 +1472,24 @@ export class Stage {
     if (!combat || this.els.stage.hidden) return this.#set(this.els.world, '');
     const p = this.picking;
     const active = FU.activeCombatant(combat);
-    const userTargets = new Set([...(game.user.targets ?? [])].map((t) => t.actor && this.#targetKey(t.actor)));
+    const userTargets = new Set([...(game.user.targets ?? [])].map((t) => t.actor && actorKey(t.actor)));
     const focus = this.focusTargets();
     const out = [];
     const fallen = new Set();
+    const state = game.user.isGM && !p ? FU.combatState(combat) : null;
     for (const c of FU.foesOf(combat)) {
       const ko = FU.outOfFight(c);
       if (ko && c.token?.id) fallen.add(c.token.id);
       const r = this.#tokenRect(c);
       if (!r) continue;
-      const key = this.#targetKey(c.actor);
+      const key = actorKey(c.actor);
       const on = p ? p.ids.has(key) : userTargets.has(key) || focus.has(key);
       const name = (c.token?.name ?? c.actor.name).toUpperCase();
       const s = c.actor.system;
       const rank = s.villain?.value ? FU.VILLAIN_PT[s.villain.value] : FU.RANK_PT[s.rank?.value] ?? '';
       const { hp } = FU.res(c.actor);
       const pct = hp.max > 0 ? clamp((hp.value / hp.max) * 100, 0, 100) : 0;
-      const ready = game.user.isGM && !p && FU.turnInfo(combat, c).canStart;
+      const ready = state && FU.turnInfo(combat, c, state).canStart;
       const agir = ready ? `<button type="button" class="osc-wagir" data-act="start" data-id="${c.id}">▶ AGIR</button>` : '';
       // 0.20.2: nome e barra embaixo do token quebram a imersão; só aparecem se o mestre ligar a opção
       const tags = setting('tokenLabels') === true;
@@ -1516,7 +1512,7 @@ export class Stage {
     if (foeTurn) {
       if (active?.token?.id) keep.add(active.token.id);
       for (const c of combat.combatants) {
-        if (c.token?.id && c.actor && (focus.has(this.#targetKey(c.actor)) || userTargets.has(this.#targetKey(c.actor)))) keep.add(c.token.id);
+        if (c.token?.id && c.actor && (focus.has(actorKey(c.actor)) || userTargets.has(actorKey(c.actor)))) keep.add(c.token.id);
       }
       for (const u of game.users ?? []) if (u.isGM) for (const t of u.targets ?? []) if (t?.id) keep.add(t.id);
     }
@@ -1534,7 +1530,7 @@ export class Stage {
   /** Ponto (centro) de um ator no palco: token na cena, retrato do herói da vez ou card do herói. */
   static #anchorOf(combat, actor) {
     if (!actor) return null;
-    const c = [...combat.combatants].find((x) => x.actor && (x.actor.uuid === actor.uuid || x.actor.id === actor.id));
+    const c = [...combat.combatants].find((x) => x.actor && actorKey(x.actor) === actorKey(actor));
     if (c) {
       const t = this.#tokenRect(c);
       if (t) return { x: t.x + t.w / 2, y: t.y + t.h / 2, size: Math.max(t.w, t.h) };
@@ -1915,11 +1911,11 @@ export class Stage {
   static screenAnchor(actor) {
     const combat = FU.activeCombat();
     if (!combat || this.els.stage.hidden) return null;
-    const c = [...combat.combatants].find((x) => x.actor && (x.actor.uuid === actor.uuid || x.actor.id === actor.id));
+    const c = [...combat.combatants].find((x) => x.actor && actorKey(x.actor) === actorKey(actor));
     if (!c) return null;
     // 0.18.1: o evento do ataque pode chegar antes do retrato na mira ser desenhado: desenha agora
     if (!this.#portraitOf(c.id) && this.#needsDef(combat, actor)) {
-      this.lastTargets = new Set([...this.lastTargets, this.#targetKey(actor)]);
+      this.lastTargets = new Set([...this.lastTargets, actorKey(actor)]);
       try {
         this.render();
       } catch (err) {
@@ -2099,7 +2095,7 @@ export class Stage {
         case 'gmguard': {
           this.preview = null;
           const c = combat?.combatants.get(this.gm.combatantId);
-          if (c && permitted(combat,c)) await FU.basicAction(c.actor, 'guard');
+          if (c && permitted(combat,c)) await guardOnce(combat, c, FU.basicAction);
           return this.refresh();
         }
         case 'dismissAction':
@@ -2110,7 +2106,7 @@ export class Stage {
           this.preview = null;
           this.els.detail.hidden = true;
           const who = FU.activeCombatant(combat);
-          if (!action || !who || action.id !== who.id || !(game.user.isGM || who.actor.isOwner)) return;
+          if (!action || !canAct(combat, who, action.turn) || action.id !== who.id) return;
           const entry = this.#entries(who.actor, action.cat).find(x => x.key === action.key);
           if (entry) return this.#beginUse(combat, who, entry, {gm:action.gm});
           return;
@@ -2176,8 +2172,7 @@ export class Stage {
     this.picking = null;
     this.preview = null;
     if (cat === 'guard') {
-      await this.#ensureTurn(combat, hero);
-      await FU.basicAction(a, 'guard');
+      await guardOnce(combat, hero, FU.basicAction);
       this.openCat = null;
       return this.refresh();
     }
@@ -2205,7 +2200,7 @@ export class Stage {
 
   static #inspect(who, cat, x, gm = false) {
     this.picking = null;
-    this.preview = { id: who.id, cat, key:x.key, gm };
+    this.preview = { id: who.id, turn: FU.turnKey(FU.activeCombat()), cat, key:x.key, gm };
     this.refresh();
   }
 
@@ -2250,11 +2245,10 @@ export class Stage {
     if (rule === 'self') return this.#run(combat, who, x, [a]);
     // escolha começa vazia: alvos marcados de ações anteriores não contam (0.15.0)
     FU.clearTargets();
-    const preset = new Set();
     const max = rule === 'special' ? 0 : x.target.max || 1;
     this.picking = {
-      actorId: a.id, combatantId: who.id, label: x.name, entry: x, max, gm,
-      ids: new Set([...preset].slice(0, max || undefined)),
+      source: actorKey(a), combatantId: who.id, label: x.name, entry: x, max, gm,
+      ids: new Set(), turn: FU.turnKey(combat),
       foesFirst: x.offensive || x.target.rule === 'weapon',
       costTxt: x.cost, draw: null,
     };
@@ -2266,7 +2260,7 @@ export class Stage {
   static #toggle(key) {
     const p = this.picking;
     if (!p || p.draw) return;
-    const target=this.#candidates(FU.activeCombat()).find(x=>this.#targetKey(x.a)===key);
+    const target=candidates(FU.activeCombat()).find(x=>actorKey(x.a)===key);
     if (!target) return;
     if (p.ids.has(key)) p.ids.delete(key);
     else {
@@ -2283,7 +2277,7 @@ export class Stage {
   static #clickCard(combat, b) {
     const c = combat?.combatants.get(b.dataset.id);
     if (!c) return;
-    if (this.picking && !this.picking.draw) return this.#toggle(this.#targetKey(c.actor));
+    if (this.picking && !this.picking.draw) return this.#toggle(actorKey(c.actor));
     if (setting('cardDouble')==='sheet') return;
     // card com mini retrato = pode agir: o clique inicia o turno
     if (!FU.turnInfo(combat, c).canStart) return;
@@ -2300,13 +2294,11 @@ export class Stage {
     const p = this.picking;
     if (!p) return;
     const who = combat?.combatants.get(p.combatantId);
-    if (!who) return (this.picking = null);
-    const cands = this.#candidates(combat);
-    const actors = cands.filter((x) => p.ids.has(this.#targetKey(x.a))).map((x) => x.a);
-    if (actors.length !== p.ids.size || (p.max && !actors.length)) {
-      p.ids = new Set(actors.map(a=>this.#targetKey(a)));
+    const actors = canAct(combat, who, p.turn) ? resolveSelection(combat, who, p) : null;
+    if (!actors) {
+      p.ids.clear();
       p.draw = null;
-      ui.notifications.warn('A lista de alvos mudou. Confira a seleção.');
+      ui.notifications.warn('O turno ou os alvos mudaram. Confira a seleção.');
       return this.refresh();
     }
     this.picking = null;
@@ -2314,16 +2306,11 @@ export class Stage {
     await this.#run(combat, who, p.entry, actors);
   }
 
-  static async #ensureTurn(combat, who) {
-    const t = FU.turnInfo(combat, who);
-    if (t.canStart) await FU.startTurn(combat, who);
-  }
-
   static async #run(combat, who, x, targets) {
+    if (!canAct(combat, who, this.#lastActive)) return;
     // os alvos escolhidos continuam em destaque até o resultado chegar no chat
-    if (targets?.length) this.lastTargets = new Set(targets.filter(Boolean).map((t) => this.#targetKey(t.actor ?? t)));
+    if (targets?.length) this.lastTargets = new Set(targets.filter(Boolean).map((t) => actorKey(t.actor ?? t)));
     if(!FU.isHero(who)&&!permitted(combat,who,x.key))return ui.notifications.warn('Ação indisponível neste turno.');
-    await this.#ensureTurn(combat, who);
     this.openCat = null;
     this.refresh();
     await x.run(targets);
@@ -2344,18 +2331,13 @@ export class Stage {
     const p = this.picking;
     if (!p) return;
     const who = combat.combatants.get(p.combatantId);
-    const heroes = FU.partyOf(combat).filter((c) => FU.res(c.actor).hp.value > 0 && !c.isDefeated && !(p.entry.melee && c.actor.statuses?.has('cover')));
+    if (!canAct(combat, who, p.turn)) return this.refresh();
+    const pool = drawPool(combat, who, p.entry);
+    const { heroes, forced, unknown } = pool;
     if (!heroes.length) return ui.notifications.warn('Nenhum herói elegível para o sorteio. Escolha os alvos manualmente.');
-    const max = Math.max(1, p.max || 1);
-    const prov = FU.provoker(who?.actor);
-    const forced = prov && prov!==true && heroes.find(c=>c.actor.id===prov.id);
-    const pool = heroes.filter(c=>c!==forced);
-    const chosen = forced ? [forced] : [];
-    // Amostragem uniforme sem reposição. Provocar reserva um alvo, inclusive em multi.
-    while(pool.length && chosen.length<max) chosen.push(...pool.splice(Math.floor(Math.random()*pool.length),1));
-    p.ids = new Set(chosen.map(c=>this.#targetKey(c.actor)));
-    let note = forced ? `Provocada por ${prov.name} · alvo obrigatório.` : `Sorteado entre ${heroes.length} alvo${heroes.length===1?'':'s'}.`;
-    const warnTxt = prov===true ? 'Confira a origem de Provocar.' : 'Confira cobertura e restrições de alvo antes de usar.';
+    p.ids = drawTargets(pool, p.max);
+    let note = forced ? `Provocada por ${forced.actor.name} · alvo obrigatório.` : `Sorteado entre ${heroes.length} alvo${heroes.length===1?'':'s'}.`;
+    const warnTxt = unknown ? 'Confira a origem de Provocar.' : 'Confira cobertura e restrições de alvo antes de usar.';
     if (again) note += ' (novo sorteio)';
     p.draw = { note, warn: warnTxt };
     this.refresh();

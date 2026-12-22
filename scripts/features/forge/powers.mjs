@@ -1,11 +1,12 @@
+import { partyLevel, hazardDamage, inCrisis } from '../../rules/table.mjs';
 // Estado de conflito no combatente. Os efeitos de ficha abaixo são temporários.
 import { MODULE_ID as ID, setting, esc } from '../../util.mjs';
-import { HAZARD_STATUS, outOfFight, isHero, applyHazardDamage, heroLevel } from '../../fu.mjs';
+import { HAZARD_STATUS, outOfFight, isHero, applyHazardDamage } from '../../fu.mjs';
 import { isActiveGM } from '../../core/bus.mjs';
 import { bosses } from './rules.mjs';
 
-const units=b=>Array.from(b?.combatants??[]).filter(c=>c.actor);
-const present=b=>units(b).filter(c=>!outOfFight(c) && !c.defeated);
+import { members as units } from '../../state/combat.mjs';
+const present=b=>units(b).filter(c=>!outOfFight(c));
 const find=(b,a)=>a && units(b).find(c=>c.actor===a || (a.uuid && c.actor.uuid===a.uuid));
 const recipe=c=>c?.actor?.flags?.[ID]?.forge?.draft;
 const skilled=(c,k)=>recipe(c)?.skills?.includes(k);
@@ -89,8 +90,7 @@ export async function syncFields(b,removed=[]){
   for(const a of removed)if(!find(b,a))await overlay(a,[]);
 }
 async function crisis(b,c){
-  const hp=c.actor.system.resources.hp;
-  if(boss(c)!=='crisis'||state(c,'crisisUsed')||hp.value<=0||hp.value>Math.floor(hp.max/2))return;
+  if (boss(c) !== 'crisis' || state(c, 'crisisUsed') || outOfFight(c) || !inCrisis(c.actor)) return;
   await mark(c,'crisisUsed',true);
   for(const t of present(b))if(!same(c,t))await status(b,t,'slow');
 }
@@ -120,8 +120,8 @@ async function damageAPI(){
   }
 }
 async function burst(b,c,heavy){
-  const level=Math.max(1,...units(b).filter(isHero).map(t=>heroLevel(t.actor)));
-  const amount=(heavy?30:10)+(level>=40?20:level>=20?10:0);
+  const level = partyLevel(units(b).filter(isHero).map(t => t.actor));
+  const amount = hazardDamage(level)[heavy ? 1 : 0];
   const targets=present(b).filter(t=>!heavy||!same(c,t));
   if(!targets.length)return;
   const apply=await damageAPI();

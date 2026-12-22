@@ -3,38 +3,10 @@
  * modo transmissão liga sozinho, janelas que abrirem nessa tela fecham, o cursor e os cursores
  * dos outros somem, o volume vem da opção do mestre e (se ligada) a câmera segue a ação.
  */
-import { MODULE_ID, setting, isStreamUser } from './util.mjs';
+import { setting, isStreamUser } from './util.mjs';
 import * as FU from './fu.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { quiet } from './core/log.mjs';
-
-/** Opções que dependem da lista de usuários: registradas no setup (os usuários já existem). */
-export function registerBroadcastSettings(onChange) {
-  const users = { '': '— ninguém —' };
-  for (const u of game.users ?? []) if (!u.isGM) users[u.id] = u.name;
-  game.settings.register(MODULE_ID, 'streamUser', {
-    name: 'Transmissão · Usuário do OBS',
-    hint: 'O login que vai no OBS. Quando ele entra, a tela dele já abre no modo transmissão, sem janelas, sem cursor e com a câmera seguindo a ação (se ligada). Crie um usuário Jogador sem personagem para isso.',
-    scope: 'world', config: true, type: String, default: '', choices: users, onChange: (v) => {
-      onChange?.(v);
-      markPlayers();
-      // a tela que virou (ou deixou de ser) a transmissão recarrega para ligar/desligar tudo
-      if (v === game.user.id || document.body.classList.contains('osc-stream-user')) setTimeout(() => window.location.reload(), 400);
-    },
-  });
-  game.settings.register(MODULE_ID, 'streamView', {
-    name: 'Transmissão · Câmera',
-    hint: 'Seguir o mestre: a tela da transmissão mostra o mesmo pedaço do mapa que o mestre está vendo (mesmo centro e mesmo zoom). Automática: centraliza nos inimigos, na criatura da vez e nos alvos de cada ataque. Parada: o mapa não se mexe sozinho.',
-    scope: 'world', config: true, type: String, default: 'gm', onChange,
-    choices: { gm: 'Seguir a visão do mestre', auto: 'Automática (segue a ação)', off: 'Parada' },
-  });
-  game.settings.register(MODULE_ID, 'streamVolume', {
-    name: 'Transmissão · Volume',
-    hint: 'Sons da interface na tela da transmissão. Use 0 se o OBS já captura o som do seu computador (evita som duplicado).',
-    scope: 'world', config: true, type: Number, default: 50, range: { min: 0, max: 100, step: 5 }, onChange,
-  });
-}
-
 
 export function initBroadcast() {
   // 📡 na lista de jogadores (todos veem quem é a transmissão e se está conectada)
@@ -100,7 +72,7 @@ export function initBroadcast() {
   initCamera();
 }
 
-function markPlayers() {
+export function markPlayers() {
   const id = setting('streamUser');
   for (const li of document.querySelectorAll('#players [data-user-id]')) {
     li.querySelector('.osc-live')?.remove();

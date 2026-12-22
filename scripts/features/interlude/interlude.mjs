@@ -1,3 +1,4 @@
+import { sessionExp } from '../../rules/table.mjs';
 import { awardSession } from './operations.mjs';
 /**
  * 0.27.0 — Interlúdio: descanso e cena de descanso.
@@ -44,12 +45,6 @@ export const Interlude = {
   root: null,
   _fp: new Map(),
   _typing: null,
-
-  registerSettings() {
-    game.settings.register(MODULE_ID, 'interlude', { scope: 'world', config: false, type: Object, default: {}, onChange: () => this.refresh() });
-    game.settings.register(MODULE_ID, 'restPending', {scope:'world',config:false,type:Object,default:{}});
-    game.settings.register(MODULE_ID, 'sessionPoints', { scope: 'world', config: false, type: Object, default: { fabula: 0, ultima: 0 }, onChange: () => this.refresh() });
-  },
 
   init(stageRoot) {
     // 18/12: na casca, o Interlúdio é um modo (faixa + barra do mestre) e o painel é a janela central
@@ -363,7 +358,7 @@ export const Interlude = {
     const heroes=this.heroes(true).filter(h=>box.querySelector(`[name="xpMember"][value="${h.id}"]:checked`));
     const points=name=>Math.max(0,Math.floor(Number(box.querySelector(`[name="${name}"]`).value)||0));
     const fab=points('fab'),ult=points('ult');
-    return {heroes,fab,ult,each:5+ult+Math.floor(fab/Math.max(1,heroes.length))};
+    return {heroes,fab,ult,each:sessionExp(heroes.length, fab, ult)};
   },
   async newSession(){
     if(!isActiveGM() || this.awarding || !setting('sessionPoints')?.receipt)return;
@@ -505,7 +500,7 @@ export const Interlude = {
             ${sp.receipt?`<p>✓ ${sp.receipt.each} EXP por participante · ${sp.receipt.count} fichas.</p><button data-il="new-session">Nova sessão</button>`:
               sp.award?`<p>Distribuição pendente · ${sp.award.each} EXP por participante.</p><button data-il="exp">Retomar distribuição</button>`:`
             ${this._xpFields(heroes,sp)}
-            <output>${5 + Number(sp.ultima) + Math.floor(Number(sp.fabula) / Math.max(1, heroes.length))} EXP cada</output>
+            <output>${sessionExp(heroes.length, Number(sp.fabula), Number(sp.ultima))} EXP cada</output>
             <button class="osc-xb sm" data-il="exp">Distribuir EXP</button>`}
           </div>
         </div>`

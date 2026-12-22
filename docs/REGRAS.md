@@ -1,4 +1,6 @@
-# Auditoria de regras · OtherSide 0.9.1
+# Regras e limites · OtherSide V2
+
+Veja também a [auditoria de integração](AUDITORIA-0.9.3.md) e a conferência das opções do mundo.
 
 Esta revisão cobre decisões de jogo tomadas pelo módulo. As páginas são as impressas na edição em português. A mesa pode conferir cada comportamento usando a referência indicada. A revisão não certifica o código de terceiros, compêndios, macros, fichas modificadas ou todas as combinações de habilidades.
 
@@ -9,7 +11,7 @@ Esta revisão cobre decisões de jogo tomadas pelo módulo. As páginas são as 
 | Iniciativa e turnos | Livro Básico, pp. 60–61 e 294–295 | O ProjectFU mantém a iniciativa e os turnos. A HUD verifica quem ainda pode agir e permite ao mestre recuperar uma rodada completa. Elite conta como dois soldados e campeão conta conforme a ficha. |
 | Alvos | Livro Básico, pp. 71, 201, 297 e 309. Guia do Mestre, p. 12 | Sorteio uniforme sem repetição dentro da ação. O último alvo da ação anterior volta a concorrer. A cobertura marcada exclui o alvo dos sorteios corpo a corpo identificados. Provocar com origem conhecida reserva um alvo em multi. Confirme manualmente voo, alcance, poderes especiais, cobertura sem marcador e origens desconhecidas. |
 | Estudo, Equipamento e poderes | Livro Básico, pp. 70–74 | Estudo é teste aberto. O cartão usa as faixas configuradas no ProjectFU. Para seguir as pp. 70 e 319 da edição brasileira, confira se estão em 7/10/13. A primeira faixa revela a patente, a espécie e os máximos de PV e PM. A troca normal de equipamento exclui armadura. A HUD usa os alvos descritos na ficha e não inventa um limite de três para multi sem máximo. Confirme o alcance e o custo no cartão do ProjectFU. |
-| Crise e 0 PV | Livro Básico, pp. 86–89 e 100–101 | A HUD identifica crise pela metade dos PV máximos arredondada para baixo. Quando um lado inteiro cai, o mestre pode continuar ou confirmar a conclusão. Se os dois lados caírem, o desfecho fica em aberto. Não decide morte, sacrifício, rendição, fuga ou gasto de Ultima. Resolva efeitos de 0 PV e outras fases com o mestre. |
+| Crise e 0 PV | Livro Básico, pp. 84–89 e 100–101 | HUD e Forja consultam a Crise na ficha. O limiar padrão é metade dos PV máximos arredondada para baixo. A 0 PV prevalece a saída de combate. Quando um lado inteiro cai, o mestre pode continuar ou confirmar a conclusão. Se os dois lados caírem, o desfecho fica em aberto. Não decide morte, sacrifício, rendição, fuga ou gasto de Ultima. Resolva efeitos de 0 PV e outras fases com o mestre. |
 | Afinidades | Livro Básico, pp. 33 e 92 | O painel de perigo usa a afinidade atual da ficha. Vulnerabilidade dobra, resistência reduz à metade, imunidade impede e absorção recupera. No ataque comum, o botão do resultado encaminha ao cartão do ProjectFU. |
 | Estatísticas | Ferramenta de apresentação | O placar usa alterações efetivas de PV. Não concede pontos ou bônus. Alterações manuais sem origem no chat podem dificultar a identificação do autor. |
 

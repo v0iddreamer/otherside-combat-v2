@@ -1,11 +1,24 @@
-# Revisão após 0.7.9
+# Pendências após a auditoria de integração
 
-Pendências de avaliação, sem alteração de regras durante o ensaio de layout. Conferir a configuração do mundo e evitar automações duplicadas do ProjectFU.
+Os resultados e as fontes já conferidas estão na [auditoria do ciclo 0.9.3](AUDITORIA-0.9.3.md).
 
-1. Combate (Básico 71, 77, 86–89, 96, 101, 201, 297, 309 e 319). Resolver duplo nocaute, rendição, sacrifício, fuga e fases antes do encerramento. Estudo 7/10/13, máximos, registro por ficha e PJ. Separar patente, vilania e visibilidade de Ultima. Sinalizar crise, afinidades e ataques carregados. Rever voo, cobertura, alcance e provocação.
-2. Sessão (Básico 96–102, 226–227). Conciliar PF, Ultima e EXP com o sistema. Registrar gastos e participantes. Distribuir uma vez e preservar excedente.
-3. Viagem (Básico 106–109, 125 e 177, Guia 24–27). Maior ameaça de toda a rota diária, escalas da mesa, transportes e lotação. Conferir PV efetivos em perigos e manter sugestões facultativas.
-4. Interlúdio (Básico 90–91 e 177, Natural 130–133 e 149–150). Tratar falhas parciais no descanso. Atividades opcionais, uso contextual, expiração e benefícios dos companheiros.
-5. Relógios públicos e privados, objetivos e masmorras (Básico 52–55, 72, 77–78 e 111). Bestiário integrado ao Estudo. Projetos, diário, Laços e histórico.
-6. Encontros e recompensas (Básico 264, 293–295, Guia 10–12). Aliados com turno próprio, concentração de ações, faixas de nível e desgaste. Identificar tabelas autorais.
-7. Suplementos sob escolha da mesa. Poderes Zero (High 124–129), prosperidade condicionada ao poder do Mercador (Natural 168), veículos de grupo, Piloto e tecnosferas (Techno 65–69, 130 e 165–169).
+## Antes da promoção ao canal estável
+
+| Prioridade | Cenário | Critério de aprovação |
+|---|---|---|
+| Alta | Foundry 14 com ProjectFU 5.0.1, mestre e jogador em clientes distintos | A espera oculta a preparação, a escolha de HUD acompanha o mestre e uma reconexão recupera a cena correta. Nenhum foco de alvo atravessa o turno. |
+| Alta | Dois tokens independentes da mesma criatura, um espelhado, com Azure e Sequencer | Cada ataque atinge a cópia selecionada. A orientação permanece correta durante o impacto anterior ao dano. Somente a aplicação do dano modifica os PV. |
+| Alta | Dois mestres, um participante desconectado e retomada de operações | Só o mestre ativo confirma o encontro, o avanço e os recibos. A retomada preserva os tokens do mestre e não duplica descanso, cobrança ou EXP. |
+| Alta | Guarda, cobertura e dois turnos da mesma elite | Confirmar a remoção do efeito nativo no turno correto. Verificar cobertura após a queda do protetor e a ação da elite no turno seguinte. |
+| Alta | Caçador, Isca e ataques de múltiplos alvos | Verificar a ordem dos eventos de rolagem e dano no ProjectFU. Confirmar RA zero na reação, o bônus de Crise por alvo e o fim da restrição de ataque forte. |
+
+## Pontos de regra que ainda precisam de arbitragem
+
+- **Estudo e Impedimento** — controlar a tentativa por PJ e ficha, distinguir uma fase nova de uma cópia da mesma ficha e conferir a oposição no Impedimento.
+- **Conclusão de conflitos** — resolver consequências de 0 PV, sacrifício, rendição, fuga, objetivos, Ultima e troca de fase antes de encerrar.
+- **Viagem e encontros** — conferir lotação, desgaste, aliados com turno próprio e restrições narrativas. Revisar tabelas autorais separadamente das tabelas publicadas.
+- **Interlúdio** — conferir atividades opcionais, expiração, efeitos de companheiros e a origem dos gastos registrados na sessão.
+
+## Fora da cobertura desta rodada
+
+Relógios públicos e privados, projetos, diário, Laços, objetivos de masmorras e histórico de Estudo ainda não têm uma revisão completa. Permanecem na lista de suplementos os Poderes Zero, prosperidade do Mercador, veículos de grupo, Piloto e tecnosferas. O catálogo do Bestiário I foi conferido por amostra das funções implementadas.

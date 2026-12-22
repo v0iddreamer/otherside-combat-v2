@@ -1,6 +1,7 @@
+import { partyLevel, threatBand } from '../../rules/table.mjs';
 // Livro Básico pp. 293–295. O sorteio propõe uma composição entre as fichas disponíveis.
 import { MODULE_ID, esc, setting } from '../../util.mjs';
-import { NPC_INDEX_FIELDS, npcProfile, heroLevel, RANK_PT } from '../../fu.mjs';
+import { NPC_INDEX_FIELDS, npcProfile, RANK_PT } from '../../fu.mjs';
 import { AZURE_ADVERSARIES, AZURE_HABITATS } from './habitats.mjs';
 import { quiet, fail } from '../../core/log.mjs';
 
@@ -27,10 +28,7 @@ const FOLDER = 'Otherside · Encontros';
 // Ferramenta de preparação. A faixa e a equivalência em soldados são independentes do sorteio.
 const sources={all:'Todas',azure:'Azure',world:'Listas do mestre'};
 const ranges={weak:'Muito fraca',normal:'Apropriada',high:'Significativa',extreme:'Excessiva'};
-const inRange=(c,group,threat='normal')=>{
- const diff=c.prof.level-group;
- return (diff<0?'weak':diff<=5?'normal':diff<=10?'high':'extreme')===threat;
-};
+const inRange = (c, group, threat = 'normal') => threatBand(c.prof.level, group) === threat;
 const signature = entries => entries.map(e=>e.uuid).sort().join('|');
 
 export function composeEncounter(pool,budget,previous=[],random=Math.random) {
@@ -63,12 +61,6 @@ export function composeEncounter(pool,budget,previous=[],random=Math.random) {
 }
 
 export const Encounters = {
-  registerSettings() {
-    // { [terreno ou 'masmorra']: { add: [uuid], off: [uuid] } } — ajuste do mestre por cima do rascunho
-    game.settings.register(MODULE_ID,'encounterTheme',{scope:'world',config:false,type:Object,default:{}});
-    game.settings.register(MODULE_ID, 'encounterPools', { scope: 'world', config: false, type: Object, default: {} });
-  },
-
   theme(value=setting('encounterTheme')) {
     return {id:Object.hasOwn(THEMES,value?.id)?value.id:'',strict:!!value?.strict};
   },
@@ -147,7 +139,7 @@ export const Encounters = {
     theme=this.theme(theme);
     if(!Number.isSafeInteger(allies)||allies<0||allies>100)throw Error('Quantidade de aliados fora do limite do gerador (0–100).');
     const nPC = heroes.length;
-    const group = Math.max(1, ...heroes.map(heroLevel));
+    const group = partyLevel(heroes);
     if(!Object.hasOwn(DIFFS,diff)) return {place,theme,night,group,nPC,allies,threat,origin,diff:null,entries:[]};
     const budget = nPC ? Math.max(0,nPC + allies + DIFFS[diff].d) : 0;
     let all = await this.candidates(place);
@@ -257,7 +249,7 @@ export const Encounters = {
 
   /** Janela do mestre: liga/desliga criaturas de um lugar e aceita fichas arrastadas. */
   async poolDialog(place, places, heroes=[],threat="normal") {
-    const group=Math.max(1,...heroes.map(heroLevel));
+    const group=partyLevel(heroes);
     const all = (await this.candidates(place)).sort((a, b) => Number(inRange(b,group,threat))-Number(inRange(a,group,threat)) || a.prof.level - b.prof.level || a.name.localeCompare(b.name));
     const DialogV2 = foundry.applications.api.DialogV2;
     const opts = Object.entries({...places,...themePlaces}).map(([k, l]) => `<option value="${k}" ${k === place ? 'selected' : ''}>${esc(l)}</option>`).join('');

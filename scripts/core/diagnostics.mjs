@@ -61,6 +61,8 @@ function checks() {
     ['Foundry', 'grade hexagonal disponível', () => !canvas?.ready || 'isHexagonal' in (canvas.grid ?? {}), WARN],
     // Fabula Ultima
     ['Fabula Ultima', 'sistema projectfu ativo', () => (game.system?.id === 'projectfu' ? `v${game.system.version}` : false), ERR],
+    ['Regras', 'Estudo de NPCs · LB p. 319 · 7/10/13', () => game.settings.get('projectfu','useRevisedStudyRule') === true, WARN],
+    ['Regras', 'Crise · metade dos PV máximos', () => Number(game.settings.get('projectfu','optionCrisisMultiplier')) === 0.5, WARN],
     ['Fabula Ultima', 'Combat: startTurn / endTurn', () => fn(protoOf(Combat), 'startTurn') && fn(protoOf(Combat), 'endTurn'), ERR],
     ['Fabula Ultima', 'Combat: countTurnsLeft / getCurrentTurn', () => fn(protoOf(Combat), 'countTurnsLeft') && fn(protoOf(Combat), 'getCurrentTurn'), ERR],
     ['Fabula Ultima', 'Combat: isTurnStarted', () => !!getter(protoOf(Combat), 'isTurnStarted') || 'isTurnStarted' in (protoOf(Combat) ?? {}), ERR],

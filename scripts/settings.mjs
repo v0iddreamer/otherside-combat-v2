@@ -85,3 +85,59 @@ export const reduceFx = () => {
 export function attackRate(percent = setting('attackSpeed')) {
   return Math.max(30, Math.min(100, Number(percent) || 55)) / 100;
 }
+
+
+// Os recursos recebem só os callbacks necessários. Preservar chaves e escopos
+// permite abrir mundos existentes sem regravar preferências ou recibos.
+export function registerSessionSettings({ refreshMap, refreshCamp, resetPortraits }) {
+  game.settings.register(MODULE_ID, 'exploreOn', {
+    name: 'Exploração · Mapa de região',
+    hint: 'Liga a névoa, o voto do caminho, o marcador de dia e período e o teste de Viagem nas cenas marcadas como mapa de região (clique direito na cena).',
+    scope: 'world', config: true, type: Boolean, default: true, onChange: () => refreshMap(true),
+  });
+  game.settings.register(MODULE_ID, 'exploreBattle', { scope: 'world', config: false, type: Object, default: {} });
+  // { [terreno ou 'masmorra']: { add: [uuid], off: [uuid] } } — ajuste do mestre por cima do rascunho
+  game.settings.register(MODULE_ID,'encounterTheme',{scope:'world',config:false,type:Object,default:{}});
+  game.settings.register(MODULE_ID, 'encounterPools', { scope: 'world', config: false, type: Object, default: {} });
+
+  game.settings.register(MODULE_ID, 'npcPortraits', {
+    name: 'Exploração · Retratos de NPCs',
+    hint: 'O gerador de personagens sorteia uma imagem desta pasta. Vazio: usa o ícone padrão do Foundry.',
+    scope: 'world', config: true, type: String, default: '', filePicker: 'folder',
+    onChange: resetPortraits,
+  });
+
+  game.settings.register(MODULE_ID, 'exploreReturn', { scope: 'world', config: false, type: Object, default: {}, onChange: () => refreshMap() });
+
+  game.settings.register(MODULE_ID, 'interlude', { scope: 'world', config: false, type: Object, default: {}, onChange: refreshCamp });
+  game.settings.register(MODULE_ID, 'restPending', {scope:'world',config:false,type:Object,default:{}});
+  game.settings.register(MODULE_ID, 'sessionPoints', { scope: 'world', config: false, type: Object, default: { fabula: 0, ultima: 0 }, onChange: refreshCamp });
+
+}
+
+/** Opções que dependem da lista de usuários: registradas no setup (os usuários já existem). */
+export function registerBroadcastSettings(onChange, markPlayers) {
+  const users = { '': '— ninguém —' };
+  for (const u of game.users ?? []) if (!u.isGM) users[u.id] = u.name;
+  game.settings.register(MODULE_ID, 'streamUser', {
+    name: 'Transmissão · Usuário do OBS',
+    hint: 'O login que vai no OBS. Quando ele entra, a tela dele já abre no modo transmissão, sem janelas, sem cursor e com a câmera seguindo a ação (se ligada). Crie um usuário Jogador sem personagem para isso.',
+    scope: 'world', config: true, type: String, default: '', choices: users, onChange: (v) => {
+      onChange?.(v);
+      markPlayers();
+      // a tela que virou (ou deixou de ser) a transmissão recarrega para ligar/desligar tudo
+      if (v === game.user.id || document.body.classList.contains('osc-stream-user')) setTimeout(() => window.location.reload(), 400);
+    },
+  });
+  game.settings.register(MODULE_ID, 'streamView', {
+    name: 'Transmissão · Câmera',
+    hint: 'Seguir o mestre: a tela da transmissão mostra o mesmo pedaço do mapa que o mestre está vendo (mesmo centro e mesmo zoom). Automática: centraliza nos inimigos, na criatura da vez e nos alvos de cada ataque. Parada: o mapa não se mexe sozinho.',
+    scope: 'world', config: true, type: String, default: 'gm', onChange,
+    choices: { gm: 'Seguir a visão do mestre', auto: 'Automática (segue a ação)', off: 'Parada' },
+  });
+  game.settings.register(MODULE_ID, 'streamVolume', {
+    name: 'Transmissão · Volume',
+    hint: 'Sons da interface na tela da transmissão. Use 0 se o OBS já captura o som do seu computador (evita som duplicado).',
+    scope: 'world', config: true, type: Number, default: 50, range: { min: 0, max: 100, step: 5 }, onChange,
+  });
+}

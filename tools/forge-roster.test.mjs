@@ -321,3 +321,69 @@ test('Após reconectar, reconhece liberação confirmada pelo rastreador somente
   assert.equal(map.log.length,1);
   assert.deepEqual(settings.staging,{});
 });
+
+import { Explore } from '../scripts/explore.mjs';
+import { travelMods } from '../scripts/explore-travel.mjs';
+import { interpret } from '../scripts/features/forge/oracle.mjs';
+import { initial } from '../scripts/features/forge/ui.mjs';
+import { actorData } from '../scripts/features/forge/actor.mjs';
+import { resolveSelection } from '../scripts/features/combat/targets.mjs';
+import { actorKey, outcomeOf } from '../scripts/state/combat.mjs';
+import { applyHazardDamage } from '../scripts/fu.mjs';
+import { resumeRest, awardSession } from '../scripts/features/interlude/operations.mjs';
+
+test('Viagem com perigo → Forja → espera → arena → retorno → descanso e EXP', async () => {
+  const { hero,npc,arena,map,settings,fields,explore } = encounterSetup();
+  const resources = { hp:{value:35,max:45},mp:{value:8,max:15},ip:{value:4,max:5},exp:{value:2} };
+  Object.assign(hero, { items:[],system:{level:{value:10},resources},
+    async update(values) { for (const [path,n] of Object.entries(values)) foundry.utils.setProperty(this,path,n); } });
+  const ctx = Object.assign(Object.create(Explore),explore,{state:()=>({}),partyToken:()=>null});
+  let message;
+  foundry.dice = { Roll:class {
+    async evaluate() { return { total:6,toMessage:async m=>{ message=m; } }; }
+  } };
+  const mods = travelMods([hero]);
+  mods.resourceful.push({actor:hero,level:2});
+  const roll = await ctx.travelRoll(8,mods,[hero]);
+  assert.equal(roll.kind,'perigo');
+  assert.match(message.flavor,/\+1 PI/);
+  await ctx.travelRoll(8,mods,[hero],true);
+  assert.doesNotMatch(message.flavor,/Prático/);
+  const { draft } = interpret('Rato de veneno, nível 10',initial(),initial());
+  Object.assign(npc,actorData(draft));
+  assert.match(npc.name,/rato/i);
+  assert.equal(draft.damage,'poison');
+  const original = npc.system.resources.hp.value;
+  const ct = fields.content['1,0'];
+  ct.name = npc.name;
+  settings.prepareBattle = true;
+  const b = await ctx._startCombat({heroes:[hero],actors:[npc.uuid],generated:true},arena,'1,0',
+    {consume:true,event:{ct,roll},log:{txt:npc.name}});
+  assert.equal(canvas.scene,arena);
+  assert.equal(ct.done,false);
+  assert.equal(settings.staging.combat,b.id);
+  b.started = true;
+  await confirmEncounter(b);
+  assert.equal(ct.done,true);
+  const [pc,foe] = b.combatants;
+  foe.actor = foe.token.actor;
+  const [target] = resolveSelection(b,pc,{ids:new Set([actorKey(foe.actor)]),max:1});
+  assert.equal(outcomeOf(b),null);
+  await applyHazardDamage(target,target.system.resources.hp.max,'physical');
+  assert.equal(outcomeOf(b),'win');
+  assert.equal(npc.system.resources.hp.value,original);
+  await b.delete();
+  await ctx.goBack();
+  assert.equal(canvas.scene,map);
+  assert.equal(arena.tokens.length,0);
+  assert.deepEqual(settings.exploreReturn,{});
+  await resumeRest([hero],null,'camp','Descanso');
+  assert.equal(resources.hp.value,45);
+  assert.equal(resources.mp.value,15);
+  settings.sessionPoints = { fabula:2,ultima:1 };
+  const pay = ()=>awardSession({heroes:[hero],fab:2,ult:1,each:8},[hero]);
+  const payments = await Promise.allSettled([pay(),pay()]);
+  assert.deepEqual(payments.map(p=>p.status),['fulfilled','rejected']);
+  assert.equal(resources.exp.value,10);
+  assert.deepEqual(settings.sessionPoints.receipt,{each:8,count:1});
+});

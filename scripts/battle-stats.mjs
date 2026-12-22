@@ -1,21 +1,13 @@
 import { MODULE_ID, setting, esc } from './util.mjs';
-import { isHero, res, activeCombat, activeCombatant } from './fu.mjs';
+import { res, activeCombat, activeCombatant } from './fu.mjs';
 import { isActiveGM } from './core/bus.mjs';
 
 // O mestre grava totais no combate. A janela curta liga a variação real de PV
 // à mensagem do ProjectFU, inclusive se quem aplicou foi outro cliente.
 const runs = new Map();
 const key = actor => actor.uuid || actor.id;
-const members = combat => [...combat.combatants].filter(c => c.actor);
-const down = c => c.isDefeated || c.defeated || (res(c.actor).hp.max > 0 && res(c.actor).hp.value <= 0);
-export function outcomeOf(combat) {
-  const all = members(combat);
-  const party = all.filter(isHero);
-  const foes = all.filter(c => !isHero(c));
-  if (!party.length || !foes.length || all.length !== (combat.combatants.size ?? combat.combatants.length)) return null;
-  if(foes.every(down) && party.every(down))return 'end';
-  return foes.every(down) ? 'win' : party.every(down) ? 'lose' : null;
-}
+import { members, outOfFight, outcomeOf } from './state/combat.mjs';
+export { outcomeOf };
 
 // O endCombat padrão pede confirmação. Preservar o evento de fim do ProjectFU
 // após o mesmo delete usado pelo Foundry, incluindo as automações registradas.
@@ -48,7 +40,7 @@ export function renderReview(){
   if(!stage)return;
   const gm=isActiveGM();
   const title=titleOf[review.outcome];
-  const names=members(combat).filter(c=>down(c)&&(!c.hidden||gm)).map(c=>esc(c.name??c.actor.name)).join(' · ');
+  const names=members(combat).filter(c=>outOfFight(c)&&(!c.hidden||gm)).map(c=>esc(c.name??c.actor.name)).join(' · ');
   const html=`<small>RESOLUÇÃO PENDENTE</small><strong>${title}</strong>
     ${names?`<div class="osc-fallen">${names}</div>`:''}
     <p>Resolva os efeitos de 0 PV, rendição ou sacrifício. Confira fuga, Ultima, objetivos e novas fases.</p>

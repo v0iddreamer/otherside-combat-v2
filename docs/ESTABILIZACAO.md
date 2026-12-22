@@ -1,5 +1,7 @@
 # OtherSide Combat V2 · 0.9.2
 
+A [revisão de integração](AUDITORIA-0.9.3.md) está em desenvolvimento e preserva a publicação 0.9.2.
+
 O canal estável usa o identificador `otherside-combat-v2`. O [manifesto](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) instala a última versão publicada. A escolha de HUD vale para toda a mesa. Na Original, os blocos mantêm as posições personalizadas. Na Horizonte, a equipe fica à direita e os comandos do mestre abaixo dos inimigos. Em ambas, os poderes aparecem na ação da criatura ou em **Mesa**, e a descrição longa fica recolhida.
 
 ## Instalação e retorno à versão anterior

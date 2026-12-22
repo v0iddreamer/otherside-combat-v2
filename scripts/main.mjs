@@ -1,3 +1,4 @@
+import { NpcGen } from './features/npcs/npc-gen.mjs';
 import { registerMigration, openMigration, PREVIEW } from './core/migration.mjs';
 import { openRoster } from './features/forge/roster.mjs';
 import { initForge } from './features/forge/automation.mjs';
@@ -6,7 +7,7 @@ import { initStaging } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
-import { registerSettings } from './settings.mjs';
+import { registerSettings, registerSessionSettings, registerBroadcastSettings } from './settings.mjs';
 import { isActiveGM } from './core/bus.mjs';
 import { activeCombat, finishIfOnlyDefeated, patchFaction, patchTargets } from './fu.mjs';
 import { Stage } from './stage.mjs';
@@ -16,7 +17,7 @@ import { FLAG_ART } from './fu.mjs';
 import { initAzureBridge, setAnchorProvider, azureCheck } from './azure-bridge.mjs';
 import { initScan, testScan } from './scan.mjs';
 import { bindUiSounds, sfx } from './sfx.mjs';
-import { registerBroadcastSettings, initBroadcast } from './broadcast.mjs';
+import { markPlayers, initBroadcast } from './broadcast.mjs';
 import { shareGmPersonal } from './personal.mjs';
 import { initFoeIdle, updateFoeIdle } from './foe-idle.mjs';
 import { Explore } from './explore.mjs';
@@ -34,8 +35,11 @@ Hooks.once('init', () => {
     updateFoeIdle();
     if (game.ready && game.user?.isGM) shareGmPersonal();
   });
-  Explore.registerSettings();
-  Interlude.registerSettings();
+  registerSessionSettings({
+    refreshMap: redraw => Explore.refresh(redraw),
+    refreshCamp: () => Interlude.refresh(),
+    resetPortraits: () => NpcGen.resetPortraits(),
+  });
   // clique direito no ator (barra lateral): escolher a arte do busto e do cut-in
   for (const hook of ['getActorContextOptions', 'getActorDirectoryEntryContext']) {
     Hooks.on(hook, (_app, options) => {
@@ -71,7 +75,7 @@ Hooks.once('setup', () => {
   if (!duplicate()) patchFaction();
 });
 
-Hooks.once('setup', () => !duplicate() && registerBroadcastSettings(() => Stage.refresh()));
+Hooks.once('setup', () => !duplicate() && registerBroadcastSettings(() => Stage.refresh(), markPlayers));
 
 Hooks.once('ready', () => {
   if (duplicate()) {

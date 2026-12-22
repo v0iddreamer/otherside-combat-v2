@@ -1,3 +1,4 @@
+import { partyLevel } from '../../rules/table.mjs';
 /**
  * Perigo e descoberta da Viagem: o que o mestre faz com eles no card do mapa.
  *
@@ -15,7 +16,7 @@
 import { esc } from '../../util.mjs';
 import {
   DMG_TYPES_PT, HAZARD_STATUS, applyHazardDamage, applyStatus, loseIP, addZenit,
-  promptGroupCheck, checkOutcome, rewardGuide, heroLevel,
+  promptGroupCheck, checkOutcome, rewardGuide,
 } from '../../fu.mjs';
 import { hazardDamage } from '../../explore-travel.mjs';
 import { fail } from '../../core/log.mjs';
@@ -27,7 +28,7 @@ const chat = (html) => ChatMessage.create({ speaker: { alias: 'Viagem' }, conten
 export const TravelEvents = {
   /** Estado inicial guardado no evento do card. */
   fresh(kind, heroes) {
-    const level = Math.max(1, ...heroes.map(heroLevel));
+    const level = partyLevel(heroes);
     return {
       kind, off: [], level,
       gc: null, // { leader, status: 'wait'|'pass'|'fail', total, diff }

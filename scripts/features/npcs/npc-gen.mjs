@@ -7,7 +7,7 @@
  * - actor: uuid de uma ficha arrastada pelo mestre (nome e imagem vêm dela).
  * - known: os jogadores já conhecem; só então aparece para eles (sem segredo).
  */
-import { MODULE_ID, esc, setting } from '../../util.mjs';
+import { esc, setting } from '../../util.mjs';
 import { quiet } from '../../core/log.mjs';
 import { FIRST, EPITHET, ROLES, TRAITS, WANTS, ATTITUDES, ATTITUDE_WEIGHT, SECRETS } from './npc-tables.mjs';
 
@@ -24,14 +24,7 @@ const IMG_EXT = /\.(webp|png|jpe?g|avif|gif)$/i;
 export const NpcGen = {
   _portraits: null,
 
-  registerSettings() {
-    game.settings.register(MODULE_ID, 'npcPortraits', {
-      name: 'Exploração · Retratos de NPCs',
-      hint: 'O gerador de personagens sorteia uma imagem desta pasta. Vazio: usa o ícone padrão do Foundry.',
-      scope: 'world', config: true, type: String, default: '', filePicker: 'folder',
-      onChange: () => (this._portraits = null),
-    });
-  },
+  resetPortraits() { this._portraits = null; },
 
   async portraits() {
     if (this._portraits) return this._portraits;

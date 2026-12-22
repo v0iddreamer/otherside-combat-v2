@@ -148,7 +148,7 @@ export function updateFoeIdle() {
     const appTicker=canvas?.app?.ticker;
     if (!all.length || !appTicker) return stop();
     if (ticker && ticker !== appTicker) stop();
-    const fallen=new Set(FU.foesOf(FU.activeCombat()).filter(c=>c.defeated||FU.outOfFight(c)).map(c=>c.tokenId??c.token?.id));
+    const fallen=new Set(FU.foesOf(FU.activeCombat()).filter(FU.outOfFight).map(c=>c.tokenId??c.token?.id));
     const next = enabled() ? all.filter(t=>!fallen.has(t.document.id)) : [];
     for (const t of tokens) if (!next.includes(t)) restore(t);
     guarded=all;

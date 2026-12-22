@@ -61,12 +61,12 @@ export function partyHeroes(partyActor) {
   if (uuids && typeof uuids[Symbol.iterator] === 'function') {
     for (const u of uuids) {
       const a = u ? fromUuidSync(u) : null;
-      if (a) out.push(a);
+      if (a && a.type !== 'npc' && !out.includes(a)) out.push(a);
     }
   }
   if (!out.length) {
     for (const u of game.users) {
-      if (!u.isGM && u.character && !out.includes(u.character)) out.push(u.character);
+      if (!u.isGM && u.character && u.character.type !== 'npc' && !out.includes(u.character)) out.push(u.character);
     }
   }
   return out;
@@ -107,12 +107,7 @@ export function finalDie(baseDie, mods) {
   return DICE[i];
 }
 
-/** Dano de perigo por nível do grupo (LB p.108): leve / médio / pesado. */
-export function hazardDamage(level) {
-  if (level >= 40) return [30, 50, 80];
-  if (level >= 20) return [20, 40, 60];
-  return [10, 30, 40];
-}
+export { hazardDamage } from './rules/table.mjs';
 
 // Distância escolhida para o trecho. Só o mestre conhece o meio em uso.
 export function transport(mods,id) {
