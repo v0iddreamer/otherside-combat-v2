@@ -1,6 +1,6 @@
-# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.4)
+# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.5)
 
-**Versão estável 0.9.4** · [Oráculo e galeria](docs/ORACULO.md) · [Auditoria das regras](docs/AUDITORIA-0.9.3.md) · [Arquitetura](docs/ARQUITETURA.md) · [Pendências](docs/PENDENCIAS-REGRAS.md)
+**Versão estável 0.9.5** · [Oráculo e galeria](docs/ORACULO.md) · [Auditoria das regras](docs/AUDITORIA-0.9.3.md) · [Arquitetura](docs/ARQUITETURA.md) · [Pendências](docs/PENDENCIAS-REGRAS.md)
 
 [Manifesto de instalação](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) · [Guia de atualização e testes](docs/ESTABILIZACAO.md) · [Regras e limites](docs/REGRAS.md)
 
@@ -10,6 +10,7 @@ A versão estável da V2 reúne a Forja, a preparação de encontros em arena se
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Para quem usava a prévia da V2, existe uma revisão manual em **Ajustes → Dados da prévia**. Faça backup antes de testar e mantenha apenas a V2 ativa.
 
+- 0.9.5: Biblioteca visual na Forja. Detecta as coleções locais de Ækashics e Tyler Warren, reaproveita o Azure e separa token, retrato e apresentação. O Oráculo aceita descrição, imagem ou ambiente.
 - 0.9.4: O Oráculo reconhece 123 perfis, sugere criaturas por ambiente e separa dano de afinidades. A Forja oferece 164 sprites CC0 para ficha e token, com busca local e seleção opcional.
 - 0.9.3: Integra turnos, alvos e Crise nas duas HUDs e na Forja. Corrige a contagem de votos na viagem, protege a distribuição de EXP contra duplicação e avisa sobre diferenças nas regras de Estudo e Crise do ProjectFU.
 - 0.9.2: Corrige a inversão da cópia do alvo durante a animação de impacto do Azure com Sequencer. A criatura mantém a direção horizontal durante a tremida, antes da aplicação do dano.

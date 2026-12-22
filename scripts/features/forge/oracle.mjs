@@ -63,7 +63,7 @@ const requireValid = (d) => {
   return d;
 };
 function cleanContext(seed) {
-  return { theme: seed.theme, place: seed.place, img: seed.img, level: seed.level };
+  return { theme: seed.theme, place: seed.place, img: seed.img, tokenImg:seed.tokenImg||'', cutinArt:seed.cutinArt||'', level: seed.level };
 }
 export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   if (/[<>@{}\[\]]/.test(text)) throw Error('Use texto simples na descrição.');

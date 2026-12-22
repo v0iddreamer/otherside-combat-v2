@@ -75,10 +75,11 @@ export function actorData(d) {
   return {
     type: 'npc',
     name,
-    ...(d.img ? { img: d.img, prototypeToken: { texture: { src: d.img } } } : {}),
+    ...(d.img ? {img:d.img} : {}),
+    ...(d.tokenImg||d.img ? {prototypeToken:{texture:{src:d.tokenImg||d.img}}} : {}),
     system,
     items,
-    flags: { [MODULE_ID]: { forge: { draft: d, notes: m.notes } } },
+    flags: { [MODULE_ID]: { ...(d.cutinArt?{cutinArt:d.cutinArt}:{}), forge: { draft: d, notes: m.notes } } },
   };
 }
 

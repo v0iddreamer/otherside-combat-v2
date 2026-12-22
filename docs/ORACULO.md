@@ -15,24 +15,67 @@ O catálogo tem 123 perfis nas oito espécies da Forja, com nomes alternativos e
 
 | Texto para testar | O que conferir |
 |---|---|
-| Dragão de gelo vulnerável a fogo, elite | Dano de gelo, vulnerabilidade a fogo e sprite de dragão glacial. |
+| Dragão de gelo vulnerável a fogo, elite | Dano de gelo e vulnerabilidade a fogo. O filtro restrito pode deixar as sugestões vazias. |
 | Aranha gigante venenosa | Sabotador com Envenenado. O tamanho não força a função Brutamontes. |
-| Xamã orc que conjura Barreira | Suporte com Barreira e sugestão de sacerdote orc. |
+| Xamã orc que conjura Barreira | Suporte com Barreira. As imagens dependem das coleções ativas. |
 | Golem de ferro vulnerável a veneno | A imunidade obrigatória da espécie é mantida. O pedido incompatível aparece como aviso. |
 | Criatura de um lugar frio e esquecido | Gere novamente para percorrer os perfis de inverno. |
 | Criatura do mar | As propostas incluem sereia, kraken, tubarão e outras criaturas marinhas. |
 
 Para um pedido genérico, o Oráculo usa o ambiente descrito, depois o tema selecionado e, por fim, o lugar do encontro. Um pedido específico como “lobo” mantém a criatura. O texto não altera a opção de publicar nas listas de encontro. O gerador é local e interpreta palavras-chave. Frases ambíguas, negações e pedidos com várias criaturas podem precisar de revisão.
 
-## Arte da criatura
+## Biblioteca visual
 
-1. Use **Gerar proposta**. Quando houver correspondência, o Oráculo mostra sugestões em **Arte da criatura**. O retrato atual continua selecionado.
-2. Clique numa miniatura para aplicar a arte à ficha e ao token. Para procurar outra opção, abra **Explorar coleção** e busque por “gelo”, “dragão” ou “rato de veneno”.
-3. Use **Restaurar retrato anterior** ou **Remover arte** para desfazer a troca antes de salvar. O campo **Retrato** também aceita o caminho de um arquivo do seu Foundry.
+Em **Forja → Gerenciar coleções** ou **Configurações do módulo → Forja · Biblioteca visual**, clique em **Salvar e conferir pastas**. O mestre também pode usar esse botão para atualizar a lista depois de copiar novas artes.
 
-A galeria inclui 164 sprites de 32 × 32 pixels. Há associações de arte para 101 dos 123 perfis, algumas específicas de uma variante. Em caso de incompatibilidade com a espécie fixada ou falta de arte adequada, a busca manual continua disponível. O tamanho original favorece a exibição em pixel art. Ampliar a imagem para uma apresentação de tela cheia deixa os pixels visíveis.
+O caminho padrão é `otherside-art`, relativo à pasta Data do Foundry. O mestre pode guardar as coleções originais descompactadas nesta estrutura. Todas são opcionais.
 
-### Origem e licença
+```text
+Data/otherside-art/
+  Azure/
+    beasts/
+    ...
+  Aekashics Librarium Static Battlers/
+    Sideview Batch Battlers/
+    Frontview Batch Battlers/
+  Tyler Favorites Pack/
+    1st 50/
+      420 MV Large/
+      Faces/Individual/
+      Raw Full Resolution/
+    ...
+```
+
+O Azure ativo fornece 253 caminhos de arte conferidos na versão de referência, sem depender do Sequencer. Se um caminho não existir na sua versão, confira a prévia e prefira a coleção local. O leitor reconhece também a cópia em `Azure/tokens/`. A busca particular aceita uma pasta adicional com até 100 diretórios, incluindo a própria pasta. Use arquivos locais aos quais os jogadores tenham acesso. Mantenha os caminhos estáveis após salvar fichas.
+
+Com os três acervos da auditoria, são **904 opções** com a coleção CC0 desligada. As 253 entradas do Azure vêm primeiro. Outras 621 vêm do Librarium e 30 do Tyler Warren. A leitura agrupa originais pelo nome do arquivo nas coleções conhecidas. As verificações SHA-256 foram feitas na auditoria. Renomear ou substituir os originais pode afetar o agrupamento. Não há análise visual automática, geração de imagens nem consulta ao Drive durante a sessão.
+
+### Escolher uma proposta
+
+- **Descrição**. Digite “Lobo de gelo” e use **Gerar proposta**. A escolha da arte é opcional e os caminhos atuais ficam preservados.
+- **Ambiente**. Escolha **Frio** e use **Gerar pelo ambiente**. Repita para percorrer os perfis disponíveis. Quando faltarem perfis locais compatíveis, o Oráculo tenta a tabela de ambientes. Isso não publica a ficha em encontros.
+- **Imagem**. Abra **Explorar coleção**, escolha uma miniatura e confira o conceito editável. Se faltar uma sugestão, descreva a criatura. Use **Gerar proposta com esta arte** para passar pelo mesmo cálculo da Forja. **Aplicar arte** altera apenas os campos visuais.
+- **Desfazer**. A última troca de arte pode ser desfeita no rascunho. A opção de restaurar a proposta anterior também recupera os três caminhos.
+
+**Preferir o tema** prioriza o ambiente. **Restrita ao tema** exige correspondência com o ambiente selecionado para sugerir imagens. **Livre** ignora o ambiente. O mestre pode habilitar combinações de coleções e sempre pode mudar os filtros na busca manual.
+
+### Token, retrato e apresentação
+
+O conjunto do Librarium usa a lateral no mapa e a frontal na ficha e na apresentação, quando disponível. O de Tyler Warren usa a versão de batalha, com rosto separado para a ficha. Para usar um original em alta resolução, selecione **Só apresentação** e depois **Original**. O tamanho mostrado é o do arquivo da prévia. Confira o resultado no cenário antes de salvar.
+
+Os caminhos de token e apresentação podem ser definidos separadamente em **Caminhos de arte**. Quando vazios, seguem o retrato. As fichas já salvas não são migradas. A duplicação de NPCs externos continua usando a adaptação da ficha original.
+
+### Autoria e licenças
+
+- [Ækashics](https://www.akashics.moe/) · [Librarium Ultrapack](https://aekashics.itch.io/aekashics-librarium-librarium-static-batch-megapack). Mantenha o crédito e o link do artista.
+- [Tyler Warren](https://tylerjwarren.itch.io/free-tyler-warren-rpg-battlers-favorites-30) · Favorites Pack.
+- [Azure Fabula Compendia](https://github.com/Azurelol/fu-azure-compendia) · caminhos de referência para o acervo de Ækashics.
+
+O módulo referencia os arquivos do mestre e do Azure. O download do OtherSide não contém as ilustrações desses pacotes. Observe os termos de cada distribuição.
+
+### Coleção opcional em pixel art
+
+Os 164 sprites CC0 de 32 × 32 px continuam disponíveis para as fichas anteriores. Habilite **Pixel art CC0** em **Gerenciar coleções** para incluí-los na busca e nas sugestões.
 
 Os PNGs vêm do pacote **Dungeon Crawl Stone Soup Full**, publicado no OpenGameArt pela comunidade de artistas de RL Tiles, Crawl e Dungeon Crawl Stone Soup. A seleção usa os arquivos originais de 2017, sem geração de imagens por IA. O módulo inclui as imagens localmente. A galeria dispensa API, conta e conexão com o acervo durante a sessão.
 

@@ -1,3 +1,4 @@
+import { registerVisual } from './features/forge/visual-ui.mjs';
 import { NpcGen } from './features/npcs/npc-gen.mjs';
 import { registerMigration, openMigration, PREVIEW } from './core/migration.mjs';
 import { openRoster } from './features/forge/roster.mjs';
@@ -30,6 +31,7 @@ const duplicate = () => MODULE_ID!==PREVIEW && game.modules.get(PREVIEW)?.active
 Hooks.once('init', () => {
   if (duplicate()) return;
   registerMigration();
+  registerVisual();
   registerSettings(() => {
     Stage.refresh();
     updateFoeIdle();

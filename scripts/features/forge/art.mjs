@@ -1,4 +1,4 @@
-import { MODULE_ID, esc } from '../../util.mjs';
+import { MODULE_ID, esc, route } from '../../util.mjs';
 import { roles, species } from './rules.mjs';
 import { profiles, fold } from './catalog.mjs';
 
@@ -45,5 +45,5 @@ export function suggestions(result) {
 
 export function artButtons(entries, img) {
   return entries.map(a=>'<button type="button" data-forge="art-'+a.id+'" aria-pressed="'+(img===a.path)+'" title="'+esc(a.title)+'">'+
-    '<img loading="lazy" width="64" height="64" alt="" src="'+esc(a.path)+'"><span>'+esc(a.title)+'</span></button>').join('');
+    '<img loading="lazy" width="64" height="64" alt="" src="'+esc(route(a.path))+'"><span>'+esc(a.title)+'</span></button>').join('');
 }

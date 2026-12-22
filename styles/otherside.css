@@ -1845,3 +1845,32 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 .osf .os-art .os-art-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {background:#2c3451;border-color:#96f5ee;color:#96f5ee}
 .osf .os-art input[type=search] {height:32px;background:#100d21;color:#fafaff;width:100%;border:1px solid #756397;padding:5px}
 .osf .os-art details summary {margin:8px 0;color:#cbb8ff}
+
+/* Biblioteca visual da Forja */
+.osv {display:flex;flex-direction:column;gap:10px;max-height:76vh;overflow:auto;padding:16px;background:linear-gradient(145deg,#241d3e,#100f22 70%);border:1px solid #685683;border-top:3px solid #a889fc;color:#f4efff;--input-text-color:#fff;--button-text-color:#fff;font:14px/1.4 system-ui}
+.osv :is(button,input:not([type=checkbox]),select),.osf .os-art button {border:1px solid #786199;background:#211937;color:#fff;border-radius:3px;min-height:34px;padding:4px 8px}
+.osv :is(input:not([type=checkbox]),select){display:block;width:100%;min-width:0;background:#120e22;color-scheme:dark}
+.osv option {color:#fff;background:#241c37}
+.osv label,.osv strong,.osv a{color:#98eee9}
+.osv small {font:12px/1.45 system-ui;color:#cec6df}
+.osv [role=status]{white-space:pre-line;color:#ffdc90;overflow-wrap:anywhere}
+.osv-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.osv-choices label{display:flex;gap:6px;align-items:center;color:#fff}
+.osv-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.osv-row button{flex:none;width:auto}
+.osv-body{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr);gap:16px}
+.osv-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.osv-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:clamp(96px,17vh,148px);white-space:normal;min-width:0;padding:4px}
+.osv-grid img,.osv-detail img,.osv-summary img{border:0;object-fit:contain;width:100%;min-height:0}
+.osv-grid img{height:75%;flex:1}
+.osv-grid span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font:12px/1.25 system-ui;overflow-wrap:anywhere}
+.osv-detail{display:flex;flex-direction:column;gap:6px;padding-left:12px;border-left:1px solid #685683;overflow-wrap:anywhere}
+.osv-detail img{height:clamp(98px,20vh,230px);background:radial-gradient(ellipse at center,#514577,#161329);padding:5px}
+.osv button[data-visual=generate],.osv button[data-visual=read],.osf .os-art button[data-forge=browse]{background:#94f5e3;color:#121026;font-weight:bold}
+.osv button:is(:hover,:focus-visible,[aria-pressed=true]){background:#433459;color:#fff;border-color:#95ffed}
+.osv button:disabled{opacity:.46}
+.osf .os-art img{image-rendering:auto}
+.osf .os-art a{color:#94f5e3}
+.osv-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;color:#94f5e3;padding:5px;margin-bottom:8px;background:#100f22}
+.osv-summary img{display:block;height:76px;font:11px system-ui}
+@media(max-width:730px){.osv-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.osv-body{grid-template-columns:1fr}.osv-grid button{height:90px}}
