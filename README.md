@@ -1,6 +1,6 @@
-# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.2)
+# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.3)
 
-**Desenvolvimento da 0.9.3** · [Auditoria das regras](docs/AUDITORIA-0.9.3.md) · [Arquitetura](docs/ARQUITETURA.md) · [Pendências](docs/PENDENCIAS-REGRAS.md)
+**Versão estável 0.9.3** · [Auditoria das regras](docs/AUDITORIA-0.9.3.md) · [Arquitetura](docs/ARQUITETURA.md) · [Pendências](docs/PENDENCIAS-REGRAS.md)
 
 [Manifesto de instalação](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) · [Guia de atualização e testes](docs/ESTABILIZACAO.md) · [Regras e limites](docs/REGRAS.md)
 
@@ -10,6 +10,7 @@ A versão estável da V2 reúne a Forja, a preparação de encontros em arena se
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Para quem usava a prévia da V2, existe uma revisão manual em **Ajustes → Dados da prévia**. Faça backup antes de testar e mantenha apenas a V2 ativa.
 
+- 0.9.3: Integra turnos, alvos e Crise nas duas HUDs e na Forja. Corrige a contagem de votos na viagem, protege a distribuição de EXP contra duplicação e avisa sobre diferenças nas regras de Estudo e Crise do ProjectFU.
 - 0.9.2: Corrige a inversão da cópia do alvo durante a animação de impacto do Azure com Sequencer. A criatura mantém a direção horizontal durante a tremida, antes da aplicação do dano.
 - 0.9.1: Proteção da orientação dos tokens até o último golpe, grupos de alvos recolhidos, faixa de ataque centralizada, desfecho na cena e variações mecânicas no Oráculo.
 - 0.9.0: Revisão das HUDs Original e Horizonte, automações de combate da Forja, comandos de chefe e integração da arena, viagens e interlúdios. Faça backup do mundo antes de migrar.

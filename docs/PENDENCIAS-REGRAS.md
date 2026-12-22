@@ -2,7 +2,7 @@
 
 Os resultados e as fontes já conferidas estão na [auditoria do ciclo 0.9.3](AUDITORIA-0.9.3.md).
 
-## Antes da promoção ao canal estável
+## Validações em mesa da versão 0.9.3
 
 | Prioridade | Cenário | Critério de aprovação |
 |---|---|---|

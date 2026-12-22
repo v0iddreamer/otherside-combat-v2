@@ -1,8 +1,8 @@
 # Auditoria de integração e regras · ciclo 0.9.3
 
-**Base estável 0.9.2** · Foundry 14 · ProjectFU 5.0.1
+**Versão estável 0.9.3** · Foundry 14 · ProjectFU 5.0.1
 
-Esta revisão acompanha o caminho de uma sessão, da viagem ao pagamento de EXP. A versão do manifesto permanece em 0.9.2 durante o desenvolvimento. O código de trabalho está na branch `audit/0.9.3-integracao`.
+Esta revisão acompanha o caminho de uma sessão, da viagem ao pagamento de EXP. A versão 0.9.3 incorpora as mudanças da branch `audit/0.9.3-integracao` sobre a base 0.9.2.
 
 ## O que muda na mesa
 
@@ -40,4 +40,4 @@ Execute `game.modules.get('otherside-combat-v2').api.diagnose()` na instalação
 - [Retomada de pagamentos e descanso](../tools/resume.test.mjs), [poderes](../tools/powers.test.mjs), [automações](../tools/forge-automation.test.mjs) e [impacto do Azure](../tools/azure-bridge.test.mjs) exercitam os respectivos pontos de integração.
 - O [ensaio em Chromium](../prototype/hud-2/verify-combat.cjs) usa o ambiente simulado com `FIXES=1`, `HORIZON=1`, `ORIGINAL=1` e `REVIEW=1`, uma opção por execução. A revisão cobre as HUDs em 1366 e 1920 pixels, com e sem barra lateral de 310 pixels.
 
-Consulte as [pendências priorizadas](PENDENCIAS-REGRAS.md) antes de promover uma versão. Esta auditoria não certifica o catálogo completo, suplementos, macros externas ou comportamento em rede.
+Consulte as [pendências priorizadas](PENDENCIAS-REGRAS.md) para os próximos testes em mesa. Esta auditoria não certifica o catálogo completo, suplementos, macros externas ou comportamento em rede.
