@@ -512,7 +512,11 @@ body.osc-hide-foundry #hotbar, body.osc-hide-foundry #players, body.osc-hide-fou
 #osc-stage .osc-card.is-armed { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 /* faixa da habilidade usada */
-.osc-ci-skill .osc-ci-strip { top: 44px; }
+.osc-ci-skill .osc-ci-strip { top: 50%; translate: 0 -50%; }
+.osc-ci-skill .osc-ci-strip-in { max-width: 1180px; margin: auto; }
+.osc-ci-skill :is(.osc-ci-sname,.osc-ci-who) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osc-ci-skill .osc-ci-who { max-width: 26%; }
+.osc-ci-skill :is(.osc-ci-icon,.osc-ci-kick) { flex: none; }
 .osc-ci-skill .osc-ci-strip-in { gap: 22px; padding: 10px 0 14px; }
 .osc-ci-skill .osc-ci-sname { font-size: 54px; }
 .osc-ci-icon { width: 72px; height: 72px; object-fit: contain; border: 3px solid var(--ink); background: var(--panel); box-shadow: -4px 4px 0 var(--accent); }
@@ -1754,7 +1758,7 @@ body.osc-stream-user .osc-stream-exit { display: none !important; }
 #osc-root .osc-il-say b { font-family: var(--f-title); font-size: 30px; color: var(--gold); }
 #osc-root .osc-il-say p { font-size: 22px; margin: 6px 0; }
 
-#osc-stage .osc-trow.is-ally { grid-template-columns: 18px 1fr auto; }
+#osc-stage .osc-trow:not(:has(img)) { grid-template-columns: 18px minmax(0,1fr) auto; }
 .osc-target-options summary { cursor: pointer; padding: 5px 8px; font: 16px var(--f-px); text-transform: uppercase; color: var(--muted); }
 .osc-target-options summary:is(:hover,:focus-visible) { color: var(--ink); background: #ffffff12; }
 

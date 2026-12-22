@@ -32,7 +32,71 @@ async function finishBattle(combat) {
   }
 }
 
+const titleOf = {win:'Oponentes fora de combate',lose:'Grupo fora de combate',end:'Os dois lados caíram'};
+const reviewKey = 'battleResolution';
+const current = combat => combat && activeCombat()===combat && setting('enabled')!==false;
+function removeReview(){
+  globalThis.document?.getElementById('osc-resolution')?.remove();
+}
+
+// Todos veem a faixa na cena. Ações e nomes de combatentes ocultos ficam com o mestre.
+export function renderReview(){
+  const combat=activeCombat();
+  const review=combat?.getFlag?.(MODULE_ID,reviewKey);
+  if(!current(combat)||!review?.pending||review.outcome!==outcomeOf(combat))return removeReview();
+  const stage=globalThis.document?.getElementById('osc-stage');
+  if(!stage)return;
+  const gm=isActiveGM();
+  const title=titleOf[review.outcome];
+  const names=members(combat).filter(c=>down(c)&&(!c.hidden||gm)).map(c=>esc(c.name??c.actor.name)).join(' · ');
+  const html=`<small>RESOLUÇÃO PENDENTE</small><strong>${title}</strong>
+    ${names?`<div class="osc-fallen">${names}</div>`:''}
+    <p>Resolva os efeitos de 0 PV, rendição ou sacrifício. Confira fuga, Ultima, objetivos e novas fases.</p>
+    ${gm?'<div class="osc-resolution-actions"><button type="button" data-decision="keep">Continuar na cena</button><button type="button" data-decision="end">Concluir combate</button></div>':'<small>AGUARDANDO O MESTRE</small>'}`;
+  let el=stage.querySelector('#osc-resolution');
+  if(el?.dataset.combat!==combat.id){
+    removeReview();
+    el=document.createElement('section');
+    el.id='osc-resolution';
+    el.dataset.combat=combat.id;
+    el.setAttribute('aria-live','polite');
+    stage.append(el);
+  }
+  if(el._view===html)return;
+  el._view=html;
+  el.innerHTML=html;
+  el.onclick=async ev=>{
+    const decision=ev.target.closest('[data-decision]')?.dataset.decision;
+    if(!decision||!gm)return;
+    await resolveReview(combat,review.outcome,decision);
+  };
+}
+
+export async function resolveReview(combat,outcome,decision){
+  const run=runs.get(combat.id);
+  const valid=()=>{
+    const r=combat.getFlag(MODULE_ID,reviewKey);
+    return current(combat)&&isActiveGM()&&r?.pending&&r.outcome===outcome&&outcomeOf(combat)===outcome;
+  };
+  if(!run||run.busy||!valid()||!['keep','end'].includes(decision))return;
+  run.busy=true;
+  try{
+    if(decision==='keep'){
+      await combat.setFlag(MODULE_ID,reviewKey,{outcome,pending:false});
+      renderReview();
+      return;
+    }
+    for(const change of [...run.pending])settle(combat,run,change);
+    await run.writes;
+    if(valid())await finishBattle(combat);
+  }catch(err){
+    console.error('OtherSide | Resolução pendente',err);
+    ui.notifications.error('O combate continua aberto. Confira o rastreador.');
+  }finally{run.busy=false;}
+}
+
 function observe() {
+  renderReview();
   const combat = activeCombat();
   if (!combat || !isActiveGM() || setting('enabled') === false) return;
   let run = runs.get(combat.id);
@@ -56,35 +120,28 @@ function observe() {
     change.timer = setTimeout(() => settle(combat,run,change),1500);
   }
   const outcome=outcomeOf(combat);
-  if(!outcome){
+  const review=combat.getFlag(MODULE_ID,reviewKey);
+  if(run.outcome!==outcome){
     clearTimeout(run.end);
     run.end=null;
-    run.reviewed=null;
-  }else if(!run.end && !run.prompt && run.reviewed!==outcome){
-    run.end=setTimeout(async()=>{
-      run.end=null;
-      const valid=()=>activeCombat()===combat && isActiveGM() && setting('enabled')!==false && outcomeOf(combat)===outcome;
-      if(!valid())return;
-      run.prompt=true;
-      run.reviewed=outcome;
-      try{
-        const fallen=members(combat).filter(down).map(c=>esc(c.name??c.actor.name)).join(', ');
-        const title={win:'Oponentes fora de combate',lose:'Grupo fora de combate',end:'Os dois lados caíram'}[outcome];
-        const choice=await foundry.applications.api.DialogV2.wait({
-          window:{title:'OtherSide · Resolução pendente'},rejectClose:false,
-          content:`<h3>${title}</h3><p>${fallen}</p><p>Resolva efeitos de 0 PV, rendição ou sacrifício com os jogadores. Confira fuga, Ultima, objetivos e novas fases antes de encerrar.</p><p>Continuar mantém o rastreador aberto. O mestre pode encerrá-lo manualmente.</p>`,
-          buttons:[{action:'keep',label:'Continuar na cena',default:true},{action:'end',label:'Concluir combate',callback:()=>true}]
-        });
-        if(choice!==true || !valid())return;
-        for(const change of [...run.pending])settle(combat,run,change);
-        await run.writes;
-        if(valid())await finishBattle(combat);
-      }catch(err){
-        console.error('OtherSide | Resolução pendente',err);
-        ui.notifications.error('O combate continua aberto. Confira o rastreador.');
-      }finally{run.prompt=false;}
-    },600);
+    run.outcome=outcome;
   }
+  if(run.end||run.writing||(!outcome&&!review?.outcome)||review?.outcome===outcome)return;
+  run.end=setTimeout(async()=>{
+    run.end=null;
+    if(!current(combat)||!isActiveGM()||outcomeOf(combat)!==outcome)return;
+    run.writing=true;
+    try{
+      await combat.setFlag(MODULE_ID,reviewKey,{outcome,pending:!!outcome});
+      renderReview();
+    }catch(err){
+      console.error('OtherSide | Aviso de resolução',err);
+      ui.notifications.error('Falha ao mostrar o desfecho. O combate continua aberto.');
+    }finally{
+      run.writing=false;
+      if(current(combat)&&outcomeOf(combat)!==outcome)observe();
+    }
+  },outcome?600:0);
 }
 
 function settle(combat,run,change,source) {
@@ -109,7 +166,9 @@ function settle(combat,run,change,source) {
 }
 
 export function initBattleStats() {
-  for (const event of ['canvasReady','updateCombat','createCombatant','updateCombatant','updateActor','updateToken','updateActorDelta']) Hooks.on(event,observe);
+  Hooks.on('canvasTearDown',removeReview);
+  Hooks.on('deleteCombat',c=>{if(globalThis.document?.getElementById('osc-resolution')?.dataset.combat===c.id)removeReview();});
+  for (const event of ['canvasReady','updateUser','updateCombat','createCombatant','deleteCombatant','updateCombatant','updateActor','updateToken','updateActorDelta']) Hooks.on(event,observe);
   Hooks.on('projectfu.events.resource',({resource,source,amount,renderData}) => {
     if (resource !== 'hp' || !source?.actor || !renderData || !activeCombat()) return;
     renderData.flags ??= {};

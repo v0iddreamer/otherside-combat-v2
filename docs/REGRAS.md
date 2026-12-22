@@ -1,4 +1,4 @@
-# Auditoria de regras · OtherSide 0.9.0
+# Auditoria de regras · OtherSide 0.9.1
 
 Esta revisão cobre decisões de jogo tomadas pelo módulo. As páginas são as impressas na edição em português. A mesa pode conferir cada comportamento usando a referência indicada. A revisão não certifica o código de terceiros, compêndios, macros, fichas modificadas ou todas as combinações de habilidades.
 

@@ -13,14 +13,14 @@ const kinds = {
   demon: /\b(demon|diabo|infernal)/,
   elemental: /\b(elemental|espirito de)/,
   construct: /\b(golem|construto|automato|maquina|robo\b|armadura animada)/,
-  beast: /\b(fera|lob[oa]|urs[oa]|tigre|pantera|raposa|aguia|tubarao|javali|serpente)/,
-  monster: /\b(monstro|dragao|hidra|quimera|abominacao)/,
+  beast: /\b(fera|lob[oa]|urs[oa]|tigre|pantera|raposa|aguia|tubarao|javali|serpente|rat[oa]s?\b|ratazan|roedor|camundong|morceg|aranha|escorpiao|cobra|corvo|crocodilo|lagarto|hiena|leao|felin|inseto)/,
+  monster: /\b(monstro|dragao|hidra|quimera|abominacao|grifo|griffon|gosma|gelatina|slime|limo\b|visgo|ameba|mimico|deformidade)/,
   humanoid:
     /\b(alquimist|boticari|artific[e]|engenheir|human[oa]|sacerdot|cavaleir|soldado|bandido|goblin|elf[oa]|pirata|guerreir|feiticeir|brux|arqueir|mag[oa]\b)/,
 };
 const jobs = {
   support: /\b(suporte|cura\b|curandeir|sacerdot|curar|cura os|medic[oa])/,
-  saboteur: /\b(sabot|envenena|imita|atrai|engan|ilusion|atrapalh|confund)/,
+  saboteur: /\b(sabot|envenena|enfeitic|imita|atrai|engan|ilusion|atrapalh|confund)/,
   mage: /\b(mag[oa]\b|brux|feiticeir|conjurador|necromante|lanca feiticos)/,
   sentinel: /\b(sentinela|guardia|guarda\b|protege|proteger|defensor|tanque|cavaleir|escudo)/,
   hunter: /\b(cacador|assassin|arqueir|emboscada|persegue|rastread|predador|atirador|lob[ao])/,
@@ -28,9 +28,9 @@ const jobs = {
 };
 const element = {
   ice: /\b(gelo|gelad|geada|frio|congel|neve|invern|glacial|nevasca)/,
-  fire: /\b(fogo|chama|incendi|lava|vulcan)/,
+  fire: /\b(fogo|chama|incendi|lava|vulcan|labareda|ardente|brasas?\b|pirom|flamejant)/,
   bolt: /\b(raio|eletric|trovao|relampago)/,
-  poison: /\b(venen|envenena|toxic)/,
+  poison: /\b(venen|envenena|toxic|peconh|toxina|peste)/,
   dark: /\b(trevas|sombra|escuridao)/,
   light: /\b(luz|sagrad|solar)/,
   air: /\b(ar\b|vento|furacao)/,
@@ -100,22 +100,40 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const knight = /\bcavaleir[oa]\b/.test(s);
   const leader = /\b(?:chefe|lider|alfa|matriarca|patriarca)\b/.test(s) && /\b(?:matilha|alcateia|bando|lob[oa])\b/.test(s);
   const wolf = /\blob[oa]\b/.test(s);
+  const rat = /\b(rat[oa]s?|ratazanas?|camundongos?|roedores?)\b/.test(s);
+  const slime = /\b(gosma|slime|gelatin|visgo|ameba|limo\b)/.test(s);
+  const corrodes = /\b(derrete|corroi|dissolve|destroi|devora)\w* (?:os? |as? )?(equipament|armadur|escud|arma|metal)/.test(s);
+  const stealth = /\b(furtiv|sorrateir|espreita|embosca|silencios)/.test(s);
+  const venom = element.poison.test(elements);
   const explicit = match(s, { champion: /\b(campeao|campea\b|chefe|boss)\b/, elite: /\belite\b/, soldier: /\bsoldado\b/ });
   const job =
       match(s.replace(/\blob[oa]\b/g, ''), jobs) ??
-      (alchemy ? 'saboteur' : leader ? 'sentinel' : wolf ? 'hunter' : undefined),
-    kind = match(s, kinds);
+      (alchemy || (rat && venom) || (slime && (corrodes || venom)) ? 'saboteur'
+        : leader ? 'sentinel' : wolf || stealth ? 'hunter' : undefined),
+    // Soldado também é uma patente. Não transformar um rato soldado em humanoide.
+    kind = match(s.replace(/\bsoldado\b/g,''), kinds) ?? (explicit === 'soldier' ? 'humanoid' : undefined);
   const dmg =
     match(elements.match(/(?:ataques?|dano|golpes?) (?:de |com )?(\w+)/)?.[1] ?? '', element) ??
     match(elements, element) ??
-    (alchemy ? 'poison' : undefined);
+    (alchemy || corrodes ? 'poison' : undefined);
   if (!job && !kind && !dmg && !explicit) throw Error('Não reconheci o perfil. Tente incluir espécie, função ou elemento.');
-  if (!kind && !job && !explicit) throw Error('Reconheci apenas o elemento. Informe também uma espécie ou função.');
+  // Quando a função ficou aberta, percorra perfis compatíveis com a mesma ideia.
+  // O rascunho anterior é a memória da variação, sem dados enviados ou estado global.
+  const soldier = explicit === 'soldier' && kind === 'humanoid' && !job;
+  const pureElement = !kind && !job && dmg && dmg !== 'physical' && !explicit;
+  const candidates = soldier ? ['sentinel','hunter','brute','mage']
+    : pureElement ? (magic[dmg] ? ['mage','sentinel','brute','hunter'] : ['saboteur','hunter','brute'])
+    : rat ? ['hunter','saboteur','sentinel']
+    : kind === 'beast' ? ['hunter','brute','saboteur']
+    : ['brute','sentinel','hunter','saboteur'];
+  const previous = seed.name ? candidates.indexOf(seed.role) : -1;
+  const inferred = candidates[(previous+1)%candidates.length];
+  const inferredSpecies = pureElement ? 'elemental' : kind ?? 'monster';
   const d = {
     ...defaults,
     ...cleanContext(seed),
-    role: job ?? 'brute',
-    species: kind ?? 'monster',
+    role: job ?? inferred,
+    species: inferredSpecies,
     rank: explicit ?? (leader ? 'elite' : 'soldier'),
     damage: dmg ?? 'physical',
   };
@@ -130,8 +148,18 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
         'Escolha fixada prevaleceu sobre a descrição · ' +
           { role: roles[d.role], rank: ranks[d.rank], species: species[d.species] }[k],
       );
+  if(!job && !locks.has('role'))notices.push('Função sugerida · '+roles[d.role]+'. Gere de novo para experimentar outra função.');
+  if(corrodes)notices.push('Corrosão de equipamento é narrativa. A ficha não apaga itens nem reduz DEF automaticamente.');
+  if(job && stealth && d.role!=='hunter')notices.push('Furtividade entrou nos traços. Emboscada exige a função Caçador.');
   if (leader)
     notices.push('Liderança da matilha · sugestão editável. Confira a patente e a equivalência se houver acompanhantes.');
+  const repeat = seed.name && d.role === seed.role && d.species === seed.species && d.damage === seed.damage;
+  // Varie as afinidades secundárias sem mexer na quantidade nem nos custos do livro.
+  if (repeat) {
+    const free=seed.priority.filter(key=>key!==dmg && key!=='physical');
+    free.push(free.shift());
+    d.priority=[...new Set([...free,...d.priority])];
+  }
   if (dmg && dmg !== 'physical') {
     const counter = {
       fire: 'ice',
@@ -143,9 +171,14 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
       dark: 'light',
       poison: 'fire',
     }[dmg];
-    const affinity = ['elemental', 'monster', 'demon'].includes(d.species)
-      ? [dmg, counter]
-      : [counter, ...d.priority.filter((k) => k !== dmg), dmg];
+    const rest=d.priority.filter(k=>k!==counter && k!==dmg);
+    let affinity=[counter,...rest,dmg];
+    if (['elemental','monster','demon'].includes(d.species)) affinity=[dmg,rest[0],counter];
+    if (d.species==='elemental') affinity=[dmg,counter];
+    if (d.species==='humanoid') {
+      const weakness=dmg==='dark'?'light':'dark';
+      affinity=[weakness,dmg,rest.find(k=>k!==weakness),counter];
+    }
     d.priority = [...new Set([...affinity, ...d.priority])];
   }
   const party = s.match(/\b(?:jogadores|grupo|herois|pjs) (?:de |no )?(?:nivel|nv\.?) *(\d+)/);
@@ -192,13 +225,19 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
               : 'life';
     notices.push('Habilidade de chefe sugerida · ' + bosses[d.boss][0] + '.');
   }
-  d.ranged = alchemy || /\b(arqueir|flecha|distancia|disparo|rifle|atirador)/.test(s);
+  d.strongDamage = d.damage;
+  d.ranged = alchemy || (soldier && ['hunter','mage'].includes(d.role)) || (pureElement && d.role==='mage') || /\b(arqueir|flecha|distancia|disparo|rifle|atirador)/.test(s);
   const noun =
     match(s, {
+      Morcego: /\bmorcego/,
+      Aranha: /\baranha/,
+      Escorpião: /\bescorpiao/,
+      Corvo: /\bcorvo/,
+      Grifo: /\b(grifo|griffon)/,
+      Serpente: /\b(serpente|cobra)/,
       Urso: /\burso\b/,
       Tigre: /\btigre\b/,
       Pantera: /\bpantera\b/,
-      Serpente: /\bserpente\b/,
       Raposa: /\braposa\b/,
       Javali: /\bjavali\b/,
       Tubarão: /\btubarao\b/,
@@ -306,8 +345,13 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     if (/magia/.test(s) && d.role === 'sentinel')
       notices.push('A Sentinela usa ataques elementais. Para conjurar, escolha Mago.');
   }
-  if (d.species === 'beast' && !wolf && !d.ranged) {
+  if ((d.species === 'beast' || noun === 'Grifo') && !wolf && !d.ranged) {
     const strikes = {
+      Morcego: ['Mordida', 'Rasante'],
+      Aranha: ['Quelíceras', 'Casulo'],
+      Escorpião: ['Ferrão', 'Pinça Esmagadora'],
+      Corvo: ['Bicada', 'Revoada'],
+      Grifo: ['Garras', 'Mergulho Mortal'],
       Urso: ['Garrada', 'Esmagamento'],
       Javali: ['Presas', 'Atropelo'],
       Águia: ['Bicada', 'Mergulho'],
@@ -321,8 +365,45 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     d.strong = leader ? 'Investida Alfa' : 'Salto Predatório';
     d.traits = leader ? 'dominante, protetor, territorial, vigilante' : 'ágil, instintivo, gregário, furtivo';
   }
-  if (d.role === 'saboteur' && (alchemy || /envenena/.test(s)) && d.damage === 'poison') d.onHit = 'poisoned';
-  const wantsStrong = (wolf && leader) || alchemy || /\b(ataque forte|dois ataques|2 ataques|golpe forte)\b/.test(s);
+  if (soldier) {
+    const kit = {
+      sentinel:['Guarda da Ponte','Ponta de Lança','Choque de Escudo'],
+      hunter:['Batedor da Fronteira','Flecha de Caça','Chuva de Flechas'],
+      brute:['Quebra-Linhas','Golpe de Maça','Martelo de Cerco'],
+      mage:['Conjurador de Campo','Dardo Rúnico','Explosão Arcana'],
+      support:['Médico de Campanha','Bastão de Guerra','Última Defesa'],
+      saboteur:['Infiltrador da Guarda','Faca Oculta','Corte Profundo']
+    }[d.role];
+    d.name=quoted??(dmg ? kit[0].split(' da ')[0]+' '+title : kit[0]);
+    [d.attack,d.strong]=kit.slice(1);
+    d.strongRanged=d.ranged;
+  }
+  if (pureElement) {
+    const form={mage:'Espírito',sentinel:'Guardião',hunter:'Espírito Errante',brute:'Colosso',saboteur:'Espectro',support:'Arauto'}[d.role];
+    d.name=quoted??form+' '+title;
+    if(d.role==='mage')d.attack='Pulso '+title;
+  }
+  if (rat) {
+    const ratName = /ratazana/.test(s)?'Ratazana':/camundongo/.test(s)?'Camundongo':'Rato';
+    d.name=quoted??ratName+' '+choose(venom?['da Peste','do Esgoto Tóxico','de Presas Verdes']:['das Galerias','do Celeiro','de Porão'],
+      seed.name?.slice(ratName.length+1));
+    d.attack=choose(venom?['Mordida Venenosa','Presa Séptica','Dente de Peste']:['Mordida','Roer','Bote'],seed.attack);
+    d.strong='Enxame Faminto';
+    d.traits='furtivo, gregário, oportunista, voraz';
+    if(venom)d.routine='Morda um alvo ainda sem veneno e procure abrigo.';
+  }
+  if (slime) {
+    const cold=d.damage==='ice';
+    d.name=quoted??choose(cold?['Gosma da Geada','Limo do Degelo','Geleia de Permafrost']:['Gosma das Galerias','Limo Faminto','Visgo Errante'],seed.name);
+    d.attack=choose(cold?['Laço de Gelo','Toque Glacial','Geada Pegajosa']:['Pseudópode','Bolha Cáustica','Abraço Viscoso'],seed.attack);
+    d.strong=corrodes?'Banho Corrosivo':'Engolfar';
+    if(corrodes)d.strongDamage='poison';
+    d.traits=[stealth?'furtivo':'viscoso',/devor|famint/.test(s)?'devorador':'voraz',cold?'gélido':'gelatinoso',corrodes?'corrosivo':'moldável'].join(', ');
+    if(corrodes)d.manual='Dissolve equipamentos na ficção. Combine o efeito com a mesa.';
+  }
+  if (d.role === 'saboteur' && d.damage==='poison') d.onHit='poisoned';
+  if (['saboteur','sentinel'].includes(d.role) && d.damage==='ice') d.onHit='slow';
+  const wantsStrong = (wolf && leader) || alchemy || (slime && corrodes) || (soldier && d.role==='hunter') || /\b(ataque forte|dois ataques|2 ataques|golpe forte)\b/.test(s);
   const caster = ['mage', 'support'].includes(d.role),
     strong = ['brute', 'sentinel'].includes(d.role);
   if (caster) d.spell = d.role === 'support' ? 'Curar' : (magic[d.damage] ?? 'Glacies');
@@ -338,10 +419,16 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   }
   if (/\b(multi|varios alvos|area)\b/.test(s) && d.role !== 'brute') wanted.push('multi');
   if (/\bresistent/.test(s) && !['brute', 'sentinel', 'support'].includes(d.role)) wanted.push('resist');
-  if (/\bemboscada/.test(s)) wanted.push('ambush');
+  if ((stealth && d.role==='hunter') || /\bemboscada/.test(s)) wanted.push('ambush');
   const pool = options[d.role].filter(
     (k) => !['huntStrong', 'disruptStrong'].includes(k) && !(wolf && k === 'magic' && !/magia|magico|magica/.test(s)),
   );
+  // Priorize outro poder livre ao refazer a proposta com a função fixa.
+  if(repeat && seed.skills?.length){
+    if (rat && d.role==='saboteur' && !wantsStrong)pool.push('disruptStrong');
+    const last=pool.indexOf(seed.skills.at(-1));
+    if(last>=0)pool.push(...pool.splice(0,last+1));
+  }
   for (const k of new Set([...wanted, ...pool])) {
     const trial = { ...d, skills: [...d.skills, k] };
     if (!forge(trial).errors.length) d.skills.push(k);
@@ -349,10 +436,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   }
   if (/\b(imita|atrai|transform|regenera|invisiv|ressuscita)/.test(s))
     notices.push('Confira os efeitos narrativos. Nenhum efeito especial é criado a partir de texto livre.');
-  if (!job || !kind)
-    notices.push(
-      'Sugestão para dados ausentes · ' + [!job && roles[d.role], !kind && species[d.species]].filter(Boolean).join(' • '),
-    );
+  if (!kind&&!locks.has('species')) notices.push('Espécie sugerida · '+species[d.species]+'.');
   if (d.skills.includes('huntStrong')) {
     d.sequence = '';
     d.routine =
@@ -370,7 +454,8 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     kind && species[kind],
     job && roles[job],
     explicit && ranks[explicit],
-    dmg && titles[dmg],
+    rat && 'Roedor', slime && 'Gosma', stealth && 'Furtividade', corrodes && 'Corrosão',
+    dmg && ({fire:'Fogo',ice:'Gelo',poison:'Veneno',bolt:'Raio',light:'Luz',dark:'Trevas',air:'Ar',earth:'Terra',physical:'Físico'})[dmg],
     level && 'NV ' + d.level,
   ].filter(Boolean);
   return { draft: requireValid(d), notices: ['Pistas reconhecidas · ' + read.join(' • '), ...notices] };

@@ -64,7 +64,7 @@ function plain(html, max = 240) {
   if (!html) return '';
   const d = document.createElement('div');
   d.innerHTML = String(html);
-  const t = (d.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const t = (d.textContent ?? '').replace(/@UUID\[[^\]]+\]\{([^}]+)\}/gi, '$1').replace(/\s+/g, ' ').trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
@@ -1161,7 +1161,7 @@ export class Stage {
         if (t.done) cls.push('is-done');
         if (r.hp.value <= 0 || c.isDefeated) cls.push('is-ko');
         if (crisis) cls.push('is-crisis');
-        if (pick && !!pick.gm === !!pick.foesFirst) cls.push('is-pickable');
+        if (pick && !pick.draw) cls.push('is-pickable');
         if (isTarget) cls.push(pick?.draw ? 'is-drawn' : 'is-target');
         if (mine) cls.push('is-mine');
         const pct = (v, m) => (m > 0 ? clamp((v / m) * 100, 0, 100) : 0).toFixed(1);
@@ -1344,6 +1344,7 @@ export class Stage {
     if (!dock) this.#set(e.draw, '');
     if (!p) {
       e.pick.hidden = true;
+      e.pick._picker = null;
       this.#set(e.pick, '');
       return;
     }
@@ -1369,13 +1370,10 @@ export class Stage {
       return;
     }
     const n = p.ids.size;
-    const many = p.max > 1;
-    const title = p.max === 0 ? 'ALVOS' : many ? 'ALVOS' : p.alliesHint ? 'ALVO' : 'ALVO';
+    const title = p.max === 1 ? 'ALVO' : 'ALVOS';
     const count = p.max > 0 ? `${n}/${p.max}` : `${n}`;
-    const compact = !p.gm && !p.foesFirst && !e.cards.hidden && e.cards.querySelector(".osc-card");
-    const hint = p.foesFirst
-      ? `Clique nos inimigos (no mapa ou abaixo) para marcar.${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`
-      : `${compact ? 'Selecione nos cartões de vida.' : 'Selecione os alvos.'}${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`;
+    const hint = `Abra um grupo ou marque no mapa e nos cartões.${p.costTxt ? ` Custo: ${p.costTxt}.` : ''}`;
+    const friendly = x => p.gm ? !x.hero : x.hero;
     const row = (x) => {
       const on = p.ids.has(this.#targetKey(x.a));
       const { hp } = FU.res(x.a);
@@ -1383,22 +1381,25 @@ export class Stage {
       const pct = hp.max > 0 ? clamp((hp.value / hp.max) * 100, 0, 100) : 0;
       const img = x.c.token?.texture?.src && !x.hero ? x.c.token.texture.src : x.a.img;
       const nums = x.hero || game.user.isGM ? `<small>${hp.value}/${hp.max}</small>` : '';
-      return `<button type="button" class="osc-trow${on ? ' is-on' : ''}${x.hero ? ' is-ally' : ''}${ko ? ' is-ko' : ''}" data-act="toggle" data-key="${esc(this.#targetKey(x.a))}">
+      return `<button type="button" class="osc-trow${on ? ' is-on' : ''}${friendly(x) ? ' is-ally' : ''}${ko ? ' is-ko' : ''}" aria-pressed="${on}" data-act="toggle" data-key="${esc(this.#targetKey(x.a))}">
         <span class="osc-trow-mark">${on ? '◉' : '○'}</span>${x.hero ? '' : `<img src="${esc(img)}" alt="">`}
         <span class="osc-trow-name">${esc((x.c.token?.name ?? x.a.name).toUpperCase())}<i style="--p:${pct.toFixed(1)}%"></i></span>${nums}</button>`;
     };
-    const friendly = x => p.gm ? !x.hero : x.hero;
-    const allies = cands.filter(friendly).map(row).join('');
-    const foes = cands.filter(x => !friendly(x)).map(row).join('');
-    const secA = allies ? `<div class="osc-tsec"><div class="osc-tsec-h is-ally">ALIADOS</div>${allies}</div>` : '';
-    const secF = foes ? `<div class="osc-tsec"><div class="osc-tsec-h">INIMIGOS</div>${foes}</div>` : '';
-    const scroll = e.pick.querySelector('.osc-tlist')?.scrollTop ?? 0;
+    const listBefore = e.pick.querySelector('.osc-tlist');
+    const scroll = listBefore?.scrollTop ?? 0;
     const focused = e.pick.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    const chips = p.foesFirst ? secF : secA;
-    const expanded = e.pick.querySelector('.osc-target-options')?.open;
-    const options = compact
-      ? `<details class="osc-target-options"${expanded ? ' open' : ''}><summary>Lista de alvos</summary>${chips}</details>`
-      : chips;
+    const section = (ally) => {
+      const group = ally ? 'ally' : 'foe';
+      const entries = cands.filter(x => friendly(x) === ally);
+      const selected = entries.filter(x => p.ids.has(this.#targetKey(x.a))).length;
+      const expanded = p === e.pick._picker && listBefore?.querySelector(`[data-group="${group}"]`)?.open;
+      return `<details class="osc-target-options" data-group="${group}"${expanded ? ' open' : ''}>
+        <summary><span class="osc-tsec-h${ally ? ' is-ally' : ''}">${ally ? 'ALIADOS' : 'INIMIGOS'}</span>
+          <span class="osc-target-count">${selected} / ${entries.length}</span></summary>
+        <div class="osc-tsec">${entries.map(row).join('') || 'Sem participantes'}</div></details>`;
+    };
+    const options = section(!p.foesFirst) + section(!!p.foesFirst);
+    e.pick._picker = p;
     const ok = p.max === 0 || n > 0 ? '' : ' disabled';
     e.pick.hidden = false;
     this.#set(
@@ -1407,6 +1408,7 @@ export class Stage {
         <div class="osc-pick-title">${esc(p.label.toUpperCase())} · ${title} <span class="${p.foesFirst ? 'osc-pink' : 'osc-cyan'}">${count}</span></div>
         <div class="osc-pick-note">${esc(hint)}</div>
         <div class="osc-tlist">${options}</div>
+        ${p.gm ? '<button type="button" class="osc-btn osc-roll-target" data-act="draw">SORTEAR ENTRE HERÓIS</button>' : ''}
         <div class="osc-pick-btns">
           <button type="button" class="osc-btn is-primary${p.foesFirst ? '' : ' is-ally'}" data-act="confirm"${ok}>${n || p.max ? 'CONFIRMAR' : 'SEM ALVO'}</button>
           <button type="button" class="osc-btn" data-act="clear">LIMPAR</button>
@@ -1499,7 +1501,7 @@ export class Stage {
       const label = !tags ? '' : on ? `<span class="osc-wlabel is-on">ALVO · ${esc(name)}</span>` : `<span class="osc-wlabel">${esc(name)}${rank ? ` · ${esc(rank)}` : ''}</span>`;
       const size = Math.max(r.w, r.h);
       const turn = c.id === active?.id && setting('glowTurn') !== false;
-      const pickable=p && !p.draw && !!p.gm !== !!p.foesFirst;
+      const pickable=p && !p.draw;
       out.push(`<div class="osc-wtok${ko ? ' is-ko' : ''}${on ? ' is-on' : ''}${turn ? ' is-turn' : ''}${pickable ? ' is-pickable' : ''}" data-tok="${esc(key)}" style="left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;--sz:${size.toFixed(1)}px"
         ${pickable ? `data-act="toggle" data-key="${esc(key)}"` : ''}>
         ${ko ? '<span class="osc-ko-label">✕ DERROTADO</span>' : ''}
@@ -2074,6 +2076,8 @@ export class Stage {
           return this.refresh();
         case 'confirm':
           return this.#confirm(combat);
+        case 'draw':
+          return this.#draw(combat, false);
         case 'redraw':
           return this.#draw(combat, true);
         case 'manual':
@@ -2254,8 +2258,7 @@ export class Stage {
       foesFirst: x.offensive || x.target.rule === 'weapon',
       costTxt: x.cost, draw: null,
     };
-    // mestre atacando: sorteia o alvo entre os heróis
-    if (gm && x.offensive) return this.#draw(combat, false);
+    // A intenção só ordena os grupos. A seleção manual sempre oferece ambos.
     this.openCat = gm ? this.openCat : null;
     this.refresh();
   }
@@ -2265,8 +2268,6 @@ export class Stage {
     if (!p || p.draw) return;
     const target=this.#candidates(FU.activeCombat()).find(x=>this.#targetKey(x.a)===key);
     if (!target) return;
-    const friendly=p.gm ? !target.hero : target.hero;
-    if (friendly === !!p.foesFirst) return;
     if (p.ids.has(key)) p.ids.delete(key);
     else {
       if (p.max === 1) p.ids.clear();
@@ -2302,6 +2303,12 @@ export class Stage {
     if (!who) return (this.picking = null);
     const cands = this.#candidates(combat);
     const actors = cands.filter((x) => p.ids.has(this.#targetKey(x.a))).map((x) => x.a);
+    if (actors.length !== p.ids.size || (p.max && !actors.length)) {
+      p.ids = new Set(actors.map(a=>this.#targetKey(a)));
+      p.draw = null;
+      ui.notifications.warn('A lista de alvos mudou. Confira a seleção.');
+      return this.refresh();
+    }
     this.picking = null;
     this.refresh();
     await this.#run(combat, who, p.entry, actors);
@@ -2338,6 +2345,7 @@ export class Stage {
     if (!p) return;
     const who = combat.combatants.get(p.combatantId);
     const heroes = FU.partyOf(combat).filter((c) => FU.res(c.actor).hp.value > 0 && !c.isDefeated && !(p.entry.melee && c.actor.statuses?.has('cover')));
+    if (!heroes.length) return ui.notifications.warn('Nenhum herói elegível para o sorteio. Escolha os alvos manualmente.');
     const max = Math.max(1, p.max || 1);
     const prov = FU.provoker(who?.actor);
     const forced = prov && prov!==true && heroes.find(c=>c.actor.id===prov.id);

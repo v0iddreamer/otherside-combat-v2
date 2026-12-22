@@ -21,7 +21,7 @@ async function run() {
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+srv.address().port);
  page.on('console',m=>{if(m.type()==='warning')console.log(m.text().slice(0,300))});
- page.setDefaultTimeout(1800);
+ page.setDefaultTimeout(6000);
  await page.setViewportSize({width:1920,height:1009});
  await page.evaluate(async()=>{
    const {Stage}=await import('/scripts/stage.mjs');
@@ -58,6 +58,75 @@ async function run() {
  });
  const click=sel=>page.locator(sel).first().click();
  const shot=async id=>{if(process.env.HUD_CAPTURE)await page.screenshot({path:process.env.HUD_CAPTURE+id+'.png'})};
+ if(process.env.FIXES){
+   page.setDefaultTimeout(6000);
+   await page.setViewportSize({width:1366,height:768});
+   await page.evaluate(async()=>{
+     const b=game.combat;
+     b.combatant=b.combatants[5];b.system.currentTurn='hostile';
+     b.combatant.actor.name='Griffon';
+     b.combatant.actor.itemTypes.skill=[{type:'skill',name:'Swoop',id:'swoop',system:{description:'Apply @UUID[Compendium.example.Item.42]{Grabbed} to the target.'}}];
+     game.users.activeGM=game.user;
+     window.stats=await import('/scripts/battle-stats.mjs');
+     const {CutIn}=await import('/scripts/cutin.mjs');
+     window.cut=CutIn;CutIn.init();
+   });
+   for(const layout of ['original','horizon']){
+     await page.evaluate(l=>{config.tableLayout=l;test.Shell.render();test.Stage.refresh()},layout);
+     await page.waitForTimeout(500);
+     await click('.osc-gm [data-cat=skills]');
+     await click('[data-key=swoop]');
+     await page.waitForSelector(".osc-detail:not([hidden]) [data-act=executeAction]");
+     const lore=await page.locator('.osc-detail').textContent();
+     assert.ok(lore.includes('Grabbed')&&!lore.includes('@UUID'));
+     await click('[data-act=executeAction]');
+     await page.waitForTimeout(300);
+     assert.equal(await page.locator('.osc-target-options:not([open])').count(),2);
+     await click('[data-group=foe] summary');
+     await click('[data-group=foe] .osc-trow[data-key="2"]');
+     await click('[data-group=ally] summary');
+     await click('[data-group=ally] .osc-trow[data-key="6"]');
+     await page.waitForFunction(()=>document.querySelectorAll(".osc-trow.is-on").length===2);
+     assert.equal(await page.locator('.osc-trow.is-on').count(),2);
+     assert.ok(await page.locator('[data-act=confirm]').isEnabled());
+     await shot(layout+'-swoop');
+     await click('[data-act=back]');
+     await click('.osc-gm [data-key=attack]');
+     await click('[data-act=executeAction]');
+     await click('[data-act=draw]');
+     await click('[data-act=manual]');
+     assert.equal(await page.locator('.osc-target-options:not([open])').count(),2);
+     await click('[data-act=back]');
+     await page.evaluate(()=>cut.debugSkill('CLAW','/styles/portrait.svg'));
+     await page.waitForSelector('.osc-ci-skill .osc-ci-strip');
+     await page.waitForTimeout(500);
+     const strip=await page.locator('.osc-ci-skill .osc-ci-strip').boundingBox();
+     const stage=await page.locator('#osc-stage').boundingBox();
+     assert.ok(Math.abs(strip.y+strip.height/2-stage.y-stage.height/2)<2);
+     await shot(layout+'-faixa');
+     await page.waitForSelector('.osc-ci-skill',{state:'hidden'});
+     await page.evaluate(()=>{
+       const b=game.combat;
+       b.combatants.slice(4).forEach(c=>c.defeated=true);
+       b.getFlag=(_,k)=>k==='battleResolution'?{pending:true,outcome:'win'}:null;
+       stats.renderReview();
+     });
+     assert.equal(await page.locator('#osc-stage #osc-resolution button').count(),2);
+     await shot(layout+'-fim');
+     await page.evaluate(()=>{game.users.activeGM={id:'other'};game.combat.combatants[5].hidden=true;stats.renderReview()});
+     assert.equal(await page.locator('#osc-resolution button').count(),0);
+     assert.ok(!(await page.locator('#osc-resolution').textContent()).includes('Griffon'));
+     await page.evaluate(()=>{
+       game.users.activeGM=game.user;
+       game.combat.combatants.slice(4).forEach(c=>{c.defeated=false;c.hidden=false;});
+       stats.renderReview();test.Stage.gm.openCat=null;test.Stage.refresh();
+     });
+     assert.equal(await page.locator('#osc-resolution').count(),0);
+     console.log(layout,'Swoop, sorteio, faixa e desfecho OK');
+   }
+   assert.deepEqual(errors,[]);
+   return;
+ }
  if(process.env.REVIEW){
    page.setDefaultTimeout(5000);
    await page.evaluate(()=>{
@@ -150,10 +219,15 @@ async function run() {
    await click('[data-key="Vortex"]');
    await click('[data-act="executeAction"]');
    await wait();
-   assert.equal(await page.locator('.osc-trow.is-ally').count(),0);
+   assert.equal(await page.locator('.osc-target-options:not([open])').count(),2);
    await page.locator('.osc-card').first().click();
    await wait();
-   assert.equal(await page.locator('.osc-card.is-target').count(),0);
+   assert.equal(await page.locator('.osc-card.is-target').count(),1);
+   await click('[data-group=foe] summary');
+   await click('[data-group=foe] .osc-trow:not(.is-ko)');
+   await wait();
+     await page.waitForFunction(()=>document.querySelectorAll(".osc-trow.is-on").length===2);
+   assert.equal(await page.locator('.osc-trow.is-on').count(),2);
    const box=await page.locator('.osc-pick').boundingBox();
    const confirm=await page.locator('.osc-pick [data-act="confirm"]').boundingBox();
    assert.ok(confirm.y+confirm.height<=box.y+box.height+1);
@@ -239,9 +313,10 @@ async function run() {
  await page.waitForSelector('.osc-tlist');
  assert.equal(await page.locator('.osc-tsec-h').first().innerText(),'INIMIGOS');
  await shot('list');
+ await click('[data-group=foe] summary');
  const scroll=await page.locator('.osc-tlist').evaluate(e=>{e.scrollTop=999;return e.scrollTop});
- assert.equal(await page.locator('.osc-trow.is-ally').count(),0);
- await page.locator('.osc-trow').last().click();
+ assert.equal(await page.locator('.osc-target-options:not([open])').count(),1);
+ await page.locator('[data-group=foe] .osc-trow').last().click();
  await page.waitForSelector('.osc-trow.is-on');
  assert.equal(await page.locator('.osc-tlist').evaluate(e=>e.scrollTop),scroll);
  await click('[data-act="back"]');

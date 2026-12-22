@@ -140,7 +140,7 @@ export function openForge(enc = {}, original = null) {
     undo = null;
   const oracle = () => `<details class="os-oracle" ${opened ? 'open' : ''}>
     <summary>✦ Oráculo · descrever criatura</summary>
-    <small>Uma criatura por vez · Criação rápida. Palavras-chave locais, sem envio de dados. A proposta substitui o rascunho e preserva retrato, tema e lugar.</small>
+    <small>Interpretação local, sem envio de dados. Gere novamente para variar o perfil. Fixe função, espécie ou patente para mantê-las. A proposta preserva retrato, tema e lugar.</small>
     <textarea data-oracle="concept" maxlength="1500" rows="3" aria-label="Conceito" placeholder="Cavaleiro morto-vivo de gelo que protege ruínas. Chefe para quatro heróis de nível 6.">${esc(concept)}</textarea>
     <div class="osf-grid">${button('suggest', 'Gerar proposta')}${button('example', 'Usar exemplo')}</div>
     <details><summary>Usar ChatGPT manualmente</summary>

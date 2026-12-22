@@ -12,7 +12,8 @@ import { attackRate, reduceFx } from './settings.mjs';
 const state = new WeakMap(); // mesh → { bsx, bsy, by, bx, lsx, lsy, ly, lx, phase }
 const shakes = new Map(); // token id → início da tremida
 const lunges = new Map(); // token id → início do avanço
-let ticking = false;
+let ticker = null;
+let guarded = [];
 let tokens = [];
 
 function enabled() {
@@ -23,7 +24,7 @@ function enabled() {
 function collect() {
   const combat = FU.activeCombat();
   if (!combat || !canvas?.ready || combat.scene?.id && combat.scene.id !== canvas.scene?.id) return [];
-  return FU.foesOf(combat).filter(c => !FU.outOfFight(c))
+  return FU.foesOf(combat)
     .map((c) => c.token?.object ?? canvas.tokens?.get?.(c.tokenId))
     .filter((t) => t?.mesh && !t.document?.hidden);
 }
@@ -42,7 +43,8 @@ function restore(t) {
 /** Escala e giro que o documento pede: sinal da escala (espelhar) e rotação. */
 function fixFlip(t, m, s) {
   const doc = t.document;
-  const wantY = Math.sign(doc?.texture?.scaleY ?? 1) || 1;
+  const spawned = !!doc?.flags?.[MODULE_ID]?.spawned;
+  const wantY = spawned ? 1 : Math.sign(doc?.texture?.scaleY ?? 1) || 1;
   const wantX = Math.sign(doc?.texture?.scaleX ?? 1) || 1;
   let fixed = '';
   if (Math.sign(m.scale.y) !== wantY && m.scale.y !== 0) {
@@ -55,11 +57,15 @@ function fixFlip(t, m, s) {
     if (s.bsx !== undefined) s.bsx = Math.abs(s.bsx) * wantX;
     fixed += ' escalaX';
   }
-  const rot = Number(doc?.rotation ?? 0);
+  const rot = spawned || doc?.lockRotation ? 0 : Number(doc?.rotation ?? 0);
   const diff = Math.abs((((m.angle - rot) % 360) + 540) % 360 - 180);
   if (diff > 60) {
     m.angle = rot;
     fixed += ' giro';
+  }
+  // PIXI também pode representar um reflexo por inclinação de meia volta.
+  if (spawned && m.skew) {
+    for (const axis of ['x','y']) if (Math.cos(m.skew[axis]) < 0) m.skew[axis]=0;
   }
   if (fixed && !s.warned) {
     s.warned = true;
@@ -69,6 +75,13 @@ function fixFlip(t, m, s) {
 
 function tick() {
   const now = performance.now();
+  for (const t of guarded) {
+    const m=t.mesh;
+    if(!m||m.destroyed)continue;
+    let s=state.get(m);
+    if(!s)state.set(m,s={phase:Math.random()*Math.PI*2});
+    fixFlip(t,m,s);
+  }
   for (const t of tokens) {
     const m = t.mesh;
     if (!m || m.destroyed) continue;
@@ -77,9 +90,6 @@ function tick() {
       s = { phase: Math.random() * Math.PI * 2 };
       state.set(m, s);
     }
-    // 0.23.1: token de cabeça para baixo depois de levar golpe (animação de outro módulo deixava a escala
-    // vertical negativa ou o giro em ~180°, e a respiração adotava isso como base). Corrige sinal e giro.
-    fixFlip(t, m, s);
     // o Foundry redesenhou o token? o valor atual vira a nova base
     if (s.lsx === undefined || m.scale.x !== s.lsx) s.bsx = m.scale.x;
     if (s.lsy === undefined || m.scale.y !== s.lsy) s.bsy = m.scale.y;
@@ -120,54 +130,43 @@ function tick() {
   }
 }
 
-function start() {
-  if (ticking || !canvas?.app?.ticker) return;
-  canvas.app.ticker.add(tick);
-  ticking = true;
-}
-
 function stop() {
-  if (!ticking) return;
-  canvas?.app?.ticker?.remove(tick);
-  ticking = false;
+  ticker?.remove(tick);
+  ticker=null;
   for (const t of tokens) restore(t);
-  tokens = [];
+  tokens=[];
+  guarded=[];
+  lunges.clear();
+  shakes.clear();
 }
 
-/** Recalcula quem anima (início/fim de combate, troca de cena, tokens criados ou apagados). */
-// com a respiração desligada, a correção de token virado continua rodando sozinha
-let guardTokens = [];
-const guardState = new WeakMap();
-function guardTick() {
-  for (const t of guardTokens) {
-    const m = t.mesh;
-    if (!m || m.destroyed) continue;
-    let s = guardState.get(m);
-    if (!s) guardState.set(m, (s = {}));
-    fixFlip(t, m, s);
-  }
-}
-
+// O último golpe também anima a derrota. Manter a proteção até sair da cena,
+// inclusive sem respiração. Um único callback roda depois das animações PIXI.
 export function updateFoeIdle() {
   try {
     const all = collect();
-    guardTokens = enabled() ? [] : all;
-    if (guardTokens.length) canvas?.app?.ticker?.add?.(guardTick);
-    else canvas?.app?.ticker?.remove?.(guardTick);
-    const next = enabled() ? all : [];
+    const appTicker=canvas?.app?.ticker;
+    if (!all.length || !appTicker) return stop();
+    if (ticker && ticker !== appTicker) stop();
+    const fallen=new Set(FU.foesOf(FU.activeCombat()).filter(c=>c.defeated||FU.outOfFight(c)).map(c=>c.tokenId??c.token?.id));
+    const next = enabled() ? all.filter(t=>!fallen.has(t.document.id)) : [];
     for (const t of tokens) if (!next.includes(t)) restore(t);
-    tokens = next;
-    if (tokens.length) start();
-    else stop();
+    guarded=all;
+    tokens=next;
+    if(!ticker){
+      ticker=appTicker;
+      ticker.add(tick,undefined,-20);
+    }
   } catch (err) {
     console.warn(`${MODULE_ID} | animação dos tokens`, err);
   }
 }
 
 export function initFoeIdle() {
-  const later = () => setTimeout(updateFoeIdle, 50);
-  for (const h of ['canvasReady', 'createCombat', 'deleteCombat', 'createCombatant', 'deleteCombatant', 'updateCombatant', 'updateActor', 'createToken', 'deleteToken', 'updateToken']) Hooks.on(h, later);
-  Hooks.on('canvasTearDown', stop);
+  let timer;
+  const later = () => {clearTimeout(timer);timer=setTimeout(updateFoeIdle, 50);};
+  for (const h of ['canvasReady', 'createCombat', 'deleteCombat', 'createCombatant', 'deleteCombatant', 'updateCombatant', 'updateActor', 'updateActorDelta', 'createToken', 'deleteToken', 'updateToken']) Hooks.on(h, later);
+  Hooks.on('canvasTearDown', () => { clearTimeout(timer); stop(); });
   Hooks.on('updateCombat', (combat, changes) => {
     later();
     if (!('turn' in changes) && !foundry.utils.hasProperty(changes, 'system')) return;

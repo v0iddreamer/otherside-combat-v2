@@ -1,4 +1,4 @@
-# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.0)
+# OtherSide Combat V2 — Cartografia e Horizonte (v0.9.1)
 
 [Manifesto de instalação](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) · [Guia de atualização e testes](docs/ESTABILIZACAO.md) · [Regras e limites](docs/REGRAS.md)
 
@@ -8,6 +8,7 @@ A versão estável da V2 reúne a Forja, a preparação de encontros em arena se
 
 O identificador da V2 é novo: configurações, bandeiras (flags) e dados vinculados ao ID antigo **não são copiados automaticamente**. Para quem usava a prévia da V2, existe uma revisão manual em **Ajustes → Dados da prévia**. Faça backup antes de testar e mantenha apenas a V2 ativa.
 
+- 0.9.1: Proteção da orientação dos tokens até o último golpe, grupos de alvos recolhidos, faixa de ataque centralizada, desfecho na cena e variações mecânicas no Oráculo.
 - 0.9.0: Revisão das HUDs Original e Horizonte, automações de combate da Forja, comandos de chefe e integração da arena, viagens e interlúdios. Faça backup do mundo antes de migrar.
 - 0.8.0 — [Guia de estabilização](docs/ESTABILIZACAO.md). Arena com retorno, confirmação de desfecho, EXP e descanso retomáveis, viagem, Estudo e Forja.
 

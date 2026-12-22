@@ -23,7 +23,7 @@ export async function arrange(c, face=true) {
   if(floor.mode==='off') Object.assign(floor,{mode:'stage',height:40});
   const updates=tokens.map((t,i)=>({
     _id:t.id,...formation(canvas.dimensions.sceneRect,i,tokens.length,size,t,footprint,floor),
-    ...(face ? {'texture.scaleX':-Math.abs(t.texture.scaleX||1)} : {})
+    ...(face ? {rotation:0,lockRotation:true,'texture.scaleY':Math.abs(t.texture.scaleY||1),'texture.scaleX':-Math.abs(t.texture.scaleX||1)} : {})
   }));
   if(updates.length) await scene.updateEmbeddedDocuments('Token',updates,{animate:false});
 }

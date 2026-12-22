@@ -1,4 +1,4 @@
-# Forja de Criaturas · 0.9.0
+# Forja de Criaturas · 0.9.1
 
 Use uma cópia do mundo com Foundry 14 e ProjectFU 5.0.1. Entre as variantes do OtherSide, ative apenas a V2 estável. O mestre abre **Forja** no editor do mapa ou na proposta de encontro, **Forja de Criaturas** durante a preparação da cena ou **Forja de Criaturas · adaptar** no menu de um NPC. O acesso por macro é `game.modules.get("otherside-combat-v2-preview").api.openForge()`.
 

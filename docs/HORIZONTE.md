@@ -33,3 +33,9 @@ A opção **Combate · Preparar antes de iniciar** vem ligada. Ao iniciar o enco
 A preparação move os tokens das criaturas do combate para a esquerda e os espelha, considerando artes que originalmente olham para a esquerda. Clique no nome para inverter uma arte. **Organizar criaturas** ou aplicar um chão na preparação refaz a formação. Ajuste posições individuais depois disso. **Liberar combate** inicia a rodada. **Encerrar espera** mostra a cena sem iniciar a rodada e mantém as alterações nos tokens.
 
 Em **Interface · Duplo clique no cartão**, escolha iniciar o turno ou abrir a ficha. No segundo caso use **Agir** no cartão. Shift + clique abre a ficha nos dois modos.
+
+## Alvos e desfecho nas duas HUDs
+
+Ao escolher alvos, abra **Aliados**, **Inimigos** ou ambos. A classificação acompanha quem age. Cada seção mostra a quantidade selecionada e o total do grupo. Cartões de vida e tokens também permitem marcar. O limite de alvos continua vindo da ficha. Ações pessoais ou sem alvo continuam diretas. Para habilidades de alvo especial, confira o texto antes de confirmar. **Sortear entre heróis** fica disponível para a criatura, com a opção de voltar à escolha manual.
+
+A faixa de ação se centraliza na área de jogo. A resolução pendente aparece na cena para a mesa. Apenas o mestre ativo decide entre continuar ou concluir. Recuperar um participante ou iniciar uma nova fase que altere o desfecho invalida a decisão anterior.

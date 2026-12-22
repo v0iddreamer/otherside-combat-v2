@@ -1,4 +1,4 @@
-# Oráculo da Forja · 0.9.0
+# Oráculo da Forja · 0.9.1
 
 Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descrever criatura**. O mestre pode testar com **Usar exemplo** ou escrever uma descrição curta.
 
@@ -14,6 +14,15 @@ Na preparação do combate, abra **Forja → Nova criatura → Oráculo · descr
 Com função e patente livres, experimente “lobo normal” e depois “lobo chefe de matilha”. A primeira proposta usa Caçador Soldado com Mordida, Emboscada e Isca. A segunda sugere Sentinela Campeão com Mordida Imobilizadora, Investida Alfa e aura. São escolhas editáveis de criação. Se o chefe lutar acompanhado, ajuste a equivalência em soldados. O nome de chefe por si só não dá Pontos Ultima.
 
 Para pedir dois ataques a um Caçador, experimente “lobo caçador com dois ataques”. O ataque forte usa uma escolha de poder e impede ações e ataques livres até o fim do turno seguinte após o uso. O mestre controla essa restrição. A opção **Adicionar ataque básico** fica no método **Livro Básico**. Gerar uma nova proposta pelo Oráculo volta à Criação rápida.
+
+## Como comparar propostas
+
+Clique em **Gerar proposta** mais de uma vez na mesma janela. Uma função em aberto permite alternar perfis. Com a função definida, o Oráculo varia escolhas livres compatíveis, como afinidades secundárias e poderes. As possibilidades são finitas. Os números continuam vindo da Criação rápida. O Oráculo interpreta palavras-chave locais e não executa instruções livres como efeitos de ficha.
+
+- **Soldado** alterna sentinela, caçador, brutamontes e mago sem promover a patente. Se houver espécie explícita, como em “rato soldado”, ela prevalece.
+- **Fogo** sugere um elemental. Confira a afinidade e o tipo de dano na ficha. O mago recebe Ignis.
+- **Rato de veneno** sugere uma fera sabotadora e aplica Envenenado ao acertar o ataque normal.
+- **Gosma furtiva que derrete equipamentos e congela inimigos** usa gelo e Lento no ataque normal. O ataque forte corrosivo usa veneno quando disponível. A perda de equipamento fica a critério da mesa.
 
 ## Importação manual opcional
 

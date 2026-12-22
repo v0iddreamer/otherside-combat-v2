@@ -100,6 +100,9 @@ export async function spawnEnemies(scene,actors,independent=true,offset=0,attemp
         if (independent) {
           data.actorLink = false;
           data.disposition = -1;
+          data.lockRotation = true;
+          data.rotation = 0;
+          if (data.texture) data.texture.scaleY=Math.abs(data.texture.scaleY||1);
         }
         if(data.texture) data.texture.scaleX=-Math.abs(data.texture.scaleX||1);
         foundry.utils.setProperty(data, `flags.${MODULE_ID}.spawned`, true);

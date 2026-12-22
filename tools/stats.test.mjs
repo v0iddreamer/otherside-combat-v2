@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initBattleStats, highlights, forget, outcomeOf } from '../scripts/battle-stats.mjs';
+import { initBattleStats, highlights, forget, outcomeOf, resolveReview } from '../scripts/battle-stats.mjs';
 import { MODULE_ID } from '../scripts/util.mjs';
 
 test('PV efetivos, autoria, persistência e fim após o último inimigo',async () => {
@@ -10,18 +10,10 @@ test('PV efetivos, autoria, persistência e fim após o último inimigo',async (
   const unit = (name,type='character') => ({actor:{name,id:name,uuid:'Actor.'+name,type,system:{resources:{hp:{value:60,max:60}}}}});
   const luna = unit('Luna'), healer = unit('Sussubean'), wolf = unit('Wolf','npc');
   const list = [luna,healer,wolf];
-  let saved, ended=0, prompts=0;
+  let ended=0; const flags={};
   const combat = {id:'battle',started:true,isTurnStarted:true,combatant:luna,round:1,
-    combatants:new Set(list), getFlag:()=>saved,setFlag:(_module,_flag,data)=>{saved=data;},delete:()=>++ended};
+    combatants:new Set(list), getFlag:(_,k)=>flags[k],setFlag:(_,k,data)=>{flags[k]=data;},delete:()=>++ended};
   globalThis.game = {combat,user:{id:'gm'},users:{activeGM:{id:'gm'}}};
-  globalThis.foundry={applications:{api:{DialogV2:{wait:async opts=>{
-    assert.equal(ended,0);
-    assert.equal(opts.buttons[0].default,true);
-    prompts++;
-    if(prompts===1)return 'keep';
-    if(prompts===2){wolf.defeated=false;hooks.updateCombatant();}
-    return opts.buttons[1].callback();
-  }}}}};
   initBattleStats();
   const apply = (unit,source,amount) => {
     const hp = unit.actor.system.resources.hp;
@@ -52,16 +44,28 @@ test('PV efetivos, autoria, persistência e fim após o último inimigo',async (
   hooks.updateCombatant();
   await new Promise(resolve=>setTimeout(resolve,750));
   assert.equal(ended,0);
+  assert.deepEqual(flags.battleResolution,{outcome:'win',pending:true});
+  await resolveReview(combat,'win','keep');
+  assert.ok(!flags.battleResolution.pending);
   wolf.defeated=false;
   hooks.updateCombatant();
+  await new Promise(resolve=>setTimeout(resolve,10));
   wolf.defeated=true;
   hooks.updateCombatant();
   await new Promise(resolve=>setTimeout(resolve,750));
+  wolf.defeated=false;
+  hooks.updateCombatant();
+  await resolveReview(combat,'win','end');
+  await new Promise(resolve=>setTimeout(resolve,10));
   assert.equal(ended,0);
   wolf.defeated=true;
   hooks.updateCombatant();
   await new Promise(resolve=>setTimeout(resolve,750));
-  assert.equal(prompts,3);
+  game.user.id='player';
+  await resolveReview(combat,'win','end');
+  assert.equal(ended,0);
+  game.user.id='gm';
+  await Promise.all([resolveReview(combat,'win','end'),resolveReview(combat,'win','end')]);
   assert.equal(ended,1);
   assert.equal(finished,1);
   assert.deepEqual(highlights(combat).rows.map(([,x])=>x),[

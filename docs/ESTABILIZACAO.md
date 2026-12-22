@@ -1,4 +1,4 @@
-# OtherSide Combat V2 · 0.9.0
+# OtherSide Combat V2 · 0.9.1
 
 O canal estável usa o identificador `otherside-combat-v2`. O [manifesto](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) instala a última versão publicada. A escolha de HUD vale para toda a mesa. Na Original, os blocos mantêm as posições personalizadas. Na Horizonte, a equipe fica à direita e os comandos do mestre abaixo dos inimigos. Em ambas, os poderes aparecem na ação da criatura ou em **Mesa**, e a descrição longa fica recolhida.
 
@@ -7,7 +7,7 @@ O canal estável usa o identificador `otherside-combat-v2`. O [manifesto](https:
 1. Faça um backup restaurável do mundo e guarde as pastas atuais dos módulos. Use uma instalação de teste ou outro diretório de dados do Foundry. Substituir uma pasta de módulo afeta todos os mundos que usam aquele identificador.
 2. Termine combates, preparações, retornos, pagamentos e interlúdios em andamento. Desative a prévia e a versão original antiga. Preserve os arquivos e os dados das versões anteriores.
 3. Com o Foundry de teste fechado, extraia o ZIP de instalação em `Data/modules/`. A estrutura esperada é `Data/modules/otherside-combat-v2/module.json`. Evite mesclar arquivos antigos. O alvo é Foundry 14 com ProjectFU 5.0.1.
-4. Abra a cópia do mundo. Ative apenas **OtherSide Combat V2** entre as variantes do módulo. Confira a versão 0.9.0. A HUD Original e a Horizonte continuam disponíveis.
+4. Abra a cópia do mundo. Ative apenas **OtherSide Combat V2** entre as variantes do módulo. Confira a versão 0.9.1. A HUD Original e a Horizonte continuam disponíveis.
 5. Para desfazer o teste, volte à instalação anterior com o respectivo backup do mundo. O inventário JSON serve para conferência e pode conter segredos do mestre. Guarde-o em local privado.
 
 ## Se você usava a prévia da V2
@@ -40,6 +40,6 @@ Use o mestre e uma conta de jogador em dois navegadores. Faça o primeiro teste 
 
 ## Alcance da validação
 
-Execute `npm ci` e `npm run check` para verificar o código e os testes de regras. A revisão visual usa `node prototype/hud-2/verify-combat.cjs` com Playwright e Chromium, primeiro sem variáveis, depois com `HORIZON=1` e por fim com `REVIEW=1`. A última passagem alterna as duas HUDs em duas resoluções, com a lateral aberta e fechada. A auditoria adicional usa serviços simulados. A checagem de 1.008 combinações confirma que há ataque e que os modelos passam no validador local. A checagem de 126 pares compara PV e PM. Nenhuma delas certifica a ficha inteira. O teste em Chromium simula as janelas do Foundry.
+Execute `npm ci` e `npm run check` para verificar o código e os testes de regras. A revisão visual usa `node prototype/hud-2/verify-combat.cjs` com Playwright e Chromium, primeiro sem variáveis, depois com `HORIZON=1` com `FIXES=1` e por fim com `REVIEW=1`. A última passagem alterna as duas HUDs em duas resoluções, com a lateral aberta e fechada. A auditoria adicional usa serviços simulados. A checagem de 1.008 combinações confirma que há ataque e que os modelos passam no validador local. A checagem de 126 pares compara PV e PM. Nenhuma delas certifica a ficha inteira. O teste em Chromium simula as janelas do Foundry.
 
 Faltam a atualização de um mundo real, a sincronização entre clientes e a conferência com ProjectFU e Azure ativos. Continuam sob controle da mesa a repetição de Estudo por personagem e transformação, as exceções narrativas a 0 PV, as escolhas situacionais descritas em [Regras](REGRAS.md) e os poderes personalizados. As reações em espera dependem da sessão do mestre. Em caso de queda durante efeitos auxiliares do descanso, confira ingredientes e relógio antes de repetir. O Oráculo interpreta palavras-chave localmente e pode omitir pedidos complexos. Nenhuma imagem foi gerada.

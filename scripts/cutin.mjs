@@ -39,7 +39,7 @@ export class CutIn {
   static #fit(kind = null) {
     const f = this.layer.firstElementChild;
     // 0.21.0: ENCONTRO e FIM ficam inteiros e centrados na área visível do mapa (entre as barras do Foundry)
-    if (kind === 'encounter' || kind === 'result' || this.layer?.closest('[data-hud2-theme=cartografia]')) {
+    if (kind === 'skill' || kind === 'encounter' || kind === 'result' || this.layer?.closest('[data-hud2-theme=cartografia]')) {
       const st = document.getElementById('osc-stage');
       let r = st && !st.hidden ? st.getBoundingClientRect() : null;
       if (!r || r.width < 200 || r.height < 200) r = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };

@@ -126,3 +126,44 @@ test('Básico p. 303 · ataques adicionais independentes, sem herdar poderes do 
   assert.equal(actorData(d).items.filter((a) => a.type === 'basic').length, 3);
   assert.ok(forge({ ...d, extraAttacks: [{ ...extra, first: 'fake' }] }).errors.length);
 });
+
+test('Pedidos curtos variam a ficha, preservam a patente e vinculam o elemento ao dano',()=>{
+  for(const concept of ['soldado','fogo','soldado de fogo','rato de veneno','gosma que derrete equipamentos e congela inimigos, furtivo, devorador']){
+    let d=initial();
+    const printed=new Set();
+    for(let i=0;i<3;i++){
+      d=interpret(concept,d,initial()).draft;
+      const m=forge(d);
+      assert.deepEqual(m.errors,[]);
+      assert.equal(d.rank,'soldier');
+      printed.add(JSON.stringify([m.a,m.aff,m.attacks.map(a=>[a.type,a.damage,a.defense,a.multi]),d.skills,m.magic]));
+      const basics=actorData(d).items.filter(item=>item.type==='basic');
+      if(concept.includes('fogo')){
+        assert.ok(basics.every(a=>a.system.damageType.value==='fire'));
+        assert.ok(m.aff.fire>0);
+        if(d.role==='mage')assert.deepEqual(m.magic,['Ignis']);
+      }
+      if(concept.includes('rato')){
+        assert.deepEqual([d.species,d.onHit,basics[0].system.damageType.value],['beast','poisoned','poison']);
+      }
+      if(concept.includes('gosma')){
+        assert.deepEqual(m.attacks.map(a=>a.type),['ice','poison']);
+        assert.match(d.manual,/equipamentos/);
+        assert.equal(d.onHit,'slow');
+      }
+    }
+    assert.equal(printed.size,3,concept);
+  }
+});
+test('Oráculo respeita o nome, a espécie, o nível e as travas da ficha',()=>{
+  const d=interpret('"Candeia", rato de veneno soldado nível 20',initial(),initial()).draft;
+  assert.deepEqual([d.name,d.level,d.species,d.rank],['Candeia',20,'beast','soldier']);
+  const locked=interpret('fogo',d,initial(),{},new Set(['role','species','rank'])).draft;
+  assert.deepEqual([locked.role,locked.species,locked.rank],[d.role,d.species,d.rank]);
+  for(const text of ['Ratazana peçonhenta','Aranha tóxica','Limo glacial','Grifo','Morcego de fogo','Gosma de gelo']){
+    for(const level of [5,10,20,30,40,50,60]){
+      const result=interpret(text+' nível '+level,initial(),initial());
+      assert.deepEqual(forge(result.draft).errors,[]);
+    }
+  }
+});
