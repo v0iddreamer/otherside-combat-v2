@@ -11,7 +11,7 @@
  * essas partes da sequência ganham playIf(false).
  */
 import { attackRate } from './settings.mjs';
-import { MODULE_ID, warn } from './util.mjs';
+import { MODULE_ID, setting, warn } from './util.mjs';
 import { recentTargets } from './fu.mjs';
 import { wrap } from './core/patches.mjs';
 import { quiet } from './core/log.mjs';
@@ -68,7 +68,9 @@ function proxyFor(actor) {
 
 const isProxy = (o) => !!o && typeof o === 'object' && o.__osc === true;
 
-/** Partes da sequência que precisam de token de verdade viram "não tocar". */
+const fromAzure = () => new Error().stack?.includes('/' + AZURE + '/');
+
+/** Adapta retratos sem token e cópias de impacto do Azure. */
 function patchSequencer() {
   try {
     const seq = new Sequence();
@@ -88,12 +90,22 @@ function patchSequencer() {
       }
       // Limitar a mudança aos efeitos de ação criados pelo Azure, inclusive após await.
       if (game.combat?.started && Date.now() - lastEventAt < 4000 &&
-          typeof this.playbackRate === 'function' && new Error().stack?.includes('/' + AZURE + '/')) {
+          typeof this.playbackRate === 'function' && fromAzure()) {
         try { this.playbackRate(attackRate()); } catch (err) { quiet('azure-speed', err); }
       }
       return file.call(this, inFile, ...rest);
     });
-    return a && b;
+    // shakeTarget oculta o token e usa scaleX como escala dos dois eixos da cópia.
+    // Aplicar o espelho uma única vez, antes de o Sequencer enviar o efeito à mesa.
+    const c = wrap('sequencer.effect.scaleToObject', fx, 'scaleToObject', (scaleToObject) => function (scale, options, ...rest) {
+      if (scale < 0 && options?.uniform === false && options.considerTokenScale === true &&
+          game.combat?.started && setting('enabled') !== false && typeof this.mirrorX === 'function' && fromAzure()) {
+        this.mirrorX(true);
+        return scaleToObject.call(this, Math.abs(scale), { ...options, considerTokenScale: false }, ...rest);
+      }
+      return scaleToObject.call(this, scale, options, ...rest);
+    });
+    return a && b && c;
   } catch (err) {
     warn('ponte Azure: não consegui ajustar o Sequencer', err);
     return false;

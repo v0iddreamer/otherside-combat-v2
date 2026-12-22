@@ -1,4 +1,4 @@
-# OtherSide Combat V2 · 0.9.1
+# OtherSide Combat V2 · 0.9.2
 
 O canal estável usa o identificador `otherside-combat-v2`. O [manifesto](https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json) instala a última versão publicada. A escolha de HUD vale para toda a mesa. Na Original, os blocos mantêm as posições personalizadas. Na Horizonte, a equipe fica à direita e os comandos do mestre abaixo dos inimigos. Em ambas, os poderes aparecem na ação da criatura ou em **Mesa**, e a descrição longa fica recolhida.
 
@@ -7,7 +7,7 @@ O canal estável usa o identificador `otherside-combat-v2`. O [manifesto](https:
 1. Faça um backup restaurável do mundo e guarde as pastas atuais dos módulos. Use uma instalação de teste ou outro diretório de dados do Foundry. Substituir uma pasta de módulo afeta todos os mundos que usam aquele identificador.
 2. Termine combates, preparações, retornos, pagamentos e interlúdios em andamento. Desative a prévia e a versão original antiga. Preserve os arquivos e os dados das versões anteriores.
 3. Com o Foundry de teste fechado, extraia o ZIP de instalação em `Data/modules/`. A estrutura esperada é `Data/modules/otherside-combat-v2/module.json`. Evite mesclar arquivos antigos. O alvo é Foundry 14 com ProjectFU 5.0.1.
-4. Abra a cópia do mundo. Ative apenas **OtherSide Combat V2** entre as variantes do módulo. Confira a versão 0.9.1. A HUD Original e a Horizonte continuam disponíveis.
+4. Abra a cópia do mundo. Ative apenas **OtherSide Combat V2** entre as variantes do módulo. Confira a versão 0.9.2. A HUD Original e a Horizonte continuam disponíveis.
 5. Para desfazer o teste, volte à instalação anterior com o respectivo backup do mundo. O inventário JSON serve para conferência e pode conter segredos do mestre. Guarde-o em local privado.
 
 ## Se você usava a prévia da V2
@@ -37,6 +37,7 @@ Use o mestre e uma conta de jogador em dois navegadores. Faça o primeiro teste 
 | 10. Resolução | Derrube os dois lados. Escolha **Continuar na cena**, resolva efeitos e, quando apropriado, conclua pelo rastreador. | A queda simultânea não declara vitória. A primeira decisão mantém o combate aberto. Ao terminar, confira o retorno ao mapa e eventuais chegadas pendentes. |
 | 11. Descanso | Em uma cópia descartável, acompanhe saldos e recuperação de cada ficha. Havendo interrupção, retome com o mesmo grupo, local e forma de pagamento. | O módulo acompanha os débitos e as fichas concluídas. Um saldo alterado por fora interrompe a retomada para conferência. Confira também relógio e ingredientes. |
 | 12. EXP | Abra **Mesa → Fim da sessão** no mapa. Marque 4 PJs, 7 Fabula e 2 Ultima. Confira e confirme. Abra depois a EXP do Interlúdio. | Cada participante recebe 8 EXP. O recibo é compartilhado pelos dois caminhos. **Nova sessão** libera a próxima distribuição. Evite pagar também pela ferramenta externa do sistema. |
+| 13. Impacto antes do dano | Com Azure, Sequencer e reação ao acerto ativos, acerte duas criaturas, uma espelhada e outra sem espelho. Aguarde antes de clicar em **Aplicar dano**. | Confira no mestre e no jogador se a arte fica em pé e mantém a direção durante a tremida. Repita com uma magia e só depois aplique o dano. |
 
 ## Alcance da validação
 
