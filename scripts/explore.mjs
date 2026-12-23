@@ -1,3 +1,4 @@
+import {journeyHud,lequeOn} from './features/leque/view.mjs';
 import { journey, parse } from './features/travel-events/journey.mjs';
 import { openForge } from './features/forge/ui.mjs';
 import { startEncounter, cancelEncounter, finishReturn, changingEncounter } from './features/encounters/session.mjs';
@@ -1164,6 +1165,7 @@ export const Explore = {
     const b = ev.target.closest?.('[data-x]');
     if (!b || streamOn()) return;
     const a = b.dataset.x;
+    if(a==='lq-route' && !game.user.isGM && lequeOn())return this._clickHex(b.dataset.v);
     const gm = game.user.isGM;
     if(a==='town' && !gm && !streamOn() && this.event?.pub?.set){
       return Settlements.visit(b.dataset.v,this.event.pub.set,this.heroes(),this.event.title);
@@ -1331,7 +1333,7 @@ export const Explore = {
       Shell.center('explore',null,false);
       return;
     }
-    if (showBack) {
+    if (showBack && !map) {
       this.root.innerHTML = `<div class="osc-exp-back"><button class="osc-xb hot" data-x="back">⟲ VOLTAR AO MAPA</button></div>`;
       Shell.center('explore', null, false);
       return;
@@ -1471,6 +1473,8 @@ export const Explore = {
         </div>`
       : '';
     this.root.innerHTML = `${ctx}
+      ${showBack?'<div class="osc-exp-back"><button class="osc-xb hot" data-x="back">Concluir retorno</button></div>':''}
+      ${lequeOn()&&!editor?journeyHud(this,heroes,here,st,TERRAINS):''}
       ${!editor && !ev && (this.lastTravel||st.lastTravel) ? `<div class="osc-travel-last">${esc(this.lastTravel||st.lastTravel)}</div>` : ''}
       ${editor ? '' : voteLine.replace('class="osc-xvote', 'class="osc-z5 osc-xvote')}
       ${ev.replace('class="osc-xev', 'class="osc-z4 osc-xev')}`;

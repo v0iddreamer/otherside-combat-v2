@@ -3,7 +3,7 @@
  * então o jogador mexe à vontade sem mudar a tela do mestre, dos outros jogadores ou do OBS.
  * Painel: botão 🎨 PERSONALIZAR, com prévia ao vivo; SALVAR grava, CANCELAR volta como estava.
  */
-import {appearanceLeque} from './features/leque/layout.mjs';
+import {appearanceLeque,clearSample} from './features/leque/layout.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
 import { THEMES } from './settings.mjs';
@@ -221,7 +221,24 @@ export function openPersonalize(refresh) {
       </section>
     </div>
     <div class="osc-pz-foot"><button type="button" data-a="reset">PADRÃO</button><span></span><button type="button" data-a="cancel">CANCELAR</button><button type="button" data-a="save" class="is-main">SALVAR</button></div>`;
-    saveLeque=appearanceLeque(el);
+    saveLeque=appearanceLeque(el,refresh);
+    if(game.user.isGM&&!isStreamUser()){
+      const chooser=document.createElement('label');
+      chooser.innerHTML='<span>Layout da mesa</span><select name="lq-table"><option value="original">Original · horizontal</option><option value="horizon">Horizonte · vertical</option><option value="leque">Leque · retrato à direita</option></select>';
+      const select=chooser.querySelector('select');
+      select.value=setting('tableLayout')||'original';
+      select.onchange=async()=>{
+        select.disabled=true;
+        try{
+          await game.settings.set(MODULE_ID,'tableLayout',select.value);
+          clearSample();delete el.dataset.leque;
+          draw();refresh();
+        }catch(err){select.disabled=false;select.value=setting('tableLayout');ui.notifications.error(err.message)}
+      };
+      const note=document.createElement('small');
+      note.textContent='Trocar o layout aplica imediatamente para todos.';
+      el.querySelector('.osc-pz-body').prepend(chooser,note);
+    }
   };
   draw();
   document.body.appendChild(el);
@@ -265,7 +282,7 @@ export function openPersonalize(refresh) {
 
   const close = () => {
     preview = null;
-    el.remove();
+    clearSample();el.remove();
     live();
   };
   el.addEventListener('click', async (ev) => {
@@ -335,7 +352,7 @@ export function openPersonalize(refresh) {
       const keep = { ...p, hide: { ...p.hide } };
       const s = { ...preview.s };
       preview = null;
-      el.remove();
+      clearSample();el.remove();
       await game.settings.set(MODULE_ID, 'personal', keep);
       if (hud !== initialHud) await game.settings.set(MODULE_ID, 'hud2Theme', hud);
       if (s.uiScale !== s0.uiScale) await game.settings.set(MODULE_ID, 'uiScale', s.uiScale);

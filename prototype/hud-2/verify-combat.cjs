@@ -3,7 +3,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
-const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><link rel="stylesheet" href="/styles/horizon.css"><div id="osc-root"></div>';
+const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><link rel="stylesheet" href="/styles/horizon.css"><link rel="stylesheet" href="/styles/leque.css"><div id="osc-root"></div>';
 async function run() {
  const root=resolve(process.env.LEQUE_BASE||resolve(__dirname,'../..'));
  const srv=createServer(async(req,res)=>{

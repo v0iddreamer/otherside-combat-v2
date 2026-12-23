@@ -67,6 +67,9 @@ async function exercise(page,br){
     test.Stage.render();test.Shell.render();
   });
   const root=page.locator('#osc-root');
+  await page.setViewportSize({width:1920,height:1080});await page.waitForTimeout(400);
+  if(process.env.LEQUE_SHOT)await page.screenshot({path:process.env.LEQUE_SHOT});
+  await page.click('.lq-master');
   assert.equal(await root.getAttribute('data-leque-style'),'pinceladas');
   assert.equal(await root.getAttribute('data-hud2-theme'),null);
   await page.click('.osc-z3-gear [data-act=personal]');

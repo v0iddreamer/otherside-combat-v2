@@ -205,7 +205,7 @@ export const Shell = {
     const newExplore = experiment && cur?.id === 'explore' && typeof info?.scene === 'string';
     const status = newCombat ? combatRibbon(info) : newExplore ? explorationRibbon(info) : `<div class="osc-z1-label">${esc(label)}</div>`;
     const right = info?.right && !newExplore ? `<div class="osc-z1-right">${esc(info.right)}</div>` : '';
-    this._battleTabs = this.host.dataset.horizon === '1' ? tabs : '';
+    this._battleTabs = this.host.dataset.horizon === '1' || this.host.dataset.layout==='leque' ? tabs : '';
     const html = `${this._battleTabs ? '' : tabs}${status}${right}`;
     el.hidden = false;
     if (el._h !== html) {
@@ -250,7 +250,8 @@ export const Shell = {
       fail(`casca: barra ${cur?.id}`, err);
     }
     const horizon = this.host.dataset.horizon === '1';
-    const collapsed = horizon ? (this._horizonFold ?? !sec?.items?.length) : !!this._collapsed;
+    const leque=this.host.dataset.layout==='leque';
+    const collapsed = leque ? (this._lequeFold??true) : horizon ? (this._horizonFold ?? !sec?.items?.length) : !!this._collapsed;
     const items = sec?.items ?? [];
     const explore = this.host.dataset.hud2Theme && cur?.id === 'explore';
     const groups = explore ? travelToolbar(items).map((g) => `<section class="osc-h2-group"><h3>${esc(g.title)}</h3><div class="osc-h2-actions" data-group="${g.id}">${g.items.map((it) => this.button(it, cur.id)).join('')}</div></section>`).join('') : '';
@@ -267,7 +268,7 @@ export const Shell = {
           ${this.button({ act: 'settings', label: 'CONFIGURAÇÕES' })}
         </div>`
       : '';
-    const html = `<div class="osc-z3-head"><span>${esc(sec?.title ?? 'MESA')}</span><span class="osc-seal">MESTRE</span><button type="button" class="osc-z3-fold" data-sh="fold" title="${collapsed ? 'Abrir' : 'Recolher'} a barra do mestre">${collapsed ? '▸' : '▾'}</button></div>
+    const html = leque && collapsed ? '<button type="button" class="lq-master" data-sh="fold">MESTRE ☰</button>' : `<div class="osc-z3-head"><span>${esc(sec?.title ?? 'MESA')}</span><span class="osc-seal">MESTRE</span><button type="button" class="osc-z3-fold" data-sh="fold" title="${collapsed ? 'Abrir' : 'Recolher'} a barra do mestre">${collapsed ? '▸' : '▾'}</button></div>
       ${collapsed ? '' : `${modeHtml}
       ${compact ? '<details class="osc-tools-fold"><summary>MESA</summary>' : '<div class="osc-z3-k">mesa</div>'}
       <div class="osc-z3-sec" data-sec="mesa">
@@ -279,7 +280,7 @@ export const Shell = {
         ${inCombat ? '' : this.button({act:'endsession',label:'Fim da sessão',title:'Conferir ou retomar EXP sem acampar'})}
         ${this.button({ act: 'gcheck', label: 'Solicitar teste', title: 'Pedir um teste a todos os heróis' })}
         <button type="button" class="osc-sb${this.gearOpen ? ' is-on' : ''}" data-sh="gear">${this.gearOpen ? '⚙ AJUSTES ▾' : '⚙ AJUSTES ▸'}</button>
-      </div>${gear}${horizon ? this._battleTabs : ''}${compact ? '</details>' : ''}`}`;
+      </div>${gear}${horizon || leque ? this._battleTabs : ''}${compact ? '</details>' : ''}`}`;
     const bar = this.els.bar;
     if (bar._h !== html) {
       const expanded = bar.querySelector('.osc-tools-fold')?.open;
@@ -292,7 +293,8 @@ export const Shell = {
 
   _own(what) {
     if (what === 'fold') {
-      if (this.host.dataset.horizon === '1') this._horizonFold = this.els.gm.dataset.collapsed !== '1';
+      if(this.host.dataset.layout==='leque') this._lequeFold=this.els.gm.dataset.collapsed!=='1';
+      else if (this.host.dataset.horizon === '1') this._horizonFold = this.els.gm.dataset.collapsed !== '1';
       else this._collapsed = !this._collapsed;
     }
     if (what === 'gear') this.gearOpen = !this.gearOpen;

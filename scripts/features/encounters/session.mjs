@@ -115,7 +115,24 @@ export async function finishReturn(ret){
 
 export async function startEncounter(explore,ct,ref,k,context=null){
   requireHost();
-  if(opening || returning || current().attempt)throw Error('Já existe um encontro em andamento. Conclua o retorno primeiro.');
+  if(opening || returning)throw Error('Aguarde a mudança de cena.');
+  const pending=current();
+  if(pending.attempt){
+    const busy=findCombat(pending) || [...game.combats].some(c=>c.id===pending.combat || c.scene?.id===pending.arena);
+    if(busy)throw Error('Há um encontro na arena. Retome pelo rastreador.');
+    if(pending.scene!==canvas.scene?.id && game.scenes.get(pending.scene))
+      throw Error('Use Voltar ao mapa para concluir o retorno à cena de origem.');
+    if(pending.phase==='live'){
+      returning=true;
+      try{
+        await finishReturn(pending);
+        if(setting('staging')?.attempt===pending.attempt)await stage({});
+      }finally{returning=false;}
+    }else if(pending.scene===canvas.scene?.id && !setting('staging')?.combat){
+      await cancelEncounter(explore,pending);
+    }else throw Error('Preparação interrompida. Use Cancelar e voltar.');
+    if(current().attempt)throw Error('Ainda há um retorno pendente.');
+  }
   const origin=canvas.scene;
   const prior=setting('staging');
   if(prior?.scene && !(ct.replaceStage && prior.combat===ct.replaceStage && prior.scene===origin.id))

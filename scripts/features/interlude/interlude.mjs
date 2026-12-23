@@ -1,3 +1,4 @@
+import {face,lequeOn} from '../leque/view.mjs';
 import { sessionExp } from '../../rules/table.mjs';
 import { awardSession } from './operations.mjs';
 /**
@@ -440,6 +441,11 @@ export const Interlude = {
     const pick = s.picks[h.id] ?? {};
     const camp = h.getFlag(MODULE_ID, FLAG_CAMP) ?? [];
     const tone = setting('heroColors') !== false && colorOf(h);
+    if(lequeOn()){
+      const label=[pick.bond?'Laço ✓':'',pick.act?'Atividade ✓':''].filter(Boolean).join(' · ')||'Escolhendo';
+      const card=face(h,label);
+      return `<div class="lq-rest-card">${choose?`<button type="button" data-il="choose" data-actor="${h.id}" aria-expanded="${this.selection===h.id}">${card}</button>`:card}</div>`;
+    }
     return `<div class="osc-il-hero ${this.selection===h.id?'is-chosen':''}" style="--camp-tone:${tone || '#bb98ff'}">
       ${choose ? `<button type="button" class="osc-camp-pick" data-il="choose" data-actor="${h.id}" aria-expanded="${this.selection === h.id}" title="Atividades e laços · Clique direito para mudar a cor">` : ''}
       <span class="camp-art"><img src="${esc(artOf(h))}"${frameAttr(h)} alt=""></span>
@@ -483,7 +489,13 @@ export const Interlude = {
     }
     this._pending = false;
     const s = this.st();
-    this.root.hidden = !this.visible() || streamOn();
+    this.root.hidden = !this.visible() || (streamOn()&&!lequeOn());
+    if(!this.root.hidden && streamOn()){
+      this.root.innerHTML='<div class="lq-party">'+this.heroes().map(h=>'<div>'+face(h)+'</div>').join('')+'</div>';
+      Shell.center('interlude',null,false);
+      Shell.refresh();
+      return;
+    }
     Shell.refresh();
     if (this.root.hidden) {
       this.root.innerHTML = '';

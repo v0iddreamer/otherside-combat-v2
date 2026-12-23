@@ -1,3 +1,4 @@
+import {face} from './features/leque/view.mjs';
 import {applyLeque} from './features/leque/layout.mjs';
 import {openProbe} from './features/obs/probe.mjs';
 import { actorKey } from './state/combat.mjs';
@@ -271,6 +272,7 @@ export class Stage {
       style.setProperty('--hz-above',Math.ceil(window.innerHeight-fanTop)+10+'px');
       return;
     }
+    if(this.root.dataset.layout==='leque')return;
     const placed = [];
     // o que já ocupa espaço fixo: retrato da vez e retratos na mira
     for (const el of [e.bust, e.def]) {
@@ -348,7 +350,7 @@ export class Stage {
     // A largura da janela define a escala. Abrir a lateral desloca o grupo.
     const span = vw - left;
     const base = Math.min(h / DESIGN_H, Math.max(span / DESIGN_W, Math.min((h / DESIGN_H) * 0.75, span / 950))) * user * (streamOn() ? STREAM_SCALE : BASE_SCALE); // 0.21.1: 30% menor que o mockup (Luan: estava tudo grande)
-    const s = this.root.dataset.horizon === '1' ? Math.min(base, h / 1000, span / 1380) : Math.min(base, w / 1210);
+    const s = this.root.dataset.layout==='leque' ? Math.min(w/1600, h/940, w/1920*user) : this.root.dataset.horizon === '1' ? Math.min(base, h / 1000, span / 1380) : Math.min(base, w / 1210);
     this.root.style.setProperty('--hz-clearance', Math.max(58,s*75)+'px');
     this.root.style.setProperty('--hz-unit', s+'px');
     this.root.style.setProperty('--hz-right', (vw-right)+'px');
@@ -490,7 +492,7 @@ export class Stage {
     }
     if (!commanding) this.#fanHero = null;
     const spectating = !!hero && !commanding;
-    this.#set(e.fan, commanding ? this.#fan(combat, hero, state) : spectating ? this.#fan(combat, hero, state, remote ?? {}) : '');
+    this.#set(e.fan, commanding ? this.#fan(combat, hero, state) : spectating && !leque ? this.#fan(combat, hero, state, remote ?? {}) : '');
     this.#renderWatch(spectating ? hero : null, remote);
     this.#renderSub(commanding ? hero : null);
     // vez das criaturas: tudo cinza menos a criatura, o menu dela e os alvos
@@ -666,7 +668,7 @@ export class Stage {
   }
 
   static #renderRoster(el, combat) {
-    const neon = this.root.dataset.horizon === '1' || ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
+    const neon = this.root.dataset.layout==='leque' || this.root.dataset.horizon === '1' || ['arcade', 'azul'].includes(this.root.dataset.hud2Theme);
     const html = neon ? this.#roster(combat) : this.#banner(combat);
     if (el._h === html) return;
     const old = new Map([...el.querySelectorAll('.osc-rank')].map(r => [r.dataset.unit, r]));
@@ -1183,7 +1185,8 @@ export class Stage {
         if (isTarget) cls.push(pick?.draw ? 'is-drawn' : 'is-target');
         if (mine) cls.push('is-mine');
         const pct = (v, m) => (m > 0 ? clamp((v / m) * 100, 0, 100) : 0).toFixed(1);
-        const body = `<div class="osc-card-nums"><b class="osc-hpn">${r.hp.value}</b><small>/${r.hp.max}</small> <b class="osc-mpn">${r.mp.value}</b><small>/${r.mp.max}</small><span class="osc-pf">PF ${r.fp}</span></div>
+        const leque=this.root.dataset.layout==='leque';
+        const body = leque ? face(a,isTarget?'Alvo':t.active?'Agindo':t.done?'Já agiu':mine?'Você':'',c) : `<div class="osc-card-nums"><b class="osc-hpn">${r.hp.value}</b><small>/${r.hp.max}</small> <b class="osc-mpn">${r.mp.value}</b><small>/${r.mp.max}</small><span class="osc-pf">PF ${r.fp}</span></div>
              <div class="osc-bar osc-bar-hp"><i style="width:${pct(r.hp.value, r.hp.max)}%"></i></div>
              <div class="osc-bar osc-bar-mp"><i style="width:${pct(r.mp.value, r.mp.max)}%"></i></div>
 `;
@@ -1218,7 +1221,7 @@ export class Stage {
         return `<button type="button" class="${cls.join(' ')}" ${pick ? `aria-pressed="${!!isTarget}"` : ''} ${stripe ? `style="--hero:${stripe}"` : ''} title="Shift + clique para abrir a ficha · Clique direito para personalizar" data-act="card"  data-id="${c.id}" data-actor="${a.id}">
           ${glow}${top}${FU.hasGuard(a) ? '<span class="osc-card-shield" aria-hidden="true"></span>' : ''}<div class="osc-band"></div>
           <div class="osc-card-in">
-            <div class="osc-card-head${nameSize}" title="${esc(a.name)}">${esc(nm)}</div>
+            ${leque?'':`<div class="osc-card-head${nameSize}" title="${esc(a.name)}">${esc(nm)}</div>`}
             ${body}
           </div></button>`;
       })

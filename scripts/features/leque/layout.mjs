@@ -31,6 +31,8 @@ function read(){
   values.lequeColors=palettes.tinta.map((c,i)=>/^#[0-9a-f]{6}$/i.test(colors?.[i])?colors[i]:c);
   return values;
 }
+let sample=null;
+export function clearSample(){sample=null}
 const variables=['--lq-b','--lq-p','--lq-nb'];
 export function applyLeque(root,enabled=true){
   if(!enabled||setting('tableLayout')!=='leque'){
@@ -42,7 +44,7 @@ export function applyLeque(root,enabled=true){
     }
     return false;
   }
-  const v=read();
+  const v=sample??read();
   root.dataset.layout='leque';
   root.dataset.lequeStyle=v.lequeStyle;
   root.dataset.lequeTx=v.lequeTexture;
@@ -52,12 +54,18 @@ export function applyLeque(root,enabled=true){
 }
 
 // A amostra fica no painel local até a confirmação do mestre.
-export function appearanceLeque(panel){
-  if(!game.user.isGM||streamOn()||setting('tableLayout')!=='leque')return;
+export function appearanceLeque(panel,refresh){
+  if(setting('tableLayout')!=='leque')return;
+  panel.dataset.leque='1';
+  for(const section of panel.querySelectorAll('.osc-pz-body > section')){
+    if(section.querySelector('[data-hud-style],[data-k=theme],[data-k=accent],[data-k=fTitle],[data-a=copy]'))section.hidden=true;
+  }
+  for(const control of panel.querySelectorAll('[data-k=corners],[data-k=opacity],[data-k=glitch]'))control.closest('label').hidden=true;
+  if(!game.user.isGM||streamOn())return;
   const original=read(), draft=structuredClone(original);
   const section=document.createElement('section');
   section.className='osc-lq-settings';
-  section.innerHTML='<h4>Leque · mesa toda</h4><small>Etapa 1 · Prévia das cores. As peças serão desenhadas nas próximas etapas.</small>';
+  section.innerHTML='<h4>Leque · mesa toda</h4><small>A prévia fica nesta tela. Salvar aplica o visual à mesa.</small>';
   for(const [key,[title,choices]] of Object.entries(fields)){
     const label=document.createElement('label');
     label.innerHTML='<span>'+title+'</span><select name="'+key+'"></select>';
@@ -73,11 +81,12 @@ export function appearanceLeque(panel){
     const input=document.createElement('input');
     input.type='color';input.title=name;input.setAttribute('aria-label',name);
     input.style.cssText='flex:1;min-width:0;height:32px;opacity:1';
-    input.oninput=()=>{draft.lequeColors[i]=input.value};
+    input.oninput=()=>{draft.lequeColors[i]=input.value;sample=draft;refresh()};
     row.append(input);
     return input;
   });
   function preview(){
+    sample=draft;refresh();
     section.querySelector('[name=lequeTexture]').parentElement.style.display=draft.lequeStyle==='pinceladas'?'':'none';
     inputs.forEach((input,i)=>{
       input.disabled=draft.lequePalette!=='propria';
