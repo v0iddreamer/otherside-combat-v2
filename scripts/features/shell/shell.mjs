@@ -1,3 +1,5 @@
+import {partyCard} from '../baralho/combat.mjs';
+import {streamOn} from '../../util.mjs';
 import {reactions} from '../forge/powers.mjs';
 /**
  * Casca da tela (reconstrução de 18/12/2026): as cinco zonas fixas que valem para todos os modos.
@@ -163,6 +165,8 @@ export const Shell = {
     const on = setting('enabled') !== false;
     applyHud2Theme(this.host, on ? setting('hud2Theme') : null);
     const cur = on ? this.current() : null;
+    this.paper=on&&setting('tableLayout')==='baralho';
+    this.host.dataset.layout=this.paper?'baralho':'';
     this.host.dataset.mode = cur?.id ?? '';
     this.syncChat(cur?.id === 'combat');
     this._renderStrip(cur);
@@ -178,7 +182,7 @@ export const Shell = {
     } catch (err) {
       fail(`casca: faixa ${cur?.id}`, err);
     }
-    const gm = game.user.isGM && !isStreamUser();
+    const gm = game.user.isGM && !(this.paper?streamOn():isStreamUser());
     if (!info && !gm) {
       el.hidden = true;
       el.innerHTML = '';
@@ -202,6 +206,18 @@ export const Shell = {
     const status = newCombat ? combatRibbon(info) : newExplore ? explorationRibbon(info) : `<div class="osc-z1-label">${esc(label)}</div>`;
     const right = info?.right && !newExplore ? `<div class="osc-z1-right">${esc(info.right)}</div>` : '';
     this._battleTabs = this.host.dataset.horizon === '1' ? tabs : '';
+    if(this.paper){
+      const other=cur?.id!=='combat';
+      const heroes=other?(cur?.m.paperParty?.()??[]):[];
+      const group=heroes.map(a=>partyCard(a,'','','',true)).join('');
+      const title=info?.scene||label;
+      const timing=other?esc(info?.right||''):'Rodada '+esc(String(info?.round??''))+'<small>'+esc(info?.side||'')+'</small>';
+      const mode=gm?'<div class="pp-tools">'+tabs.replace('INTERLÚDIO','Descanso').replace('EXPLORAÇÃO','Exploração').replace('COMBATE','Combate')+'<button data-act="gcheck">Pedir teste</button><button data-sh="paper">Mesa ▾</button></div>':'';
+      const content=(other&&cur?'<div class="pp-place">'+esc(title)+'</div><div class="pp-party">'+group+'</div>':'')+(timing?'<div class="pp-time">'+timing+'</div>':'')+mode;
+      el.hidden=!content;
+      if(el._h!==content){el.innerHTML=content;el._h=content}
+      return;
+    }
     const html = `${this._battleTabs ? '' : tabs}${status}${right}`;
     el.hidden = false;
     if (el._h !== html) {
@@ -236,9 +252,9 @@ export const Shell = {
 
   _renderGm(cur, on) {
     const el = this.els.gm;
-    const gm = on && game.user.isGM && !isStreamUser();
+    const gm = on && game.user.isGM && !(this.paper?streamOn():isStreamUser());
     el.hidden = !gm;
-    if (!gm) return;
+    if (!gm) {this.els.bar.replaceChildren();this.els.bar._h=null;return;}
     let sec = null;
     try {
       sec = cur?.m.gm?.() ?? null;
@@ -262,6 +278,16 @@ export const Shell = {
           ${this.button({ act: 'settings', label: 'CONFIGURAÇÕES' })}
         </div>`
       : '';
+    if(this.paper){
+      const panel=items.map(it=>this.button(it,cur.id)).join('');
+      const tools=inCombat?reactions(game.combat).map(it=>this.button(it)).join('')+this.button({act:'battlebg',label:'Cenário'})+this.button({act:'roster',label:'Adicionar criaturas'}):this.button({act:'endsession',label:'Fim da sessão'});
+      const content='<div class="pp-mode" data-sec="'+esc(cur?.id??'')+'">'+panel+'</div>'+
+        (this.paperOpen?'<div class="pp-menu">'+tools+this.button({act:'openforge',label:'Forja de Criaturas'})+
+          this.button({act:'addheroes',label:inCombat?'Adicionar heróis':'Preparar encontro'})+
+          this.button({act:'personal',label:'Aparência'})+this.button({act:'migration',label:'Migração'})+this.button({act:'settings',label:'Configurações'})+'</div>':'');
+      if(this.els.bar._h!==content){this.els.bar.innerHTML=content;this.els.bar._h=content}
+      return;
+    }
     const html = `<div class="osc-z3-head"><span>${esc(sec?.title ?? 'MESA')}</span><span class="osc-seal">MESTRE</span><button type="button" class="osc-z3-fold" data-sh="fold" title="${collapsed ? 'Abrir' : 'Recolher'} a barra do mestre">${collapsed ? '▸' : '▾'}</button></div>
       ${collapsed ? '' : `${modeHtml}
       ${compact ? '<details class="osc-tools-fold"><summary>MESA</summary>' : '<div class="osc-z3-k">mesa</div>'}
@@ -286,6 +312,7 @@ export const Shell = {
   },
 
   _own(what) {
+    if (what==='paper') this.paperOpen=!this.paperOpen;
     if (what === 'fold') {
       if (this.host.dataset.horizon === '1') this._horizonFold = this.els.gm.dataset.collapsed !== '1';
       else this._collapsed = !this._collapsed;

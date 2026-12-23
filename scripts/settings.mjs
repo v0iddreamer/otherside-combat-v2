@@ -1,3 +1,4 @@
+import { layouts } from './features/baralho/layout.mjs';
 import { MODULE_ID, setting } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
 
@@ -21,7 +22,7 @@ export function registerSettings(onChange) {
     game.settings.register(MODULE_ID, key, { name, hint, scope: 'client', config: true, type, default: def, onChange, ...extra });
 
   world('tableLayout', 'Interface · HUD de combate', 'O mestre define a organização para todos. O modo Original preserva as posições personalizadas.', String, 'original', {
-    choices: { original: 'Original · horizontal', horizon: 'Horizonte · vertical' }
+    choices: layouts
   });
   client('cardDouble','Interface · Duplo clique no cartão','Shift + clique abre a ficha. Se escolher Ficha, use AGIR para iniciar o turno.',String,'turn',{choices:{turn:'Iniciar turno',sheet:'Abrir ficha'}});
   world('prepareBattle','Combate · Preparar antes de iniciar','Mantém os jogadores em espera até o mestre liberar a batalha.',Boolean,true);

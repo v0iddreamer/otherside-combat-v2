@@ -490,9 +490,30 @@ export const Interlude = {
       Shell.center('interlude', null, false);
       return;
     }
-    const gm = game.user.isGM;
+    const paper=setting('tableLayout')==='baralho';
+    const broadcast = paper && streamOn();
+    const gm = game.user.isGM && !broadcast;
     const heroes = this.heroes();
-    const mine = heroes.filter((h) => h.isOwner && (!gm || h.hasPlayerOwner));
+    if(paper && !gm && (!s.rested || broadcast)){
+      const previous=this.shownPicks;
+      const current=heroes.map(h=>[h.id,s.picks[h.id]?.act,s.picks[h.id]?.bond]);
+      this.shownPicks={session:s.session,current};
+      const fresh=previous?.session===s.session && previous?.current ? current.find(([id,a,b])=>{
+        const before=previous.current.find(row=>row[0]===id);
+        return before && ((a && a!==before[1]) || (b && b!==before[2]));
+      }):null;
+      if(!s.rested)this.root.innerHTML='<div class="pp-rest">O grupo monta acampamento</div>';
+      else if(fresh){
+        const h=heroes.find(h=>h.id===fresh[0]);
+        const action=previous.current.find(row=>row[0]===h.id)[1]!==fresh[1]?fresh[1].split(' · ')[0]:'Laço confirmado';
+        this.root.innerHTML=`<div class="pp-rest"><img src="${esc(artOf(h))}" alt="">${esc(h.name)} · ${esc(action)}</div>`;
+        const note=this.root.firstElementChild;
+        setTimeout(()=>note.remove(),4800);
+      }else if(!this.root.querySelector('.pp-rest img'))this.root.replaceChildren();
+      Shell.center('interlude',null,false);
+      return;
+    }
+    const mine = broadcast ? [] : heroes.filter((h) => h.isOwner && (!gm || h.hasPlayerOwner));
     const sp = { fabula: 0, ultima: 0, ...(setting('sessionPoints') ?? {}) };
     const restBox = gm
       ? `<div class="osc-il-gm">
@@ -517,6 +538,7 @@ export const Interlude = {
         <header><strong>${s.rested ? 'Grupo descansado' : s.place === 'assentamento' ? 'Na estalagem' : 'À luz da fogueira'}</strong>
         ${gm && !s.rested?'<button type="button" data-il="choose" data-actor="members">Grupo</button>':''}
         ${gm ? `<button type="button" data-il="choose" data-actor="exp"  aria-expanded="${xp}">Experiência</button>` : ''}</header>
+        ${paper && gm && s.rested ? '<div class="pp-pending">Laços pendentes · '+(heroes.filter(h=>!s.picks[h.id]?.bond).map(h=>esc(h.name)).join(', ')||'Nenhum')+'</div>':''}
         <div class="osc-il-heroes">${heroes.map(h => this._heroCard(h, s, mine.includes(h))).join('')}</div>
 
       </section>

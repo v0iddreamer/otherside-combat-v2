@@ -6,7 +6,7 @@
  *
  * Quem vê: o mestre e quem fez a ação (autor da mensagem). Some sozinho depois de aplicado ou em 40 s.
  */
-import { esc, setting, isStreamUser } from '../../util.mjs';
+import { esc, setting, streamOn, isStreamUser } from '../../util.mjs';
 import * as FU from '../../fu.mjs';
 import { fail } from '../../core/log.mjs';
 
@@ -41,7 +41,7 @@ export const Results = {
   },
 
   _mine(msg) {
-    if (isStreamUser()) return false;
+    if (isStreamUser() || (setting('tableLayout')==='baralho' && streamOn())) return false;
     if (game.user.isGM) return true;
     return msg.author?.id === game.user.id || msg.user?.id === game.user.id;
   },

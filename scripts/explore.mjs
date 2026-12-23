@@ -15,7 +15,8 @@ import { buffs } from './features/interlude/camp.mjs';
  * Quem escreve em documentos é sempre o cliente do mestre; os outros só pedem pelo socket.
  */
 import { Shell } from './features/shell/shell.mjs';
-import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
+import { travelHand } from './features/baralho/travel.mjs';
+import { MODULE_ID, esc, setting, streamOn, isStreamUser } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelIdea } from './explore-travel.mjs';
 
 import { enterScene } from './scenes.mjs';
@@ -1208,7 +1209,7 @@ export const Explore = {
       return this.refresh();
     }
     if (a === 'travel-die' && gm && this.planning && !this.event && !this.rolling) {
-      const die = Number(b.dataset.v);
+      const die = Number(b.dataset.v ?? b.closest('.osc-xev')?.querySelector('[name="pp-threat"]:checked')?.value);
       const here = this.partyHex();
       if (!here || !DICE.includes(die)) return;
       if(this.state().travelPaid)return ui.notifications.info('Este trecho já teve teste de viagem.');
@@ -1329,7 +1330,7 @@ export const Explore = {
       return;
     }
     const st = this.state();
-    const gm = game.user.isGM;
+    const gm = game.user.isGM && !(setting('tableLayout')==='baralho' && streamOn());
     const clk = this.clock();
     const here = this.partyHex();
     const terr = here ? TERRAINS[this.terrainOf(here)] : null;
@@ -1397,9 +1398,10 @@ export const Explore = {
     }
     // 0.26.0: masmorra em andamento ocupa o lugar do card (quando não há outro card aberto)
     if (!ev && gm && this.planning && !st.dg) {
+      const paper=setting('tableLayout')==='baralho';
       ev = `<div class="osc-xev"><div class="osc-xev-band">VIAGEM · AMEAÇA DO DIA</div>
         <div class="osc-xev-sub">Escolha a ameaça para rolar. Maior ameaça do trecho percorrido · d${suggested}</div>
-        <div class="osc-xev-btns">${DICE.map(d => `<button class="osc-xb ${d === suggested ? 'hot' : ''}" data-x="travel-die" data-v="${d}">${THREAT[d]} · d${d}${d !== finalDie(d,mods) ? ' → d'+finalDie(d,mods) : ''}</button>`).join('')}</div>
+        ${paper ? travelHand(suggested,mods) : `<div class="osc-xev-btns">${DICE.map(d => `<button class="osc-xb ${d === suggested ? 'hot' : ''}" data-x="travel-die" data-v="${d}">${THREAT[d]} · d${d}${d !== finalDie(d,mods) ? ' → d'+finalDie(d,mods) : ''}</button>`).join('')}</div>`}
         <div class="osc-xev-sub">Até ${mods.discover} · descoberta　 6+ · perigo</div>
         <div class="osc-xev-btns"><button class="osc-xb" data-x="cancel-plan">VOLTAR</button></div></div>`;
     }
@@ -1456,10 +1458,12 @@ export const Explore = {
           </details>`}
         </div>`
       : '';
+    const chosen=this.planning && this.root.querySelector('[name="pp-threat"]:checked')?.value;
     this.root.innerHTML = `${ctx}
       ${!this.editor && !ev && (this.lastTravel||st.lastTravel) ? `<div class="osc-travel-last">${esc(this.lastTravel||st.lastTravel)}</div>` : ''}
       ${this.editor ? '' : voteLine.replace('class="osc-xvote', 'class="osc-z5 osc-xvote')}
       ${ev.replace('class="osc-xev', 'class="osc-z4 osc-xev')}`;
+    if(chosen)for(const input of this.root.querySelectorAll('[name="pp-threat"]'))if(input.value===chosen)input.checked=true;
     const box = this.root.querySelector('.osc-xlogbox');
     box?.addEventListener('toggle', () => (this._logOpen = box.open));
     Shell.center('explore', this.root.querySelector('.osc-z4'), !!ev);
@@ -1469,6 +1473,7 @@ export const Explore = {
   _registerShell() {
     const on = () => setting('exploreOn') !== false && this.isMap() && !(game.combat?.started && game.combat?.scene?.id === canvas?.scene?.id);
     Shell.register('explore', {
+      paperParty:()=>this.heroes(),
       priority: 10,
       active: () => on() && !this.state().dg,
       strip: () => {
@@ -1493,6 +1498,7 @@ export const Explore = {
       onClick: (ev) => this._onClick(ev),
     });
     Shell.register('dungeon', {
+      paperParty:()=>this.heroes(),
       priority: 20,
       active: () => on() && !!this.state().dg,
       strip: () => {
