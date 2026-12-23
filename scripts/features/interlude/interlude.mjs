@@ -95,7 +95,7 @@ export const Interlude = {
     };
     for(const type of ['mouseover','focusin','change']) this.root.addEventListener(type,inspect);
     this.root.addEventListener('contextmenu',ev=>{
-      const btn=ev.target.closest('.osc-camp-pick');
+      const btn=ev.target.closest('.osc-camp-pick,button.pp-bed');
       if(btn){ev.preventDefault(); pickHeroColor(game.actors.get(btn.dataset.actor));}
     });
     Hooks.on('renderApplicationV2',campSheet);
@@ -442,6 +442,14 @@ export const Interlude = {
     const pick = s.picks[h.id] ?? {};
     const camp = h.getFlag(MODULE_ID, FLAG_CAMP) ?? [];
     const tone = setting('heroColors') !== false && colorOf(h);
+    if(setting('tableLayout')==='baralho'){
+      const tag=choose?'button':'article';
+      return '<'+tag+' class="pp-bed" '+(choose?'data-il="choose" data-actor="'+esc(h.id)+'"':'')+'>'+
+        '<span class="pp-camp-art"><img src="'+esc(artOf(h))+'" alt=""></span><b>'+esc(h.name)+'</b>'+
+        vitals(h)+'<span class="pp-stat">PI <strong>'+r.ip.value+'/'+r.ip.max+'</strong></span>'+
+        (s.rested?'<footer>'+(pick.bond?'Laço ✓':'Laço pendente')+(pick.act?' · Atividade ✓':'')+'</footer>':'')+
+        '</'+tag+'>';
+    }
     return `<div class="osc-il-hero ${this.selection===h.id?'is-chosen':''}" style="--camp-tone:${tone || '#bb98ff'}">
       ${choose ? `<button type="button" class="osc-camp-pick" data-il="choose" data-actor="${h.id}" aria-expanded="${this.selection === h.id}" title="Atividades e laços · Clique direito para mudar a cor">` : ''}
       <span class="camp-art"><img src="${esc(artOf(h))}"${frameAttr(h)} alt=""></span>
@@ -548,6 +556,15 @@ export const Interlude = {
         caption.textContent=card.querySelector('p')?.textContent;
         card.querySelector('summary').append(caption);
       }
+      Shell.center('interlude',null,false);
+      return;
+    }
+    if(paper&&!controls){
+      this.root.innerHTML='<div class="pp-stage pp-camp"><section class="pp-lodge"><header><b>'+
+        (s.rested?'Grupo descansado':s.place==='assentamento'?'Na estalagem':'À luz da fogueira')+'</b>'+
+        (gm&&!s.rested?'<button data-il="choose" data-actor="members">Grupo</button>':'')+
+        (gm?'<button data-il="choose" data-actor="exp">Experiência</button>':'')+
+        '</header><div>'+heroes.map(h=>this._heroCard(h,s,mine.includes(h))).join('')+'</div></section></div>';
       Shell.center('interlude',null,false);
       return;
     }

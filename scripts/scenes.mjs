@@ -6,9 +6,14 @@ const managed = (scene, kind) => scene?.getFlag(MODULE_ID, 'stageKind') === kind
 
 export const explorationMap = scene => !!scene?.getFlag?.(MODULE_ID,'explore')?.on;
 
+// Reaproveitar a arena apenas quando não sobrou nenhum participante anterior.
+// Não apagar documentos do mestre ao preparar a próxima luta.
+export const occupiedArena=scene=>managed(scene,'arena')&&[...(scene.tokens??[])].some(t=>
+  t.actorId||t.actor||t.getFlag?.(MODULE_ID,'spawned')||t.flags?.[MODULE_ID]?.attempt);
+
 export async function stageScene(kind, exclude) {
   if (!game.user.isGM || !names[kind]) throw Error('Cena indisponível.');
-  const existing = game.scenes.find(s => s.id!==exclude && !explorationMap(s) && managed(s, kind) && ![...game.combats].some(c => c.scene?.id === s.id));
+  const existing = game.scenes.find(s => s.id!==exclude && !explorationMap(s) && managed(s, kind) && !occupiedArena(s) && ![...game.combats].some(c => c.scene?.id === s.id));
   if (existing) return existing;
   const src = `modules/${MODULE_ID}/styles/${kind}.png`;
   const id = foundry.utils.randomID();

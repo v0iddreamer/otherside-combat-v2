@@ -31,7 +31,7 @@ export function pulse(host,point,id,label,kind){
   const shift=kind==='miss'?[0,34,0]:kind==='hit'?[0,-8,7,-4,2,0]:[0,-3,0];
   el.animate(shift.map(x=>({translate:x+'px 0'})),{duration:300});
 }
-export function strike(host,point,source,targets,rate,crit){
+export function strike(host,point,source,targets,rate,crit,ice){
   // A troca de alvo pode recriar os retratos e mover a roda durante o voo.
   for(const [i,{id,result}] of targets.entries()){
     const start=performance.now()+i*95/rate;
@@ -45,7 +45,7 @@ export function strike(host,point,source,targets,rate,crit){
       const f=calm(host)||!src||source===id?1:Math.min(1,(now-start)/Math.max(590,380/rate));
       if(f<1){
         const r=host.getBoundingClientRect();
-        bolt??=stamp(host,src,id,'bolt','',1400);
+        bolt??=stamp(host,src,id,ice?'bolt frost':'bolt',ice?'❄':'',1400);
         const dx=dst.x-src.x,dy=dst.y-src.y;
         bolt.style.left=(src.x+dx*f-r.left)+'px';
         bolt.style.top=(src.y+dy*f-r.top)+'px';
@@ -53,9 +53,16 @@ export function strike(host,point,source,targets,rate,crit){
         return requestAnimationFrame(frame);
       }
       bolt?.remove();
-      const miss=result==='miss';
+      const outcome=typeof result==='function'?result():result;
+      const miss=outcome==='miss';
       if(!miss&&!calm(host))stamp(host,dst,id,'spark','',400/rate,[{scale:.18},{scale:1.4,opacity:0}]);
-      pulse(host,point,id,miss?'Esquiva':crit?'Crítico':result==='hit'?'Acerto':'Efeito',miss?'miss':'hit');
+      if(ice&&!miss&&!calm(host)){
+        for(let j=0;j<7;j++){
+          const a=j*Math.PI*2/7;
+          stamp(host,dst,id,'crystal','❄',650/rate,[{scale:.3},{offset:.55,opacity:1},{transform:'translate('+Math.cos(a)*95+'px,'+Math.sin(a)*95+'px) rotate(80deg)',opacity:0}]);
+        }
+      }
+      if(outcome!=='cast')pulse(host,point,id,miss?'Esquiva':crit?'Crítico':outcome==='hit'?'Acerto':'Efeito',miss?'miss':'hit');
     }
     requestAnimationFrame(()=>requestAnimationFrame(frame));
   }

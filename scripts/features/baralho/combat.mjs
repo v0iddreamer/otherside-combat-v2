@@ -47,12 +47,14 @@ export function point(id){
 }
 export const center=id=>Effects.center(point(id));
 export const mounted=()=>!!host?.isConnected;
-export function strike(combat,source,keys,res,rate,crit){
+export function strike(combat,source,keys,res,rate,crit,ice=false){
   if(!mounted()||!combat)return;
   const cs=[...combat.combatants].filter(c=>c.actor);
   const find=k=>cs.find(c=>actorKey(c.actor)===k)?.id;
-  const targets=[...keys].map(k=>({id:find(k),result:res[k]})).filter(t=>t.id);
-  Effects.strike(host,point,source&&find(actorKey(source)),targets,rate,crit);
+  const targets=[...keys].map(k=>({id:find(k),result:()=>res[k]})).filter(t=>t.id);
+  const origin=source&&find(actorKey(source));
+  if(source&&!origin)return;
+  Effects.strike(host,point,origin,targets,rate,crit,ice);
 }
 export function condition(effect){
   if(!mounted()||effect.disabled||effect.isSuppressed)return;
@@ -142,15 +144,16 @@ export function renderPaper(stage,combat,state,party,entries,icons,act,tierOf){
     const r=FU.res(c.actor),tier=tierOf(c.actor);
     const ready=gm&&!pick&&FU.turnInfo(combat,c,state).canStart;
     const attrs='data-id="'+esc(c.id)+'" data-key="'+esc(key)+'"';
+    const emblem={soldier:'',elite:'◆',champion:'✦',minor:'♛',major:'♛',supreme:'♛'}[tier];
     const label=down?'Derrotado':ranks[tier]+(c.actor.system.villain?.value&&gm?' ◆ '+r.fp:'');
     const tags=FU.statusTags(c.actor);
     const status=tags.length&&!down?'<span class="pp-condition" title="'+esc(tags.join(' · '))+'">'+esc(tags[0])+(tags.length>1?' +'+(tags.length-1):'')+'</span>':'';
-    const content='<span class="pp-name"><b>'+esc(name)+'</b>'+status+'<small>'+label+'</small></span>'+
+    const content='<span class="pp-name">'+(emblem?'<i class="pp-emblem">'+emblem+'</i>':'')+'<b>'+esc(name)+'</b>'+status+'<small>'+label+'</small></span>'+
       (down?'':'<span class="pp-health">'+bar(r.hp,'hp')+(gm?'<small>'+r.hp.value+'/'+r.hp.max+' PV</small>':'')+'</span>'+
       (gm&&r.mp.max?'<span class="pp-health">'+bar(r.mp,'mp')+'<small>'+r.mp.value+'/'+r.mp.max+' PM</small></span>':''));
     return '<div data-tier="'+tier+'" data-foe-id="'+esc(c.id)+'" class="pp-foe '+(lead?.c===c?'lead ':'')+(target.has(key)?'marked':'')+'">'+(stream?'<div>'+content+'</div>':btn(content,allow?'toggle':'ppfocus',attrs+' title="'+esc(name)+'"'))+(ready?btn('Agir','start',attrs):'')+'</div>';
   });
-  const shown=Math.min(3,living.length);
+  const shown=Math.min(5,living.length);
   put('foes',rows.slice(0,shown).join('')+(!stream&&rows.length>shown?'<details><summary>+ '+(rows.length-shown)+(rows.length-shown===1?' criatura':' criaturas')+'</summary>'+rows.slice(shown).join('')+'</details>':''));
   put('party',party.map(c=>{
     const a=c.actor,t=FU.turnInfo(combat,c,state),on=target.has(actorKey(a)),ko=FU.outOfFight(c),crisis=FU.inCrisis(a);

@@ -1298,6 +1298,10 @@ export const Explore = {
     if (a.startsWith('dg-') && gm) return this._dgAction(a, b);
     if ((a.startsWith('set-') || a.startsWith('npc-')) && gm && this.event?.ct) return this._placeAction(a, b);
     if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places(), this.heroes());
+    if(a==='return-map'&&gm&&!game.combat?.started&&!setting('staging')?.scene&&!setting('exploreReturn')?.scene){
+      const map=game.scenes.get(b.dataset.v);
+      if(map?.getFlag(MODULE_ID,'explore')?.on)return enterScene(map).catch(err=>ui.notifications.error(err.message));
+    }
     if (a === 'back' && gm) return this.goBack().catch(err=>ui.notifications.error(err.message));
   },
 
@@ -1308,8 +1312,11 @@ export const Explore = {
     const ret = setting('exploreReturn') ?? {};
     const map = this.isMap();
     const combat = game.combat?.started && game.combat?.scene?.id === canvas?.scene?.id;
+    const arena=canvas.scene?.getFlag(MODULE_ID,'stageKind')==='arena';
+    const maps=arena&&!ret.scene&&game.user.isGM&&!streamOn()&&!game.combat?.started&&!setting('staging')?.scene?
+      game.scenes.filter(s=>s.id!==canvas.scene.id&&s.getFlag?.(MODULE_ID,'explore')?.on):[];
     const showBack = canvas.scene?.getFlag(MODULE_ID, "stageKind") !== "camp" && !streamOn() && game.user.isGM && (!map || (ret.attempt && ret.phase==='live' && !game.combats.get(ret.combat))) && ret.scene && !combat && !setting('staging')?.scene;
-    if (!map && !showBack) {
+    if (!map && !showBack && !maps.length) {
       this.root.replaceChildren();
       this.root.hidden = true;
       Shell.center('explore', null, false);
@@ -1320,6 +1327,11 @@ export const Explore = {
     const sc = document.querySelector('#scene-controls')?.getBoundingClientRect();
     this.root.style.setProperty('--xr', `${sb ? Math.max(12, window.innerWidth - sb.left + 12) : 12}px`);
     this.root.style.setProperty('--xl', `${sc ? sc.right + 12 : 80}px`);
+    if(maps.length){
+      this.root.innerHTML='<div class="osc-exp-back">'+maps.map(s=>'<button class="osc-xb hot" data-x="return-map" data-v="'+esc(s.id)+'">↶ Voltar ao mapa'+(maps.length>1?' · '+esc(s.name):'')+'</button>').join('')+'</div>';
+      Shell.center('explore',null,false);
+      return;
+    }
     if (showBack) {
       this.root.innerHTML = `<div class="osc-exp-back"><button class="osc-xb hot" data-x="back">⟲ VOLTAR AO MAPA</button></div>`;
       Shell.center('explore', null, false);

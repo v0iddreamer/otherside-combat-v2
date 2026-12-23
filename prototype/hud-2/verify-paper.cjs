@@ -78,6 +78,8 @@ async function run() {
  await page.setViewportSize({width:1920,height:1080});
  await click('.pp-cats [data-cat=spells]');
  await capture('heroi');
+ const clock=await page.locator('.pp-time').boundingBox(),party=await page.locator('.pp-party').boundingBox();
+ assert.ok(clock.x+clock.width<party.x);
  assert.equal(await page.locator('.pp-foe[data-tier=supreme]').count(),1);
  assert.equal(await page.locator('.pp-foe[data-tier=elite]').count(),1);
  assert.equal(await page.locator('.pp-foe[data-tier=soldier]').count(),2);
@@ -138,6 +140,16 @@ async function run() {
  });
  await page.waitForSelector('.pp-fx.status[data-target="5"]');
  assert.equal(await page.locator('.pp-foe[data-tier=supreme] .pp-condition').textContent(),'ENVENENADO');
+ await page.evaluate(()=>{
+   const cs=game.combat.combatants;
+   Hooks.callAll('projectfu.events.spell',{actor:cs[5].actor,item:{name:'Glacies',type:'spell',id:'glacies'},
+     targets:cs.slice(0,3).map(c=>({actor:c.actor}))});
+ });
+ await page.waitForSelector('.pp-fx.frost');
+ assert.equal(await page.locator('.pp-person').count(),3);
+ await page.waitForSelector('.pp-fx.crystal[data-target="2"]');
+ for(const id of ['0','1','2'])assert.equal(await page.locator('.pp-fx.crystal[data-target="'+id+'"]').count(),7);
+ await shot('glacies');
  await page.evaluate(()=>{game.combat.combatants[5].actor.statuses.clear();test.Stage.lastTargets.clear();renderPaperTest()});
  await page.evaluate(()=>{game.user.isGM=false;renderPaperTest()});
  assert.equal(await page.locator('.pp-person,.pp-member.marked,.pp-spell,.pp-actions').count(),0);
@@ -226,6 +238,10 @@ async function run() {
     test.Shell.register('interlude',{priority:40,active:()=>true,paperParty:()=>heroes,strip:()=>({label:'Grupo descansado',right:'Ermos'})});
     renderPaperTest();
     Interlude.refresh.call(view);
+    window.setupRest=()=>{
+      owner.getFlag=(m,k)=>k==='campTraining'?[]:get(m,k);
+      Interlude.refresh.call(view);
+    };
     window.showTrip=()=>{
        game.user.isGM=true;
        test.Shell.register('explore',{priority:80,active:()=>true,paperParty:()=>heroes,strip:()=>({scene:'Vale de Raska',right:'Dia 3 · Tarde'}),gm:()=>({items:['Rolar viagem','Avançar período','Acampar','Editor do mapa','Travar mapa','Ver como jogador'].map((label,i)=>({label,x:String(i),main:!i}))})});
@@ -238,6 +254,12 @@ async function run() {
  assert.equal(await page.locator('.pp-brief').count(),2);
  await click('.pp-activities [data-activity] summary');
  await capture('campOpen');
+ await page.evaluate(()=>setupRest());
+ await capture('repertorio');
+ assert.ok(await page.locator('.camp-library').evaluate(el=>{
+    const grid=el.querySelector('.camp-grid').getBoundingClientRect(),preview=el.querySelector('aside').getBoundingClientRect();
+    return grid.right<=preview.left&&el.scrollWidth<=el.clientWidth+1;
+ }));
  await page.evaluate(()=>showTrip());
  await capture('trip');
  await page.setViewportSize({width:1366,height:768});
@@ -274,7 +296,7 @@ async function run() {
    const rest=Object.assign(Object.create(Interlude),{root:camp,heroes:()=>heroes,visible:()=>config.interlude.on});
    test.Shell.modes.delete('interlude');
    view._registerShell();
-   test.Shell.register('interlude',{priority:40,active:()=>config.interlude.on,paperParty:()=>heroes,strip:()=>({label:'Acampamento',right:'Ermos'})});
+   test.Shell.register('interlude',{priority:40,active:()=>config.interlude.on,gm:()=>({items:[{il:'set-safe',label:'Local seguro'}]}),onClick:e=>{window.campAction=e.target.closest('[data-il]').dataset.il},paperParty:()=>heroes,strip:()=>({label:'Acampamento',right:'Ermos'})});
    window.sceneTest=(role,scene)=>{
      game.user.isGM=['gm','manual','preview'].includes(role);
      config.streamMode=role==='manual';config.streamUser=role==='obs'?game.user.id:'';
@@ -287,6 +309,13 @@ async function run() {
      state.dg=scene==='dungeon'?dg:null;
      view.isMap=()=>!config.interlude.on && scene!=='prep';
      renderPaperTest();view.refresh();rest.refresh();renderPreparation();test.Shell.render();
+   };
+   window.backTest=()=>{
+     sceneTest('gm','map');
+     view.isMap=()=>false;
+     canvas.scene.getFlag=(_,k)=>k==='stageKind'?'arena':null;
+     game.scenes=[{id:'original',getFlag:()=>({on:true})}];
+     view.refresh();
    };
    sceneTest('gm','map');
  });
@@ -336,6 +365,13 @@ async function run() {
      await shot(id);
    }
  }
+ await page.evaluate(()=>sceneTest('gm','rest'));
+ await click('[data-sh=paper]');
+ await click('.pp-menu [data-il=set-safe]');
+ assert.equal(await page.evaluate(()=>window.campAction),'set-safe');
+ await page.evaluate(()=>backTest());
+ await page.waitForSelector('.osc-exp-back [data-v=original]');
+ assert.ok(await page.locator('.osc-exp-back button').evaluate(el=>getComputedStyle(el).pointerEvents==='auto'));
  assert.deepEqual(errors,[]);
  console.log('Baralho OK');
  }finally{if(br)await br.close();srv.close();}

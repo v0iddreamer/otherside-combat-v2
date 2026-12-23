@@ -7,7 +7,7 @@ const sections=[
   ['Viagem','exploreOn npcPortraits'],
   ['Apresentação','intensity cutIns cutInVillain skillBand battleScreens critArt'],
   ['Transmissão','streamMode streamUser streamView streamVolume streamFollowsGm'],
-  ['Foundry','hideTah hideFoundry hideFoundryTarget hideFoundryNumbers debug'],
+  ['Foundry','hideFoundry hideFoundryTarget hideFoundryNumbers debug'],
   ['Outros estilos','theme hud2Theme uiScale tokenLabels heroColors foeFocus glowTurn foeIdle glitch']
 ];
 function control(key,config,value){

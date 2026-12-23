@@ -216,6 +216,7 @@ export class Stage {
     } catch (err) {
       quiet('stage: sem ResizeObserver', err);
     }
+    Hooks.on('projectfu.events.spell',event=>this.#spell(event));
     Hooks.on('createChatMessage', (msg) => this.#attackFx(msg));
     Hooks.on('createChatMessage', (msg) => this.#rememberTargets(msg));
     Hooks.on('createChatMessage', (msg) => this.#recordAction(msg));
@@ -416,7 +417,7 @@ export class Stage {
     const showStage = enabled && (!!combat || game.user.isGM);
     e.stage.hidden = !showStage;
     document.body.classList.toggle('osc-combat', enabled && !!combat);
-    document.body.classList.toggle('osc-hide-tah', enabled && !!combat && setting('hideTah') !== false);
+    document.body.classList.toggle('osc-hide-tah', enabled);
     document.body.classList.toggle('osc-hide-foundry', enabled && !!combat && setting('hideFoundry') !== false);
     if (!showStage || !combat) {
       this.#clearTurnUi();
@@ -857,11 +858,59 @@ export class Stage {
     return out;
   }
 
+  static #casts=new Map();
+  static #paperImpact(actor,item,keys,res,critical,channel){
+    const combat=FU.activeCombat();
+    if(!combat||!Paper.mounted()||!keys.size)return;
+    const s=item?.system;
+    const ice=(s?.damageType?.value??s?.rollInfo?.damage?.type?.value??s?.damage?.type?.value)==='ice'||/glacies/i.test(item?.name??'');
+    // Um lançamento pode chegar pelo evento e pela mensagem, em qualquer ordem.
+    const now=Date.now();
+    for(const [k,v] of this.#casts)if(now-v.time>2200)this.#casts.delete(k);
+    const selected=new Set();
+    for(const key of keys){
+      const k=JSON.stringify([combat.id,FU.turnKey(combat),actor?.id,key]);
+      const previous=this.#casts.get(k);
+      if(previous&&previous.channel!==channel&&item?.id&&item.id===previous.item){
+        this.#casts.delete(k);
+        if(previous.channel==='spell'&&res[key])previous.res[key]=res[key];
+        continue;
+      }
+      this.#casts.set(k,{time:now,channel,item:item?.id,res});
+      selected.add(key);
+    }
+    if(selected.size)Paper.strike(combat,actor,selected,res,attackRate(),critical,ice);
+  }
+  static #spell(event,channel='spell'){
+    if(!Paper.mounted()||!event?.actor||!FU.activeCombat())return;
+    const {actor,item}=event;
+    const supplied=Array.from(event.targets??[]);
+    const targets=supplied.length?supplied:FU.recentTargets(actor,item);
+    const keys=new Set(),res={};
+    for(const t of targets){
+      const doc=t?.actor??t?.token?.actor??(typeof t==='string'?fromUuidSync(t):t?.uuid?fromUuidSync(t.uuid):t);
+      const a=doc?.actor??doc;
+      if(!a?.id)continue;
+      const key=actorKey(a);
+      keys.add(key);
+      res[key]=['miss','hit'].includes(t.result)?t.result:'cast';
+    }
+    if(!keys.size)return;
+    this.lastTargets=keys;
+    this.refresh();
+    this.#paperImpact(actor,item,keys,res,false,channel);
+  }
   static #rememberTargets(msg) {
     if(msg.visible===false||msg.isContentVisible===false||(msg.blind&&!game.user.isGM))return;
     try {
       const check = msg.getFlag?.('projectfu', 'Check');
+      const itemId=msg.getFlag?.('projectfu','Item')??check?.itemUuid;
+      const item=typeof itemId==='string'?fromUuidSync(itemId):null;
       const list = check?.additionalData?.targets;
+      if(!list?.length&&item?.type==='spell'&&item.parent){
+        this.#spell({actor:item.parent,item},'chat');
+        return;
+      }
       if (!Array.isArray(list)) return;
       const keys = new Set();
       const res = {};
@@ -876,7 +925,7 @@ export class Stage {
       this.lastTargets = keys;
       if(Paper.mounted()&&keys.size){
         const src=check.actorUuid?fromUuidSync(check.actorUuid):null;
-        Paper.strike(FU.activeCombat(),src?.actor??src,keys,res,attackRate(),check.critical);
+        this.#paperImpact(src?.actor??src??item?.parent,item,keys,res,check.critical,'chat');
       }
       if (Object.keys(res).length) {
         this.defResult = { stamp: Date.now(), res, crit: !!check.critical, fumble: !!check.fumble };
