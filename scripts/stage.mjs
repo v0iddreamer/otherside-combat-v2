@@ -21,6 +21,7 @@ import { grayCanvas } from './foe-focus.mjs';
 import { GroupCheck } from './group-check.mjs';
 import { fitArt, fitAll, frameAttr, installPortraitFallback } from './art-fit.mjs';
 import { openFrameEditor } from './frame-editor.mjs';
+import { applyHud2Theme } from './features/hud2/presentation.mjs';
 import { applyPersonal, pset, openPersonalize } from './personal.mjs';
 import { Bus } from './core/bus.mjs';
 import { quiet } from './core/log.mjs';
@@ -385,6 +386,7 @@ export class Stage {
     document.body.classList.toggle('osc-stream', stream);
     this.root.dataset.stream = stream ? '1' : '0';
     this.root.dataset.bigtext = pset('bigText') === false ? '0' : '1';
+    applyHud2Theme(this.root, enabled ? pset('hud2Theme') : null);
     applyPersonal(this.root); // escolhas de cada pessoa (tema, cores, fontes…) por cima das da mesa
     syncFoeColors(this.root); // barras dos inimigos no tema da mesa (sem a cor do herói)
     // cut-in de turno tocando: comandos travados até ele terminar (animações não se sobrepõem)

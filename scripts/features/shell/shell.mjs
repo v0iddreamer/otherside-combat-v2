@@ -14,6 +14,8 @@ import {reactions} from '../forge/powers.mjs';
  * (variáveis --sh-l, --sh-r, --sh-t, --sh-b no #osc-root), para nada ficar por cima dela.
  */
 import { MODULE_ID, esc, setting, streamOn, isStreamUser } from '../../util.mjs';
+import { PREVIEW } from '../../core/migration.mjs';
+import { pset } from '../../personal.mjs';
 import { quiet, fail } from '../../core/log.mjs';
 import { applyHud2Theme, combatRibbon, explorationRibbon, travelToolbar } from '../hud2/presentation.mjs';
 
@@ -161,7 +163,7 @@ export const Shell = {
   render() {
     this.measure();
     const on = setting('enabled') !== false;
-    applyHud2Theme(this.host, on ? setting('hud2Theme') : null);
+    applyHud2Theme(this.host, on ? pset('hud2Theme') : null);
     const cur = on ? this.current() : null;
     this.host.dataset.mode = cur?.id ?? '';
     this.syncChat(cur?.id === 'combat');
@@ -258,7 +260,7 @@ export const Shell = {
       ? `<div class="osc-z3-sec osc-z3-gear">
           ${this.button({ act: 'personal', label: 'Aparência', title: 'Tema, cores, fontes e tamanho só na sua tela' })}
           ${inCombat && !horizon ? this.button({ act: 'layout', label: 'Posicionar HUD', title: 'Arrastar os blocos do combate (só na sua tela)' }) : ''}
-          ${this.button({ act: 'migration', label: 'Dados da prévia' })}
+          ${MODULE_ID !== PREVIEW && !game.modules?.get?.(PREVIEW)?.active ? this.button({ act: 'migration', label: 'Dados da prévia' }) : ''}
           ${this.button({ act: 'settings', label: 'CONFIGURAÇÕES' })}
         </div>`
       : '';
@@ -300,16 +302,17 @@ export const Shell = {
    * só se fomos nós que recolhemos. API da barra lateral do Foundry v13/v14 (expand/collapse).
    */
   syncChat(inCombat) {
-    if (inCombat === this._chatCombat) return;
-    this._chatCombat = inCombat;
     const sb = ui?.sidebar;
-    if (!sb || setting('chatCombat') === false || isStreamUser()) return;
+    if (!sb) return;
+    const collapse = inCombat && setting('chatCombat') !== false && !streamOn();
+    if (collapse === this._chatCombat) return;
+    this._chatCombat = collapse;
     try {
       const expanded = sb.expanded ?? !sb._collapsed;
-      if (inCombat && expanded) {
+      if (collapse && expanded) {
         (sb.collapse ?? (() => sb.toggleExpanded?.(false))).call(sb);
         this._weCollapsed = true;
-      } else if (!inCombat && this._weCollapsed) {
+      } else if (!collapse && this._weCollapsed) {
         (sb.expand ?? (() => sb.toggleExpanded?.(true))).call(sb);
         this._weCollapsed = false;
       }

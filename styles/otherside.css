@@ -48,7 +48,7 @@
   position: fixed; inset: 0; z-index: 60; pointer-events: none;
   font-family: var(--f-ui); color: var(--ink);
 }
-#osc-root[data-theme="neonnoir"] {
+#osc-root[data-theme="neonnoir"], #osc-root[data-mode][data-hud2-theme][data-theme="neonnoir"] {
   --panel: #05030a; --panel-a: rgba(5, 3, 10, .94); --ink: #f4f0ff; --ink-dark: #05030a; --muted: #b9b4d6; --faded: #6c6585;
   --accent: #c6ff3d; --halo: #ff2bd6; --hp: #22f0ff; --mp: #ff2bd6; --gold: #c6ff3d; --track: #1d1530; --edge: #22f0ff; --ally: #22f0ff;
   --band: repeating-linear-gradient(90deg, #ff2bd6 0 12px, #05030a 12px 18px, #22f0ff 18px 30px, #05030a 30px 36px);
@@ -60,7 +60,7 @@
   --ci-foe-dim: radial-gradient(ellipse at 30% 40%, rgba(42, 15, 69, .7), rgba(7, 4, 14, .9));
   --cmd-hot-bg: #c6ff3d; --cmd-hot-ink: #05030a;
 }
-#osc-root[data-theme="classic"] {
+#osc-root[data-theme="classic"], #osc-root[data-mode][data-hud2-theme][data-theme="classic"] {
   --panel: #1d3b37; --panel-a: rgba(29, 59, 55, .96); --ink: #e8e2c8; --ink-dark: #0f2422; --muted: #9fb8b1; --faded: #6e8781;
   --accent: #e8e2c8; --halo: #0f2422; --hp: #7fe0b0; --mp: #8fc4ff; --gold: #f2d58a; --bad: #ff8a7a; --track: #0f2422; --edge: #e8e2c8; --ally: #7fe0b0;
   --band: linear-gradient(#e8e2c8, #e8e2c8);
@@ -72,7 +72,7 @@
   --ci-foe-dim: radial-gradient(ellipse at 70% 40%, rgba(36, 15, 18, .6), rgba(20, 8, 10, .85));
   --cmd-hot-bg: #e8e2c8; --cmd-hot-ink: #0f2422;
 }
-#osc-root[data-theme="fantasy"] {
+#osc-root[data-theme="fantasy"], #osc-root[data-mode][data-hud2-theme][data-theme="fantasy"] {
   --panel: #1f170c; --panel-a: rgba(31, 23, 12, .95); --ink: #f3dfa3; --ink-dark: #1f170c; --muted: #bfa774; --faded: #7d6c4a;
   --accent: #d4af5a; --halo: #4a3a1e; --hp: #9fdc8a; --mp: #8fb6ff; --gold: #f3dfa3; --bad: #ff8a6a; --track: #3a2c16; --edge: #d4af5a; --ally: #9fdc8a;
   --f-px: 'OSC Cinzel', Cinzel, Georgia, serif; --f-ui: 'OSC Cinzel', Cinzel, Georgia, serif; --f-title: var(--f-px);
@@ -1016,8 +1016,8 @@ body.osc-stream .osc-stream-exit { display: block; }
 
 /* vida rosa, mana azul */
 #osc-root { --life: #ff5fa2; --mana: #59d8ff; }
-#osc-root[data-theme="neonnoir"] { --life: #ff2bd6; --mana: #22f0ff; }
-#osc-root[data-theme="classic"], #osc-root[data-theme="fantasy"] { --life: var(--hp); --mana: var(--mp); }
+#osc-root[data-theme="neonnoir"], #osc-root[data-mode][data-hud2-theme][data-theme="neonnoir"] { --life: #ff2bd6; --mana: #22f0ff; }
+#osc-root:is([data-theme="classic"],[data-theme="fantasy"]), #osc-root[data-mode][data-hud2-theme]:is([data-theme="classic"],[data-theme="fantasy"]) { --life: var(--hp); --mana: var(--mp); }
 .osc-hpn { color: var(--life); }
 .osc-mpn { color: var(--mana); }
 .osc-bar-hp i, .osc-def-hp i { background: var(--life); }
@@ -1212,7 +1212,7 @@ body.osc-stream .osc-stream-exit { display: block; }
 .osc-sub, .osc-pick, .osc-watch { z-index: 5; }
 
 /* ===== 0.18.0: temas novos ===== */
-#osc-root[data-theme="synthwave"] {
+#osc-root[data-theme="synthwave"], #osc-root[data-mode][data-hud2-theme][data-theme="synthwave"] {
   --panel: #1a0b2e; --panel-a: rgba(26, 11, 46, .94); --ink: #fff4ec; --ink-dark: #12061f; --muted: #f1c9e6; --faded: #8a6aa3;
   --accent: #ff7a3d; --halo: #ff3cac; --hp: #3cf2ff; --mp: #ff3cac; --gold: #ffd166; --track: #2d1550; --edge: #ffd166; --ally: #3cf2ff;
   --life: #ff3cac; --mana: #3cf2ff;
@@ -1226,7 +1226,7 @@ body.osc-stream .osc-stream-exit { display: block; }
   --ci-foe-dim: linear-gradient(180deg, rgba(18, 6, 31, .85), rgba(80, 20, 90, .7));
   --cmd-hot-bg: #ff7a3d; --cmd-hot-ink: #12061f;
 }
-#osc-root[data-theme="crystal"] {
+#osc-root[data-theme="crystal"], #osc-root[data-mode][data-hud2-theme][data-theme="crystal"] {
   --panel: #0d2233; --panel-a: rgba(13, 34, 51, .78); --ink: #f2fbff; --ink-dark: #0a1a28; --muted: #bfe6f5; --faded: #6f9bb0;
   --accent: #9fe8ff; --halo: #e6faff; --hp: #9fe8ff; --mp: #c9b6ff; --gold: #e6faff; --track: #183a52; --edge: #e6faff; --ally: #9fe8ff;
   --life: #ff9ec7; --mana: #9fe8ff;
@@ -1241,7 +1241,7 @@ body.osc-stream .osc-stream-exit { display: block; }
   --cmd-hot-bg: #e6faff; --cmd-hot-ink: #0a1a28;
 }
 #osc-root[data-theme="crystal"] .osc-neon, #osc-root[data-theme="crystal"] .osc-card { backdrop-filter: blur(6px); }
-#osc-root[data-theme="terminal"] {
+#osc-root[data-theme="terminal"], #osc-root[data-mode][data-hud2-theme][data-theme="terminal"] {
   --panel: #021006; --panel-a: rgba(2, 16, 6, .95); --ink: #b8ffc8; --ink-dark: #021006; --muted: #6fd68a; --faded: #2f7a45;
   --accent: #39ff6a; --halo: #0b3d1a; --hp: #39ff6a; --mp: #ffd84a; --gold: #ffd84a; --bad: #ff5a3c; --track: #06240f; --edge: #39ff6a; --ally: #39ff6a;
   --life: #39ff6a; --mana: #ffd84a;
@@ -1256,7 +1256,7 @@ body.osc-stream .osc-stream-exit { display: block; }
   --cmd-hot-bg: #39ff6a; --cmd-hot-ink: #021006;
 }
 #osc-root[data-theme="terminal"] #osc-stage { text-shadow: 0 0 6px rgba(57, 255, 106, .45); }
-#osc-root[data-theme="sakura"] {
+#osc-root[data-theme="sakura"], #osc-root[data-mode][data-hud2-theme][data-theme="sakura"] {
   --panel: #2a1420; --panel-a: rgba(42, 20, 32, .93); --ink: #fff3f7; --ink-dark: #2a1420; --muted: #f5c9d8; --faded: #a07a8a;
   --accent: #ffa6c9; --halo: #fff3f7; --hp: #9fe3c4; --mp: #c7a6ff; --gold: #ffe3a6; --track: #3d1e2e; --edge: #fff3f7; --ally: #9fe3c4;
   --life: #ff7fae; --mana: #b6a6ff;
@@ -1270,7 +1270,7 @@ body.osc-stream .osc-stream-exit { display: block; }
   --ci-foe-dim: radial-gradient(ellipse at 70% 30%, rgba(90, 24, 48, .6), rgba(20, 8, 14, .9));
   --cmd-hot-bg: #ffa6c9; --cmd-hot-ink: #2a1420;
 }
-#osc-root[data-theme="blood"] {
+#osc-root[data-theme="blood"], #osc-root[data-mode][data-hud2-theme][data-theme="blood"] {
   --panel: #120406; --panel-a: rgba(18, 4, 6, .95); --ink: #fbe9ea; --ink-dark: #120406; --muted: #d8a3a8; --faded: #7a4a4f;
   --accent: #ff2a3a; --halo: #5a0a10; --hp: #ff2a3a; --mp: #c9c2c4; --gold: #e8c48a; --bad: #ff2a3a; --track: #2a0a0e; --edge: #ff2a3a; --ally: #e8c48a;
   --life: #ff2a3a; --mana: #c9c2c4;
@@ -1284,7 +1284,7 @@ body.osc-stream .osc-stream-exit { display: block; }
   --ci-foe-dim: radial-gradient(ellipse at 70% 40%, rgba(90, 10, 16, .7), rgba(5, 1, 2, .94));
   --cmd-hot-bg: #ff2a3a; --cmd-hot-ink: #fbe9ea;
 }
-#osc-root[data-theme="mono"] {
+#osc-root[data-theme="mono"], #osc-root[data-mode][data-hud2-theme][data-theme="mono"] {
   --panel: #000; --panel-a: rgba(0, 0, 0, .95); --ink: #fff; --ink-dark: #000; --muted: #d0d0d0; --faded: #808080;
   --accent: #fff; --halo: #000; --hp: #fff; --mp: #a8a8a8; --gold: #fff; --bad: #fff; --track: #2a2a2a; --edge: #fff; --ally: #fff;
   --life: #fff; --mana: #a8a8a8;
