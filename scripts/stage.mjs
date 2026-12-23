@@ -220,6 +220,7 @@ export class Stage {
     Hooks.on('createChatMessage', (msg) => this.#rememberTargets(msg));
     Hooks.on('createChatMessage', (msg) => this.#recordAction(msg));
     Sync.init(() => this.refresh());
+    Hooks.on('createActiveEffect',effect=>requestAnimationFrame(()=>Paper.condition(effect)));
     Hooks.on('preUpdateActor', (actor) => this.#remember(actor));
     Hooks.on('updateActor', (actor, changes) => this.#onResource(actor, changes));
 
@@ -500,7 +501,7 @@ export class Stage {
       for(const k of ['gm','detail','pick','draw','sub','watch','world','banner','fan'])this.#set(e[k],'');
       this.#defLineup='';
       grayCanvas(false);
-      Paper.renderPaper(this,combat,state,party,(a,k)=>this.#entries(a,k),ICONS,this.#lastAct);
+      Paper.renderPaper(this,combat,state,party,(a,k)=>this.#entries(a,k),ICONS,this.#lastAct,a=>this.#tierOf(a));
       return;
     }
     if (!commanding) this.#fanHero = null;
@@ -857,6 +858,7 @@ export class Stage {
   }
 
   static #rememberTargets(msg) {
+    if(msg.visible===false||msg.isContentVisible===false||(msg.blind&&!game.user.isGM))return;
     try {
       const check = msg.getFlag?.('projectfu', 'Check');
       const list = check?.additionalData?.targets;
@@ -872,6 +874,10 @@ export class Stage {
         if (t.result === 'hit' || t.result === 'miss') res[k] = t.result;
       }
       this.lastTargets = keys;
+      if(Paper.mounted()&&keys.size){
+        const src=check.actorUuid?fromUuidSync(check.actorUuid):null;
+        Paper.strike(FU.activeCombat(),src?.actor??src,keys,res,attackRate(),check.critical);
+      }
       if (Object.keys(res).length) {
         this.defResult = { stamp: Date.now(), res, crit: !!check.critical, fumble: !!check.fumble };
         this.#scheduleDefExit(res);
@@ -1577,6 +1583,7 @@ export class Stage {
   }
 
   static #attackFx(msg) {
+    if(Paper.mounted())return;
     try {
       const why = (m) => console.debug(`${MODULE_ID} | animação de ataque: ${m}`);
       if (setting('reduceFx') === true) return why('efeitos reduzidos');
@@ -1694,6 +1701,7 @@ export class Stage {
   static #popNumber(combat, actor, delta, kind) {
     const c = [...combat.combatants].find((x) => x.actor && x.actor.uuid === actor.uuid);
     if (!c) return;
+    if(Paper.mounted())return Paper.resource(c.id,delta,kind);
     let box = null;
     const card = this.els.cards.querySelector(`[data-id="${c.id}"]`);
     const defP = this.#portraitOf(c.id);
@@ -1946,11 +1954,7 @@ export class Stage {
         quiet('stage', err);
       }
     }
-    const paperPoint=Paper.point(c.id);
-    if(paperPoint){
-      const r=paperPoint.getBoundingClientRect();
-      return {x:r.left+r.width/2,y:r.top+r.height*.45};
-    }
+    if(Paper.mounted())return Paper.center(c.id);
     const defP = this.#portraitOf(c.id);
     if (defP?.offsetWidth) {
       // mede pela posição no layout (sem a animação de entrada, que desloca o retrato)

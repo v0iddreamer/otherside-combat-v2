@@ -217,7 +217,8 @@ export const Shell = {
       }).join('');
       const title=info?.scene||label;
       const timing=cur?.id==='explore'?esc((info?.right||'').split(' · ')[0])+'<small>'+esc((info?.right||'').split(' · ')[1]||'')+'</small>':other?esc(info?.right||''):'Rodada '+esc(String(info?.round??''))+'<small>'+esc(info?.side||'')+'</small>';
-      const mode=gm?'<div class="pp-tools"><b>Mestre</b>'+tabs.replace('INTERLÚDIO','Descanso').replace('EXPLORAÇÃO','Exploração').replace('COMBATE','Combate')+'<button data-act="gcheck">Pedir teste</button><button data-sh="paper">Mesa ▾</button></div>':streamOn()?'':'<button class="pp-local" data-act="personal">Minha tela</button>';
+      const mode=gm?'<div class="pp-tools">'+(other?'<b>Mestre</b>'+tabs.replace('INTERLÚDIO','Descanso').replace('EXPLORAÇÃO','Exploração').replace('COMBATE','Combate')+'<button data-act="gcheck">Pedir teste</button>':'')+'<button data-sh="paper">Mesa ▾</button></div>':streamOn()?'':'<button class="pp-local" data-act="personal">Minha tela</button>';
+      this.paperTabs=gm&&!other?tabs+'<button data-act="gcheck">Pedir teste</button>':'';
       const content=(other&&cur?'<div class="pp-place">'+esc(title)+'</div><div class="pp-party">'+group+'</div>':'')+(timing?'<div class="pp-time">'+timing+'</div>':'')+mode;
       el.hidden=!content;
       if(el._h!==content){el.innerHTML=content;el._h=content}
@@ -284,10 +285,10 @@ export const Shell = {
         </div>`
       : '';
     if(this.paper){
-      const panel=items.filter(it=>!cur.m.preview?.()||it.x==='asplayer').map(it=>this.button(it,cur.id)).join('');
+      const panel=items.filter(it=>!inCombat||it.act!=='start').filter(it=>!cur.m.preview?.()||it.x==='asplayer').map(it=>this.button(it,cur.id)).join('');
       const tools=inCombat?reactions(game.combat).map(it=>this.button(it)).join('')+this.button({act:'battlebg',label:'Cenário'})+this.button({act:'roster',label:'Adicionar criaturas'}):this.button({act:'endsession',label:'Fim da sessão'});
       const content='<div class="pp-mode" data-sec="'+esc(cur?.id??'')+'">'+panel+'</div>'+
-        (this.paperOpen?'<div class="pp-menu">'+tools+this.button({act:'openforge',label:'Forja de Criaturas'})+
+        (this.paperOpen?'<div class="pp-menu">'+this.paperTabs+tools+this.button({act:'openforge',label:'Forja de Criaturas'})+
           this.button({act:'addheroes',label:inCombat?'Adicionar heróis':'Preparar encontro'})+
           this.button({act:'settings',label:'Ajustes da mesa'})+this.button({act:'personal',label:'Minha tela'})+this.button({act:'migration',label:'Migração'})+'</div>':'');
       if(this.els.bar._h!==content){this.els.bar.innerHTML=content;this.els.bar._h=content}

@@ -3,7 +3,7 @@ const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
-const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><link rel="stylesheet" href="/styles/horizon.css"><link rel="stylesheet" href="/styles/baralho.css"><div id="osc-root"></div>';
+const html='<!doctype html><meta charset="utf-8"><style>button{align-items:center;height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><link rel="stylesheet" href="/styles/horizon.css"><link rel="stylesheet" href="/styles/baralho.css"><div id="osc-root"></div>';
 async function run() {
  const root=resolve(__dirname,'../..');
  const srv=createServer(async(req,res)=>{
@@ -30,8 +30,12 @@ async function run() {
    window.config={enabled:true,hud2Theme:'arcade',sfxVolume:0,chatCombat:false,bigText:true};
    window.CONFIG={statusEffects:[]};
    window.canvas={ready:true,tokens:{placeables:[],get:()=>null},scene:null};
-   window.Hooks={on(){},callAll(){}};
-   window.foundry={utils:{deepClone:structuredClone},applications:{api:{}}};
+   const listeners=new Map();
+   window.Hooks={
+     on(k,f){if(!listeners.has(k))listeners.set(k,[]);listeners.get(k).push(f)},
+     callAll(k,...a){for(const fn of listeners.get(k)??[])fn(...a)}
+   };
+   window.foundry={utils:{deepClone:structuredClone,getProperty:(o,k)=>k.split('.').reduce((v,p)=>v?.[p],o)},applications:{api:{}}};
    window.ui={sidebar:{},notifications:{warn:console.warn,info:msg=>window.notice=msg,error:console.error}};
    document.body.innerHTML='<div id="sidebar" style="position:fixed;right:0;width:330px;height:100%"></div><div id="scene-controls" style="height:300px;width:86px"></div>';
    document.body.style.background='url(/styles/arena.png) center/cover fixed';
@@ -74,6 +78,10 @@ async function run() {
  await page.setViewportSize({width:1920,height:1080});
  await click('.pp-cats [data-cat=spells]');
  await capture('heroi');
+ assert.equal(await page.locator('.pp-foe[data-tier=supreme]').count(),1);
+ assert.equal(await page.locator('.pp-foe[data-tier=elite]').count(),1);
+ assert.equal(await page.locator('.pp-foe[data-tier=soldier]').count(),2);
+ assert.equal(await page.locator('.pp-party .pp-track').evaluateAll(es=>es.every(e=>e.clientWidth>8)),true);
  assert.equal(await page.evaluate(()=>originalToken.renderable),false);
  await click('[data-sh=paper]');
  await page.waitForSelector('.pp-menu [data-act=openforge]');
@@ -83,10 +91,29 @@ async function run() {
  await click('.pp-spell');
  await click('.pp-actions [data-act=executeAction]');
  await capture('escolha');
- await click('.pp-foe:nth-child(2) button');
+ assert.equal(await page.locator('.pp-targets details').count(),2);
+ await click('.pp-targets details:nth-child(2) summary');
+ await click('.pp-targets [data-key="6"]');
+ await page.waitForSelector('.pp-targets [data-key="6"][aria-pressed=true]');
+ assert.equal(await page.locator('.pp-targets details[open]').count(),2);
  await page.waitForTimeout(620);
  await capture('giro');
  assert.equal(await page.locator('.pp-unit.front.marked').count(),1);
+ await page.evaluate(()=>{
+   config.attackSpeed=90;
+   for(const id of ['fu-azure-compendia','sequencer'])game.modules.set(id,{active:true});
+   window.strike=(actor,target,result)=>Hooks.callAll('createChatMessage',{
+     getFlag:(_,k)=>k==='Check'?{actorUuid:'Actor.'+actor,additionalData:{targets:[{uuid:'Actor.'+target,result}]}}:null
+   });
+   test.Stage.picking=null;
+   strike(0,5,'hit');
+ });
+ await page.waitForSelector('.pp-fx.spark[data-target="5"]');
+ assert.ok(await page.evaluate(()=>{
+    const r=document.querySelector('.pp-unit[data-id="5"] img').getBoundingClientRect();
+    const spark=document.querySelector('.pp-fx.spark').getBoundingClientRect();
+    return Math.abs(r.x+r.width/2-spark.x-spark.width/2)<4;
+ }));
  await page.evaluate(()=>{game.combat.combatant=game.combat.combatants[5];renderPaperTest()});
  await capture('criatura');
  await click('.pp-spell');
@@ -94,6 +121,24 @@ async function run() {
  await click('.pp-actions [data-act=executeAction]');
  await click('.pp-member');
  await page.waitForSelector('.pp-person');
+ await page.evaluate(()=>{test.Stage.picking=null;strike(5,0,'hit')});
+ await page.waitForSelector('.pp-fx.hit[data-target="0"]');
+ await page.evaluate(()=>{
+   const a=game.combat.combatants[0].actor;
+   Hooks.callAll('preUpdateActor',a);
+   a.system.resources.hp.value-=8;
+   Hooks.callAll('updateActor',a,{system:{resources:a.system.resources}});
+ });
+ await page.waitForSelector('.pp-fx.damage[data-target="0"]');
+ assert.equal(await page.locator('.pp-fx.damage').textContent(),'-8 PV');
+ await page.evaluate(()=>{
+   const a=game.combat.combatants[5].actor;
+   a.statuses.add('poisoned');
+   Hooks.callAll('createActiveEffect',{parent:a,statuses:new Set(['poisoned'])});
+ });
+ await page.waitForSelector('.pp-fx.status[data-target="5"]');
+ assert.equal(await page.locator('.pp-foe[data-tier=supreme] .pp-condition').textContent(),'ENVENENADO');
+ await page.evaluate(()=>{game.combat.combatants[5].actor.statuses.clear();test.Stage.lastTargets.clear();renderPaperTest()});
  await page.evaluate(()=>{game.user.isGM=false;renderPaperTest()});
  assert.equal(await page.locator('.pp-person,.pp-member.marked,.pp-spell,.pp-actions').count(),0);
  await page.evaluate(()=>{game.user.isGM=true;config.streamMode=true;renderPaperTest()});
@@ -109,6 +154,8 @@ async function run() {
  await page.setViewportSize({width:1366,height:768});
  await page.evaluate(()=>{document.querySelector('#sidebar').style.display='block';config.bigText=true;renderPaperTest()});
  await capture('compacto');
+ assert.ok(await page.locator('.pp-party').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ assert.ok(await page.locator('.pp-member .pp-track').evaluateAll(es=>es.every(el=>el.clientWidth>5)));
  for(const role of ['gm','owner','watch','obs','manual']){
    for(const phase of ['ready','hero','foe','hidden']){
      await page.evaluate(([role,phase])=>{
@@ -125,6 +172,7 @@ async function run() {
      if(['obs','manual'].includes(role))
        assert.equal(await page.locator('.pp-stage button,.pp-tools,.pp-local,.pp-menu').count(),0,role+phase);
      if(role!=='gm'&&phase==='hidden')assert.equal(await page.locator('.pp-person,.pp-member[data-id="0"]').count(),0,role);
+     assert.equal(await page.locator('.pp-mode[data-sec=combat] [data-act=start]').count(),0);
      await shot(phase+'-'+role);
    }
  }

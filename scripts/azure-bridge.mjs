@@ -71,12 +71,18 @@ const isProxy = (o) => !!o && typeof o === 'object' && o.__osc === true;
 const fromAzure = () => new Error().stack?.includes('/' + AZURE + '/');
 
 /** Adapta retratos sem token e cópias de impacto do Azure. */
+// A cópia que o Azure faz do token usa as coordenadas do mapa. No Baralho
+// a HUD desenha o impacto localmente. O som e a resolução do FU continuam ativos.
+const paperAction=()=>game.combat?.started && Date.now()-lastEventAt<4000 &&
+  globalThis.document?.querySelector('#osc-root[data-mode=combat][data-layout=baralho] .pp-stage') && fromAzure();
+
 function patchSequencer() {
   try {
     const seq = new Sequence();
     const anim = Object.getPrototypeOf(seq.animation());
     const fx = Object.getPrototypeOf(seq.effect());
     const a = wrap('sequencer.animation.on', anim, 'on', (on) => function (target, ...rest) {
+      if (paperAction()) this._playIf=false;
       if (isProxy(target)) {
         this._playIf = false;
         return on.call(this, { x: target.x, y: target.y }, ...rest);
@@ -84,6 +90,7 @@ function patchSequencer() {
       return on.call(this, target, ...rest);
     });
     const b = wrap('sequencer.effect.file', fx, 'file', (file) => function (inFile, ...rest) {
+      if (paperAction()) this._playIf=false;
       if (inFile === NONE) {
         this._playIf = false;
         return file.call(this, 'icons/svg/mystery-man.svg', ...rest);

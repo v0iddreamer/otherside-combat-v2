@@ -1,3 +1,4 @@
+import * as Effects from './effects.mjs';
 import * as FU from '../../fu.mjs';
 import {actorKey} from '../../state/combat.mjs';
 import {esc,streamOn} from '../../util.mjs';
@@ -14,9 +15,13 @@ export function vitals(a){
 function set(el,html){
   if(el._paper===html)return;
   const scroll=el.querySelector('.pp-deck')?.scrollLeft||0;
-  const open=el.querySelector('details')?.open;
+  const groups=[...el.querySelectorAll('details')].map(d=>[d.open,d.scrollTop]);
+  const listScroll=el.querySelector('.pp-targets')?.scrollTop;
   el.innerHTML=html;el._paper=html;
-  if(open&&el.querySelector('details'))el.querySelector('details').open=true;
+  el.querySelectorAll('details').forEach((d,i)=>{
+    if(groups[i]) [d.open,d.scrollTop]=groups[i];
+  });
+  if(listScroll&&el.querySelector('.pp-targets'))el.querySelector('.pp-targets').scrollTop=listScroll;
   const deck=el.querySelector('.pp-deck');
   if(deck){deck.scrollLeft=scroll;deck.onscroll=()=>counter(deck);counter(deck)}
 }
@@ -39,6 +44,29 @@ export function focus(id){manual=id}
 export function point(id){
   if(!host)return null;
   return anchor(id)??[...host.querySelectorAll('[data-anchor]')].find(el=>el.dataset.anchor===id)??[...host.querySelectorAll('.pp-party [data-id]')].find(el=>el.dataset.id===id);
+}
+export const center=id=>Effects.center(point(id));
+export const mounted=()=>!!host?.isConnected;
+export function strike(combat,source,keys,res,rate,crit){
+  if(!mounted()||!combat)return;
+  const cs=[...combat.combatants].filter(c=>c.actor);
+  const find=k=>cs.find(c=>actorKey(c.actor)===k)?.id;
+  const targets=[...keys].map(k=>({id:find(k),result:res[k]})).filter(t=>t.id);
+  Effects.strike(host,point,source&&find(actorKey(source)),targets,rate,crit);
+}
+export function condition(effect){
+  if(!mounted()||effect.disabled||effect.isSuppressed)return;
+  const actor=effect.parent;
+  if(!actor?.uuid)return;
+  const c=[...(FU.activeCombat()?.combatants??[])].find(x=>x.actor?.uuid===actor.uuid);
+  if(!c)return;
+  // Mostrar apenas condições públicas já visíveis na ficha.
+  const tags=FU.statusIcons(actor).filter(t=>effect.statuses?.has?.(t.id));
+  if(tags.length)Effects.pulse(host,point,c.id,tags.map(t=>t.label).join(' · '),'status');
+}
+export function resource(id,delta,kind){
+  const label=(delta>0?'+':'')+delta+(kind==='mp'?' PM':' PV');
+  Effects.pulse(host,k=>point(k)??[...host.querySelectorAll('[data-foe-id]')].find(el=>el.dataset.foeId===k),id,label,kind==='mp'?'mp':delta>0?'heal':'damage');
 }
 function init(root){
   host=document.createElement('div');host.className='pp-stage';
@@ -78,11 +106,12 @@ function hand(entries,cat,gm,preview){
     const text=esc(x.desc||x.summary||'');
     const tilt=Math.min(1.5,i-(Math.min(entries.length,4)-1)/2);
     const attr='style="--tilt:'+tilt+'" data-key="'+esc(x.key)+'" data-cat="'+cat+'" title="'+text+'" '+(x.dim?'disabled':'');
-    return btn('<span>'+(esc(x.cost||x.tag)||labels[cat])+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.summary||x.desc||'')+'</small><aside>'+text+'</aside>'+(x.dim?'<em>Recurso insuficiente</em>':''),gm?'gmuse':'use',attr,'pp-spell'+(preview?.key===x.key?' chosen':''));
+    const icon=x.img?'<img alt="" src="'+esc(x.img)+'">':'';
+    return btn(icon+'<span>'+(esc(x.cost||x.tag)||labels[cat])+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.summary||x.desc||'')+'</small><aside>'+text+'</aside>'+(x.dim?'<em>Recurso insuficiente</em>':''),gm?'gmuse':'use',attr,'pp-spell'+(preview?.key===x.key?' chosen':''));
   });
   return '<div class="pp-hand"><button data-step="-1" aria-label="Anterior">‹</button><div class="pp-deck">'+cards.join('')+'</div><button data-step="1" aria-label="Próxima">›</button><output></output></div>';
 }
-export function renderPaper(stage,combat,state,party,entries,icons,act){
+export function renderPaper(stage,combat,state,party,entries,icons,act,tierOf){
   const root=stage.root;
   if(!host||host.parentElement!==root){leave();init(root)}
   const put=(key,html)=>set(host.querySelector('.pp-'+key),html);
@@ -99,17 +128,27 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
   const foes=FU.foesOf(combat).filter(visible).map(c=>({
     c,key:actorKey(c.actor),name:c.token?.name??c.actor.name,img:c.token?.texture?.src||c.actor.img,flip:c.token?.texture?.scaleX<0,down:FU.outOfFight(c)
   }));
+  for(const name of new Set(foes.map(f=>f.name))){
+    const same=foes.filter(f=>f.name===name);
+    if(same.length>1)same.forEach((f,i)=>f.name+=' · '+(i+1));
+  }
   const living=foes.filter(f=>!f.down);
   const last=[...target].reverse().map(k=>living.find(f=>f.key===k)).find(Boolean);
   const lead=(npc&&living.find(f=>f.c.id===active.id))||last||living.find(f=>f.c.id===manual)||living[0];
   wheel(host.querySelector('.pp-wheel'),living,lead?.c.id,target,allow,stream,root.dataset.calm==='1',foes);
-  const rows=[...living.filter(f=>f===lead),...living.filter(f=>f!==lead),...foes.filter(f=>f.down)].map(({c,key,name,down},i)=>{
-    const r=FU.res(c.actor),pu=c.actor.system.villain?.value?r.fp:0;
+  const ranks={soldier:'Soldado',elite:'Elite',champion:'Campeão',minor:'Vilão menor',major:'Vilão maior',supreme:'Vilão supremo'};
+  const rows=[...foes].sort((a,b)=>Number(a.down)-Number(b.down)||
+    Object.keys(ranks).indexOf(tierOf(b.c.actor))-Object.keys(ranks).indexOf(tierOf(a.c.actor))).map(({c,key,name,down})=>{
+    const r=FU.res(c.actor),tier=tierOf(c.actor);
     const ready=gm&&!pick&&FU.turnInfo(combat,c,state).canStart;
     const attrs='data-id="'+esc(c.id)+'" data-key="'+esc(key)+'"';
-    const content='<span class="pp-name"><b>'+esc(name)+'</b><small>'+(down?'Derrotado':target.has(key)?'Na mira':pu?'Vilão ◆ '+pu:'')+'</small></span>'+
-      (down?'':bar(r.hp,'hp'))+(gm&&!down?'<small>'+r.hp.value+'/'+r.hp.max+' PV · '+r.mp.value+'/'+r.mp.max+' PM</small>':'');
-    return '<div class="pp-foe '+(!i?'lead ':'')+(target.has(key)?'marked':'')+'">'+(stream?content:btn(content,allow?'toggle':'ppfocus',attrs))+(ready?btn('Agir','start',attrs):'')+'</div>';
+    const label=down?'Derrotado':ranks[tier]+(c.actor.system.villain?.value&&gm?' ◆ '+r.fp:'');
+    const tags=FU.statusTags(c.actor);
+    const status=tags.length&&!down?'<span class="pp-condition" title="'+esc(tags.join(' · '))+'">'+esc(tags[0])+(tags.length>1?' +'+(tags.length-1):'')+'</span>':'';
+    const content='<span class="pp-name"><b>'+esc(name)+'</b>'+status+'<small>'+label+'</small></span>'+
+      (down?'':'<span class="pp-health">'+bar(r.hp,'hp')+(gm?'<small>'+r.hp.value+'/'+r.hp.max+' PV</small>':'')+'</span>'+
+      (gm&&r.mp.max?'<span class="pp-health">'+bar(r.mp,'mp')+'<small>'+r.mp.value+'/'+r.mp.max+' PM</small></span>':''));
+    return '<div data-tier="'+tier+'" data-foe-id="'+esc(c.id)+'" class="pp-foe '+(lead?.c===c?'lead ':'')+(target.has(key)?'marked':'')+'">'+(stream?'<div>'+content+'</div>':btn(content,allow?'toggle':'ppfocus',attrs+' title="'+esc(name)+'"'))+(ready?btn('Agir','start',attrs):'')+'</div>';
   });
   const shown=Math.min(3,living.length);
   put('foes',rows.slice(0,shown).join('')+(!stream&&rows.length>shown?'<details><summary>+ '+(rows.length-shown)+(rows.length-shown===1?' criatura':' criaturas')+'</summary>'+rows.slice(shown).join('')+'</details>':''));
@@ -142,6 +181,15 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
     else{
       let actions='';
       if(pick){
+        if(allow){
+          const friends=party.map(c=>({c,key:actorKey(c.actor),name:c.actor.name,down:FU.outOfFight(c)}));
+          const group=(list,title,open)=>'<details'+(open?' open':'')+'><summary>'+title+' · '+list.length+'</summary>'+list.map(f=>{
+            const on=pick.ids.has(f.key),hp=FU.res(f.c.actor).hp;
+            return btn('<b>'+esc(f.name)+'</b><small>'+(f.down?'Fora de combate':gm||FU.isHero(f.c)?hp.value+'/'+hp.max+' PV':'')+'</small>',
+              'toggle','data-key="'+esc(f.key)+'" aria-pressed="'+on+'"');
+          }).join('')+'</details>';
+          tools+='<div class="pp-targets">'+group(hero?foes:friends,'Inimigos',pick.foesFirst)+group(hero?friends:foes,'Aliados',!pick.foesFirst)+'</div>';
+        }
         notice=esc(pick.label)+' · '+pick.ids.size+(pick.max?' / '+pick.max:'')+' alvos';
         actions=btn('Voltar','back')+(pick.draw?btn('Manual','manual')+btn('Sortear de novo','redraw'):(gm&&npc?btn('Sortear','draw'):'')+btn('Limpar','clear'))+btn(pick.ids.size?'Confirmar alvo'+(pick.ids.size>1?'s':''):'Sem alvo','confirm',!pick.ids.size&&pick.max?'disabled':'','chosen');
         if(pick.draw)notice+=' · '+esc(pick.draw.note??'');

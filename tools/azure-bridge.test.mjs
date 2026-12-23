@@ -55,3 +55,13 @@ test('Escalas de outros módulos e efeitos sem a assinatura da reação permanec
   assert.equal(fx.scale, -2);
   assert.equal(fx.flipX, undefined);
 });
+
+test('A roda do Baralho dispensa a cópia de mapa só na ação do Azure', () => {
+  globalThis.document={querySelector:()=>({})};
+  try {
+    Hooks.callAll('projectfu.events.attack',{actor:{name:'Lich'},targets:[]});
+    const copy=shake(new Sequence().effect(),{src:'lich.webp',scaleX:1},options);
+    assert.equal(copy._playIf,false);
+    assert.equal(new Sequence().effect().file('outro.webm')._playIf,undefined);
+  } finally { delete globalThis.document; }
+});
