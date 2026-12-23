@@ -271,3 +271,80 @@ body:has(#osc-root[data-layout=baralho]) #osc-prep{
  & .pp-threat label b{text-transform:lowercase}
  & .pp-stage[data-count="2"] .pp-unit:not(.front){max-width:21%}
 }
+
+/* A janela é modal para que cliques e teclas não alcancem o tabuleiro. */
+dialog.pp-settings{
+ --ink:#241c18;--teal:#006e72;--plum:#6643a3;
+ color-scheme:light;position:fixed;inset:0;width:min(860px,94vw);height:min(640px,90vh);margin:auto;
+ background:#fbecd6;border:3px solid var(--teal);border-radius:24px;padding:0;overflow:hidden;
+ color:var(--ink);font:700 16px/1.28 PPNunito,sans-serif;text-shadow:none;box-shadow:0 14px 55px #23150755;
+ &::backdrop{background:#20182a88}
+ & form{height:100%;margin:0;display:grid;grid-template-columns:182px 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:0}
+ & :is(header,footer){display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px}
+ & header{border-bottom:2px solid #e5ceac}
+ & strong{font:800 28px/1.12 PPBaloo}
+ & button,& select,& input[type=text]{background:#fffaf1;color:var(--ink);border:2px solid var(--teal);border-radius:14px;font:800 16px/1.15 PPBaloo;height:auto;min-height:36px;width:auto;min-width:0;box-shadow:none;padding:7px 12px;white-space:normal}
+ & button{cursor:pointer;flex:none}
+ & button:hover{background:#ffdeae}
+ & button:focus-visible,& input:focus-visible,& select:focus-visible{outline:3px solid #d64b24;outline-offset:2px}
+ & nav{overflow:auto;padding:15px 9px;background:#f1dfc5;display:flex;flex-direction:column;gap:6px}
+ & nav button{text-align:left;background:transparent;border-color:transparent;color:#4c306c}
+ & button[aria-pressed=true]{color:white;background:var(--plum)}
+ & main{overflow:auto;padding:16px 22px;scrollbar-color:#aa8865 transparent}
+ & section[hidden]{display:none!important}
+ & h3{color:var(--plum);font:800 23px/1.1 PPBaloo;margin:0;border:0}
+ & label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #d8c5a9}
+ & b{font:800 18px/1.2 PPBaloo}
+ & b:after{content:attr(data-scope);display:inline-block;vertical-align:middle;margin-left:8px;font:850 12px/1 PPNunito;padding:4px 8px;background:#d1ece5;border-radius:12px;color:#005f63}
+ & b[data-scope=Mesa]:after{background:#ebdff9;color:#59398f}
+ & small{display:block;font:650 14px/1.35 PPNunito;color:#51453d;margin-top:3px}
+ & :is(input,select){accent-color:var(--teal);max-width:min(226px,29vw)}
+ & input[type=checkbox]{appearance:auto;width:22px;height:22px;margin:0;cursor:pointer}
+ & input[type=checkbox]:before,& input[type=checkbox]:after{display:none}
+ & input[type=range]{width:144px;display:block}
+ & output{display:block;text-align:right;color:var(--teal)}
+ & option{background:#fffaf1;color:var(--ink)}
+ & footer{border-top:2px solid #e5ceac}
+ & footer span{flex:1;font-size:14px}
+ & button[type=submit]{background:var(--teal);color:white;padding-inline:22px}
+}
+#osc-root[data-layout=baralho] .osc-z1 button.pp-local{position:absolute;right:0;top:calc(var(--pp-head) + .5em);padding:.23em .7em;font-size:.9em}
+@media(max-width:680px){
+ dialog.pp-settings form{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) auto}
+ dialog.pp-settings nav{flex-direction:row;padding:6px}
+ dialog.pp-settings label:has(select,input[type=text]){grid-template-columns:1fr}
+ dialog.pp-settings :is(input[type=text],select){max-width:100%}
+}
+#osc-root[data-layout=baralho] {
+ & .osc-z4.osc-xev:not(:has(.pp-threat)),& .osc-z4.osc-gc{
+  top:calc(var(--sh-t) + var(--pp-head) + 7em)!important;
+  max-height:calc(100vh - var(--sh-t) - var(--sh-b) - var(--pp-head) - 13em)!important;
+  animation:none!important
+ }
+ & .osc-exp:has(.osc-xev:not([data-queued])) .osc-z2{display:none}
+ & .osc-exp:has(.pp-threat) .osc-z2{display:block}
+ & :is(.osc-xvote span,.osc-xev-note,.osc-xidea-p,.osc-xdg-cur,.osc-xhint,.osc-il-hint,.osc-il-bar span,.osc-il-tags em,.osc-il-hero small,.osc-ap-name,.osc-ap-title,.osc-ap-tag,.osc-camp header strong){
+  color:#49362c!important;font:750 1rem/1.24 PPNunito!important;letter-spacing:normal!important;text-shadow:none!important
+ }
+ & .osc-camp section header,& .osc-xdg-cur,& .osc-il-tags em,& .osc-xev-note{background:#eedcc2!important;clip-path:none!important;border-radius:12px}
+ & .osc-camp section header{padding:.55em!important}
+ & .osc-camp .osc-il-heroes{display:flex!important;overflow:auto!important;justify-content:start!important;flex-wrap:wrap!important;gap:.7em!important}
+ & .osc-camp .osc-il-hero{width:clamp(130px,11vw,200px)!important;min-width:0!important;flex:none!important;border:2px solid var(--pp-teal)!important;overflow:hidden}
+ & .osc-il-hero .osc-il-bar{background:none!important}
+ & .osc-camp section button[data-il]:disabled{opacity:.55}
+ & .osc-exp .osc-z2{top:calc(var(--sh-t) + var(--pp-head) + 6.5em)!important;max-height:calc(100vh - var(--sh-t) - var(--sh-b) - var(--pp-head) - 8em)!important}
+ & .osc-exp:has(.pp-threat) .osc-z2{max-height:calc(70vh - var(--sh-t) - var(--pp-head) - 7em)!important}
+ & .osc-z2 .osc-xpn:has(.osc-xmods){max-height:none}
+ & .osc-z2 .osc-xpn .osc-xsw{padding:.25em!important;font-size:14px!important}
+ & .osc-z2 .osc-xpn .osc-xsw.on,& .osc-z2 .osc-xpn .osc-xb.on{background:var(--pp-teal)!important;color:white!important}
+}
+body:has(#osc-root[data-layout=baralho]) #osc-prep.waiting span{color:#00666b}
+body:has(#osc-root[data-layout=baralho]) .application:has(.osc-surface,.osc-exp-form,.osc-xpool,.os-roster){
+ color-scheme:light;border:2px solid #007b81;border-radius:18px;background:#fbecd6;
+ & :is(.window-content,.window-header,footer,.osc-exp-form,.osc-surface,.os-roster){background:#fbecd6;color:#241c18;font:700 16px/1.28 PPNunito,sans-serif;text-shadow:none}
+ & .window-header{border-bottom:2px solid #e6d5bb}
+ & :is(.window-title,h3,h4){font:800 20px/1.2 PPBaloo;color:#241c18;text-shadow:none}
+ & :is(input:not([type=range],[type=checkbox]),select,option,textarea,button){border:2px solid #007b81!important;border-radius:10px!important;background:#fffaf0!important;color:#241c18!important;font:750 15px/1.18 PPNunito!important;text-shadow:none!important}
+ & :is(.hint,small,output,label,.os-roster p){color:#50453b!important}
+ & button:hover,& option:checked{background:#007b81!important;color:white!important}
+}

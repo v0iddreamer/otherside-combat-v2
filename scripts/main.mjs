@@ -4,7 +4,7 @@ import { registerMigration, openMigration, PREVIEW } from './core/migration.mjs'
 import { openRoster } from './features/forge/roster.mjs';
 import { initForge } from './features/forge/automation.mjs';
 import { openForge } from './features/forge/ui.mjs';
-import { initStaging } from './staging.mjs';
+import { initStaging,renderPreparation } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
@@ -32,7 +32,15 @@ Hooks.once('init', () => {
   if (duplicate()) return;
   registerMigration();
   registerVisual();
+  let view='';
   registerSettings(() => {
+    const key=['enabled','tableLayout','streamMode'].map(setting).join('|');
+    if(game.ready && view!==key){
+      view=key;
+      Explore.refresh(true);
+      Interlude.refresh();
+      renderPreparation();
+    }
     Stage.refresh();
     updateFoeIdle();
     if (game.ready && game.user?.isGM) shareGmPersonal();

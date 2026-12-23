@@ -1,3 +1,4 @@
+import {preferences} from './features/baralho/preferences.mjs';
 import * as Paper from './features/baralho/combat.mjs';
 import { actorKey } from './state/combat.mjs';
 import { canAct, guardOnce } from './features/combat/turns.mjs';
@@ -393,7 +394,7 @@ export class Stage {
     this.root.dataset.cutin = CutIn.busy ? '1' : '0';
 
     // teste pedido pelo mestre: aparece mesmo fora do combate
-    const gc = enabled ? GroupCheck.html() : '';
+    const gc = enabled && !stream ? GroupCheck.html() : '';
     e.gc.hidden = !gc;
     this.#set(e.gc, gc);
     Shell.center('gc', e.gc, !!gc);
@@ -402,6 +403,8 @@ export class Stage {
     const combat = FU.activeCombat();
     const paper=enabled&&setting('tableLayout')==='baralho';
     this.root.dataset.layout=paper?'baralho':'';
+    if(stream || !paper)document.querySelector('.pp-settings[open]')?.close();
+    if(stream && Results.cur)Results.close();
     if(!paper||!combat) Paper.leave();
     if(paper)this.root.dataset.glitch='0';
     this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
@@ -2012,7 +2015,7 @@ export class Stage {
 
   static async #onClick(ev) {
     const b = ev.target.closest('[data-act]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || streamOn()) return;
     ev.preventDefault();
     ev.stopPropagation();
     const combat = FU.activeCombat();
@@ -2044,9 +2047,9 @@ export class Stage {
         }
         case 'migration': return openMigration();
         case 'settings':
-          return openSettings();
+          return this.root.dataset.layout==='baralho'?preferences():openSettings();
         case 'personal':
-          return openPersonalize(() => this.refresh());
+          return this.root.dataset.layout==='baralho'?preferences(true):openPersonalize(() => this.refresh());
         case 'gcheck': {
           const fromCombat = combat ? FU.partyOf(combat).map((c) => c.actor).filter(Boolean) : [];
           const list = fromCombat.length ? fromCombat : game.actors.filter((a) => a.type === 'character' && a.hasPlayerOwner);

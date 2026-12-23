@@ -2,7 +2,7 @@ import { layouts } from './features/baralho/layout.mjs';
 import { recoverPreparation, confirmEncounter, cancelEncounter, requireHost, changingEncounter } from './features/encounters/session.mjs';
 import { openRoster } from './features/forge/roster.mjs';
 import { openForge } from './features/forge/ui.mjs';
-import { MODULE_ID, setting, esc } from './util.mjs';
+import { MODULE_ID, setting, esc, streamOn } from './util.mjs';
 import { wrap } from './core/patches.mjs';
 import { foesOf } from './fu.mjs';
 import { formation, explorationMap } from './scenes.mjs';
@@ -30,14 +30,14 @@ export async function arrange(c, face=true) {
 }
 
 let original, args=[], busy=false;
-function render(){
+export function renderPreparation(){
   const state=setting('staging') || {};
   document.getElementById('osc-prep')?.remove();
   if(!state.scene) return;
   const panel=document.createElement('section');
   panel.id='osc-prep';
   const combat=game.combats.get(state.combat);
-  if(!game.user.isGM){
+  if(!game.user.isGM || streamOn()){
     panel.className='waiting';
     panel.innerHTML='<span>OTHERSIDE</span><strong>Preparando o encontro</strong><i></i><small>Aguarde o mestre liberar a batalha</small>';
   } else {
@@ -93,10 +93,10 @@ function render(){
 }
 
 export function initStaging(){
-  Hooks.on(MODULE_ID+'.staging',()=>{render();BattleBg.sync();});
-  Hooks.on('canvasReady',render);
+  Hooks.on(MODULE_ID+'.staging',()=>{renderPreparation();BattleBg.sync();});
+  Hooks.on('canvasReady',renderPreparation);
   for(const event of ['createCombatant','deleteCombatant','updateCombatant'])
-    Hooks.on(event,()=>{if(game.user.isGM && setting('staging')?.combat)render();});
+    Hooks.on(event,()=>{if(game.user.isGM && setting('staging')?.combat)renderPreparation();});
   Hooks.on('deleteCombat',c=>{
     if(!game.user.isGM || c.id!==setting('staging')?.combat)return;
     if(!setting('staging')?.attempt)curtain(null);
@@ -122,6 +122,6 @@ export function initStaging(){
       return this;
     };
   });
-  render();
+  renderPreparation();
   recoverPreparation().catch(err=>ui.notifications.error('Preparação pendente · '+err.message));
 }

@@ -109,7 +109,26 @@ async function run() {
  await page.setViewportSize({width:1366,height:768});
  await page.evaluate(()=>{document.querySelector('#sidebar').style.display='block';config.bigText=true;renderPaperTest()});
  await capture('compacto');
- await page.evaluate(()=>{config.tableLayout='original';renderPaperTest()});
+ for(const role of ['gm','owner','watch','obs','manual']){
+   for(const phase of ['ready','hero','foe','hidden']){
+     await page.evaluate(([role,phase])=>{
+       const c=game.combat;
+       c.isTurnStarted=phase!=='ready';
+       c.combatant=phase==='ready'?null:c.combatants[phase==='foe'?5:0];
+       c.combatants[0].hidden=phase==='hidden';
+       c.combatants[0].actor.isOwner=role==='owner'||role==='gm';
+       game.user.isGM=['gm','manual'].includes(role);
+       config.streamUser=role==='obs'?game.user.id:'';
+       config.streamMode=role==='manual';
+       renderPaperTest();
+     },[role,phase]);
+     if(['obs','manual'].includes(role))
+       assert.equal(await page.locator('.pp-stage button,.pp-tools,.pp-local,.pp-menu').count(),0,role+phase);
+     if(role!=='gm'&&phase==='hidden')assert.equal(await page.locator('.pp-person,.pp-member[data-id="0"]').count(),0,role);
+     await shot(phase+'-'+role);
+   }
+ }
+ await page.evaluate(()=>{config.streamUser='';config.streamMode=false;game.user.isGM=false;game.combat.combatants[0].hidden=false;config.tableLayout='original';renderPaperTest()});
  assert.equal(await page.locator('.pp-stage').count(),0);
  assert.deepEqual(await page.evaluate(()=>[originalToken.renderable,originalToken.mesh.renderable]),[true,false]);
  await page.evaluate(async()=>{
@@ -144,6 +163,7 @@ async function run() {
     config.streamMode=false;config.bigText=false;
     const heroes=game.combat.combatants.slice(0,4).map(c=>c.actor);
     const owner=heroes[0];
+    owner.isOwner=true;
     const get=owner.getFlag;
     owner.getFlag=(m,k)=>k==='campTraining'?['combat','dream']:get(m,k);
     game.combat=null;
@@ -177,6 +197,97 @@ async function run() {
  await capture('tripSmall');
  await click('.pp-threat label:nth-child(5)');
  assert.equal(await page.locator('.pp-threat :checked').last().inputValue(),'20');
+ await page.evaluate(async()=>{
+   const settings=await import('/scripts/settings.mjs');
+   const {renderPreparation}=await import('/scripts/staging.mjs');
+   const {Explore}=await import('/scripts/explore.mjs');
+   const {Interlude}=await import('/scripts/features/interlude/interlude.mjs');
+   const registry=new Map();
+   window.writes=[];
+   Object.assign(game.settings,{settings:registry,register:(m,k,v)=>{registry.set(m+'.'+k,v);config[k]??=v.default},
+      set:async(m,k,v)=>{writes.push(k);config[k]=v}});
+   game.users=[{id:'obs',name:'OBS',isGM:false}];
+   settings.registerSettings(()=>{});
+   settings.registerSessionSettings({});
+   settings.registerBroadcastSettings(()=>{},()=>{});
+   const root=document.querySelector('#osc-root');
+   root.querySelector('.osc-exp')?.remove();
+   const map=document.createElement('div'),camp=document.createElement('div');
+   map.className='osc-exp';camp.className='osc-il';root.append(map,camp);
+   const heroes=test.Shell.modes.get('explore').paperParty();
+   heroes.forEach(a=>{a.hasPlayerOwner=true});
+   const state={routeDie:10,log:[],terrain:{},threat:{}};
+   const dg={name:'Santuário',theme:'ruina',rooms:[{title:'Galeria',text:'Um portal',revealed:true,kind:'perigo'}],cur:0,clocks:[]};
+   canvas.scene={id:'s',name:'Vale de Raska',getFlag:()=>null};
+   game.combats=new Map([['c',{combatants:[],scene:canvas.scene}]]);
+   const view=Object.assign(Object.create(Explore),{root:map,state:()=>state,clock:()=>({day:2,label:'Tarde',per:1}),
+     heroes:()=>heroes,isMap:()=>true,partyHex:()=>null,_voters:()=>[],_tally:()=>new Map(),votes:new Map(),
+     _dgCt:()=>({dg:{...dg,rooms:[{...dg.rooms[0],gm:'SEGREDO'}]},ct:{name:dg.name}}),_dgRoomExtra:()=>''});
+   const rest=Object.assign(Object.create(Interlude),{root:camp,heroes:()=>heroes,visible:()=>config.interlude.on});
+   test.Shell.modes.delete('interlude');
+   view._registerShell();
+   test.Shell.register('interlude',{priority:40,active:()=>config.interlude.on,paperParty:()=>heroes,strip:()=>({label:'Acampamento',right:'Ermos'})});
+   window.sceneTest=(role,scene)=>{
+     game.user.isGM=['gm','manual','preview'].includes(role);
+     config.streamMode=role==='manual';config.streamUser=role==='obs'?game.user.id:'';
+     config.staging=scene==='prep'?{combat:'c',scene:'s'}:{};
+     config.interlude={on:scene.startsWith('rest'),picks:{},rested:scene==='rested'};
+     view.asPlayer=role==='preview';
+     view.editor=scene==='editor';
+     view.planning=scene==='plan';
+     view.event=['perigo','descoberta'].includes(scene)?{kind:scene,top:'Viagem',title:scene,sub:'Um caminho',ct:{note:'SEGREDO'}}:null;
+     state.dg=scene==='dungeon'?dg:null;
+     view.isMap=()=>!config.interlude.on && scene!=='prep';
+     renderPaperTest();view.refresh();rest.refresh();renderPreparation();test.Shell.render();
+   };
+   sceneTest('gm','map');
+ });
+ await click('[data-sh=paper]');
+ await click('.pp-menu [data-act=settings]');
+ await capture('settings');
+ assert.equal(await page.locator('.pp-settings [name=tableLayout]').count(),1);
+ assert.deepEqual(await page.evaluate(()=>{
+   const keys=[...game.settings.settings].filter(([,cfg])=>cfg.config).map(([key])=>key.split('.').at(-1));
+   return keys.filter(key=>!document.querySelector('.pp-settings [name="'+key+'"]'));
+ }),[]);
+ for(const tab of await page.locator('.pp-settings nav button').all()){
+   await tab.click();
+   const active=page.locator('.pp-settings section:not([hidden])');
+   assert.equal(await active.count(),1);
+   assert.equal(await active.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,await tab.innerText());
+   await shot('tab-'+await tab.getAttribute('data-tab'));
+ }
+ await click('.pp-settings [data-tab="1"]');
+ await page.selectOption('[name=tableLayout]','original');
+ await click('.pp-settings footer [data-close]');
+ assert.deepEqual(await page.evaluate(()=>writes),[]);
+ await page.evaluate(()=>sceneTest('player','map'));
+ await click('.pp-local');
+ assert.equal(await page.locator('.pp-settings [data-scope=Mesa]').count(),0);
+ await click('.pp-settings [name=bigText]');
+ await click('.pp-settings [type=submit]');
+ assert.deepEqual(await page.evaluate(()=>writes),['bigText']);
+ for(const role of ['gm','player','manual','obs','preview']){
+   for(const scene of ['map','editor','plan','perigo','descoberta','dungeon','rest','rested','prep']){
+     if(role==='preview' && ['rest','rested','prep'].includes(scene))continue;
+     await page.evaluate(([role,scene])=>sceneTest(role,scene),[role,scene]);
+     const result=await page.evaluate(()=>({
+       secret:document.querySelector('#osc-root').innerHTML.includes('SEGREDO'),
+       gm:!!document.querySelector('.pp-tools'),
+       controls:document.querySelectorAll('.osc-exp button,.osc-il button,#osc-prep button,.pp-local').length,
+       wait:!!document.querySelector('#osc-prep.waiting')
+     }));
+     const id=scene+'-'+role;
+     assert.equal(result.secret,role==='gm'&&['perigo','descoberta','dungeon'].includes(scene),id);
+     if(['obs','manual'].includes(role)){assert.equal(result.gm,false,id);assert.equal(result.controls,0,id)}
+     if(scene==='prep')assert.equal(result.wait,role!=='gm',id);
+     if(['perigo','descoberta','dungeon'].includes(scene)){
+       assert.equal(await page.locator('.osc-xev').isVisible(),true,id);
+       assert.equal(await page.locator('.osc-xev').evaluate(el=>getComputedStyle(el).opacity),'1',id);
+     }
+     await shot(id);
+   }
+ }
  assert.deepEqual(errors,[]);
  console.log('Baralho OK');
  }finally{if(br)await br.close();srv.close();}

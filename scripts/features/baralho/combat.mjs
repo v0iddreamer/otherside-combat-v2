@@ -87,14 +87,16 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
   if(!host||host.parentElement!==root){leave();init(root)}
   const put=(key,html)=>set(host.querySelector('.pp-'+key),html);
   const stream=streamOn(),gm=game.user.isGM&&!stream;
-  const active=state.active,hero=FU.isHero(active),npc=!!active&&!hero;
+  const visible=c=>gm||(!c.hidden&&!c.token?.hidden&&c.token?.object?.visible!==false);
+  party=party.filter(c=>gm||(!c.hidden&&!c.token?.hidden));
+  const active=state.active && visible(state.active)?state.active:null,hero=FU.isHero(active),npc=!!active&&!hero;
   const control=!!active&&!stream&&(gm||hero&&active.actor.isOwner)&&!FU.outOfFight(active);
   const pick=control?stage.picking:null;
   const target=pick?.ids??(npc?stage.lastTargets:stage.focusTargets());
   const allow=pick&&!pick.draw;
   const now=FU.turnKey(combat);
   if(turn!==now){manual=null;turn=now}
-  const foes=FU.foesOf(combat).filter(c=>gm||(!c.hidden&&!c.token?.hidden&&c.token?.object?.visible!==false)).map(c=>({
+  const foes=FU.foesOf(combat).filter(visible).map(c=>({
     c,key:actorKey(c.actor),name:c.token?.name??c.actor.name,img:c.token?.texture?.src||c.actor.img,flip:c.token?.texture?.scaleX<0,down:FU.outOfFight(c)
   }));
   const living=foes.filter(f=>!f.down);
@@ -111,7 +113,7 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
   });
   const shown=Math.min(3,living.length);
   put('foes',rows.slice(0,shown).join('')+(!stream&&rows.length>shown?'<details><summary>+ '+(rows.length-shown)+(rows.length-shown===1?' criatura':' criaturas')+'</summary>'+rows.slice(shown).join('')+'</details>':''));
-  put('party',party.filter(c=>!stream||!c.hidden).map(c=>{
+  put('party',party.map(c=>{
     const a=c.actor,t=FU.turnInfo(combat,c,state),on=target.has(actorKey(a)),ko=FU.outOfFight(c),crisis=FU.inCrisis(a);
     const can=t.canStart&&!stream&&(gm||a.isOwner);
     const tag=on?'Na mira':ko?'Fora de combate':crisis?'Crise':t.active?'Agindo':t.done?'Já agiu':can?'Agir':'Disponível';
@@ -156,6 +158,6 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
       tools+='<div class="pp-actions">'+actions+'</div>';
     }
   }else notice=npc?'Vez de '+esc(lead?.name??'uma criatura'):state.complete?'Fim da rodada':'Quem age agora?';
-  if(act?.name&&!control&&act.cid===active?.id&&Date.now()-act.t<4000)notice=esc(active.actor.name)+' usa '+esc(act.name);
+  if(active&&act?.name&&!control&&act.cid===active?.id&&Date.now()-act.t<4000)notice=esc(active.actor.name)+' usa '+esc(act.name);
   put('controls',tools);put('notice',notice);
 }

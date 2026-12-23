@@ -479,7 +479,7 @@ export const Interlude = {
     this._benefits();
     // não redesenhar enquanto alguém digita num campo do painel (redesenha ao sair dele)
     const act = document.activeElement;
-    if (act && this.visible() && this.root.contains(act) && act.type !== 'checkbox' && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) {
+    if (!streamOn() && act && this.visible() && this.root.contains(act) && act.type !== 'checkbox' && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) {
       this._pending = true;
       return;
     }
@@ -493,10 +493,10 @@ export const Interlude = {
       return;
     }
     const paper=setting('tableLayout')==='baralho';
-    const broadcast = paper && streamOn();
+    const broadcast = streamOn();
     const gm = game.user.isGM && !broadcast;
     const heroes = this.heroes();
-    if(paper && !gm && (!s.rested || broadcast)){
+    if(broadcast || (paper && !gm && !s.rested)){
       const previous=this.shownPicks;
       const current=heroes.map(h=>[h.id,s.picks[h.id]?.act,s.picks[h.id]?.bond]);
       this.shownPicks={session:s.session,current};
@@ -504,6 +504,7 @@ export const Interlude = {
         const before=previous.current.find(row=>row[0]===id);
         return before && ((a && a!==before[1]) || (b && b!==before[2]));
       }):null;
+      if(!paper){this.root.replaceChildren();Shell.center('interlude',null,false);return}
       if(!s.rested)this.root.innerHTML='<div class="pp-rest">O grupo monta acampamento</div>';
       else if(fresh){
         const h=heroes.find(h=>h.id===fresh[0]);
