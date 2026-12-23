@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Explore } from '../scripts/explore.mjs';
 import { Interlude } from '../scripts/features/interlude/interlude.mjs';
-import { formation, stageScene, fillEncounterHP, clearArena } from '../scripts/scenes.mjs';
+import { formation, stageScene, fillEncounterHP } from '../scripts/scenes.mjs';
 import { MODULE_ID } from '../scripts/util.mjs';
 import { attackRate } from '../scripts/settings.mjs';
 
@@ -73,8 +73,9 @@ test('Mapa → acampamento → mapa → arena, sem criar inimigos na exploraçã
   assert.notEqual(await stageScene("arena"),arena);
   assert.equal(arena.tokens.pop().id,"old");
   arena.tokens.push({id:'ours',getFlag:()=>true},{id:'other',getFlag:()=>false});
-  arena.deleteEmbeddedDocuments = async(_,ids)=>assert.deepEqual(ids,['ours']);
-  await clearArena(arena);
+  arena.deleteEmbeddedDocuments = async()=>assert.fail('Não apagar tokens da arena anterior');
+  assert.notEqual(await stageScene('arena'),arena);
+  assert.deepEqual(arena.tokens.map(t=>t.id),['ours','other']);
   globalThis.game.combats.push({scene:arena});
   assert.notEqual(await stageScene('arena'),arena);
 });

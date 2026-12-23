@@ -3,7 +3,7 @@
  * modo transmissão liga sozinho, janelas que abrirem nessa tela fecham, o cursor e os cursores
  * dos outros somem, o volume vem da opção do mestre e (se ligada) a câmera segue a ação.
  */
-import { setting, isStreamUser } from './util.mjs';
+import { setting, isStreamUser, visibleAction } from './util.mjs';
 import * as FU from './fu.mjs';
 import { Bus, isActiveGM } from './core/bus.mjs';
 import { quiet } from './core/log.mjs';
@@ -58,7 +58,7 @@ export function initBroadcast() {
   setTimeout(sweep, 800);
   setTimeout(sweep, 2500);
   // cursores dos outros e réguas somem
-  const quiet = () => {
+  const hidePointers = () => {
     try {
       const c = canvas?.controls;
       if (c?.cursors) c.cursors.visible = false;
@@ -67,8 +67,8 @@ export function initBroadcast() {
       quiet('broadcast', err);
     }
   };
-  Hooks.on('canvasReady', quiet);
-  quiet();
+  Hooks.on('canvasReady', hidePointers);
+  hidePointers();
   initCamera();
 }
 
@@ -89,6 +89,11 @@ export function markPlayers() {
 /* ---------------- câmera ---------------- */
 
 let lastPan = 0;
+let pendingPan;
+function cancelPan() {
+  clearTimeout(pendingPan);
+  lastPan = 0;
+}
 
 function pan(points) {
   if (setting('streamView') !== 'auto' || !canvas?.ready || !points.length) return;
@@ -97,8 +102,13 @@ function pan(points) {
   const now = Date.now();
   // não fica pulando: no máximo um movimento a cada 1,2 s
   const wait = Math.max(0, 1200 - (now - lastPan));
-  lastPan = now + wait;
-  setTimeout(() => canvas.animatePan?.({ x, y, duration: 700 }), wait);
+  const scene = canvas.scene?.id;
+  clearTimeout(pendingPan);
+  pendingPan = setTimeout(() => {
+    if (!isStreamUser() || !canvas.ready || canvas.scene?.id !== scene || setting('streamView') !== 'auto') return;
+    lastPan = Date.now();
+    canvas.animatePan?.({ x, y, duration: 700 });
+  }, wait);
 }
 
 const centerOf = (tok) => {
@@ -113,6 +123,7 @@ function tokenOf(actor, combatant = null) {
 }
 
 function initCamera() {
+  Hooks.on('canvasTearDown', cancelPan);
   Hooks.on('updateCombat', (combat, changes) => {
     const id = foundry.utils.getProperty(changes, 'system.activeCombatant') ?? (changes?.turn !== undefined ? combat.combatant?.id : null);
     if (changes?.round === 1) {
@@ -127,6 +138,7 @@ function initCamera() {
     if (p) pan([p]);
   });
   Hooks.on('createChatMessage', (msg) => {
+    if (!visibleAction(msg) || setting('streamView') !== 'auto') return;
     try {
       const check = msg.getFlag?.('projectfu', 'Check');
       const list = check?.additionalData?.targets;

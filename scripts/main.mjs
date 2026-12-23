@@ -5,7 +5,7 @@ import { openRoster } from './features/forge/roster.mjs';
 import { initForge } from './features/forge/automation.mjs';
 import { openForge } from './features/forge/ui.mjs';
 import { initStaging,renderPreparation } from './staging.mjs';
-import { initBattleStats } from './battle-stats.mjs';
+import { initBattleStats, renderReview } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
 import { layouts, registerSettings, registerSessionSettings, registerBroadcastSettings } from './settings.mjs';
@@ -16,7 +16,7 @@ import { CutIn, pickArt, clearArt } from './cutin.mjs';
 import { BattleBg, pickBattleBg } from './battle-bg.mjs';
 import { FLAG_ART } from './fu.mjs';
 import { initAzureBridge, setAnchorProvider, azureCheck } from './azure-bridge.mjs';
-import { initScan, testScan } from './scan.mjs';
+import { initScan, syncScan, testScan } from './scan.mjs';
 import { bindUiSounds, sfx } from './sfx.mjs';
 import { markPlayers, initBroadcast } from './broadcast.mjs';
 import { registerAppearance, shareGmPersonal } from './personal.mjs';
@@ -41,7 +41,9 @@ Hooks.once('init', () => {
       Explore.refresh(true);
       Interlude.refresh();
       renderPreparation();
+      renderReview();
     }
+    syncScan();
     Stage.refresh();
     updateFoeIdle();
     if (game.ready && game.user?.isGM) shareGmPersonal();

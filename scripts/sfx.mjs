@@ -12,7 +12,7 @@ let lastHover = 0;
 function vol() {
   let v = 0.5;
   try {
-    v = (Number(game.settings.get(MODULE_ID, isStreamUser() ? 'streamVolume' : 'sfxVolume')) || 0) / 100;
+    v = (Number(isStreamUser() ? game.settings.get(MODULE_ID, 'streamVolume') : game.settings.get(MODULE_ID, 'sfxVolume')) || 0) / 100;
   } catch (err) {
     quiet('sfx: antes do registro', err);
   }

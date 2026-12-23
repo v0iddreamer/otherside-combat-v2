@@ -316,22 +316,6 @@ export function npcProfile(doc) {
   };
 }
 
-/** A ficha recalcula sozinha ao mudar de nível? (projectfu: só com função diferente de "custom"). */
-export const npcScales = (p) => !!p?.role && p.role !== 'custom';
-
-/** Nível de personagem de um herói. */
-export const heroLevel = (actor) => numOr(actor?.system?.level?.value, 1);
-
-/**
- * Muda o nível de um NPC. O projectfu (hook preUpdateActor do NpcDataModel) recalcula pela função:
- * atributos (degraus 20/40/60), precisão e magia (+1 a cada 10), dano (+5 a cada 20); PV e PM saem
- * do nível. Bestiário p.80-81: são as mesmas mudanças da tabela de ajuste de nível.
- */
-export async function setNpcLevel(actor, level) {
-  if (!actor || numOr(actor.system?.level?.value, 0) === level) return;
-  await actor.update({ 'system.level.value': level });
-}
-
 /* ------------------------------------------------------------------ */
 /* Perigos e descobertas da Viagem                                      */
 /* ------------------------------------------------------------------ */
@@ -505,13 +489,6 @@ export function campActivitiesOf(actor) {
 /** Pontos de Fabula (heróis) ou de Ultima (vilões): o sistema guarda os dois em resources.fp. */
 export const fpOf = (actor) => numOr(actor?.system?.resources?.fp?.value, 0);
 export const isVillain = (actor) => actor?.type === 'npc' && !!actor.system?.villain?.value;
-
-/** Soma EXP (LB p.226). */
-export async function addExp(actor, n) {
-  const v = numOr(actor?.system?.resources?.exp?.value, 0);
-  await actor.update({ 'system.resources.exp.value': v + n });
-  return v + n;
-}
 
 /* ------------------------------------------------------------------ ações de alvo do chat (18/12) */
 // O FU desenha, em cada mensagem de teste, um botão por alvo (aplicar dano, recurso, efeito). O Otherside

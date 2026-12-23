@@ -175,8 +175,6 @@ export function fitAll(root, sel, opts) {
   for (const img of root?.querySelectorAll?.(sel) ?? []) fitArt(img, opts);
 }
 
-export const ART_FIT_ID = MODULE_ID;
-
 export function installPortraitFallback(root) {
   const portraitFallback = new URL('../styles/portrait.svg', import.meta.url).href;
   // Capture também imagens criadas depois, sem substituir onerror do cut-in.

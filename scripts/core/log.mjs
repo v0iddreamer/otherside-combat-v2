@@ -34,13 +34,3 @@ export function fail(part, err) {
   keep('fail', part, err);
   console.warn(`${MODULE_ID} | [${part}]`, err);
 }
-
-/** Roda fn e devolve o resultado; em erro, quiet(parte) e devolve `fallback`. */
-export function safe(part, fn, fallback = undefined) {
-  try {
-    return fn();
-  } catch (err) {
-    quiet(part, err);
-    return fallback;
-  }
-}

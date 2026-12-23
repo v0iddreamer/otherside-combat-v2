@@ -4,7 +4,7 @@ import { colorOf } from './hero-color.mjs';
  * Tocam em TODAS as telas: são disparados por eventos que chegam a todo mundo
  * (atualização do combate e mensagem de chat), sem socket.
  */
-import { MODULE_ID, esc, num, setting, glitchName } from './util.mjs';
+import { MODULE_ID, esc, num, setting, visibleAction } from './util.mjs';
 import { attackRate, reduceFx } from './settings.mjs';
 import * as FU from './fu.mjs';
 import { fitArt, frameAttr } from './art-fit.mjs';
@@ -189,7 +189,7 @@ export class CutIn {
     const check = msg.getFlag?.('projectfu', 'Check');
     if (!check || !(check.critical || check.fumble)) return;
     if (!FU.activeCombat()) return;
-    if (msg.visible === false || (msg.blind && !game.user.isGM)) return;
+    if (!visibleAction(msg)) return;
     const actor = check.actorUuid ? fromUuidSync(check.actorUuid) : null;
     const name = (actor?.name ?? msg.speaker?.alias ?? '').toUpperCase();
     const p = num(check.primary?.result);
@@ -220,7 +220,7 @@ export class CutIn {
       const level = setting('intensity') ?? 'table';
       if (level === 'minimal') return;
       if (!FU.activeCombat()) return;
-      if (msg.visible === false || (msg.blind && !game.user.isGM)) return;
+      if (!visibleAction(msg)) return;
       const uuid = msg.getFlag?.('projectfu', 'Item');
       if (!uuid) return;
       const item = fromUuidSync(uuid);
@@ -255,7 +255,7 @@ export class CutIn {
   static #html(kind, d) {
     const scan = '<div class="osc-ci-scan"></div>';
     if (kind === 'hero') {
-      const title = d.mine ? 'SUA VEZ' : glitchName(d.name);
+      const title = d.mine ? 'SUA VEZ' : esc(d.name);
       const plate = d.mine ? [d.name, d.cls].filter(Boolean).join(' · ') : ['VEZ DO HERÓI', d.cls].filter(Boolean).join(' · ');
       return `<div class="osc-ci osc-ci-hero">
         <div class="osc-ci-dim"></div>
@@ -285,7 +285,7 @@ export class CutIn {
     if (kind === 'short') {
       return `<div class="osc-ci osc-ci-short">
         <div class="osc-ci-strip"><div class="osc-band"></div><div class="osc-ci-strip-in">
-          <span class="osc-ci-kick">${d.hero ? 'VEZ DO HERÓI' : 'VEZ DO INIMIGO'}</span><span class="osc-ci-sname osc-rgb">${glitchName(d.name)}</span>${d.turn ? `<span class="osc-ci-kick">${esc(d.turn)}</span>` : ''}
+          <span class="osc-ci-kick">${d.hero ? 'VEZ DO HERÓI' : 'VEZ DO INIMIGO'}</span><span class="osc-ci-sname osc-rgb">${esc(d.name)}</span>${d.turn ? `<span class="osc-ci-kick">${esc(d.turn)}</span>` : ''}
         </div></div></div>`;
     }
     if (kind === 'skill') {

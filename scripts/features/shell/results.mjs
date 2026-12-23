@@ -6,7 +6,7 @@
  *
  * Quem vê: o mestre e quem fez a ação (autor da mensagem). Some sozinho depois de aplicado ou em 40 s.
  */
-import { esc, setting, streamOn } from '../../util.mjs';
+import { esc, setting, streamOn, visibleAction } from '../../util.mjs';
 import * as FU from '../../fu.mjs';
 import { fail } from '../../core/log.mjs';
 
@@ -41,7 +41,7 @@ export const Results = {
   },
 
   _mine(msg) {
-    if (streamOn()) return false;
+    if (streamOn() || !visibleAction(msg)) return false;
     if (game.user.isGM) return true;
     return msg.author?.id === game.user.id || msg.user?.id === game.user.id;
   },

@@ -82,8 +82,14 @@ export function studyCard(actor, result) {
     <i class="osc-scan-beam"></i></div>`;
 }
 
+const scanEnabled = () => setting('enabled') !== false && setting('scanCard') !== false;
+
+export function syncScan() {
+  if (layer && !scanEnabled()) close();
+}
+
 function show(actors, result, who) {
-  if (setting('scanCard') === false || !actors.length) return;
+  if (!scanEnabled() || !actors.length) return;
   const root = document.getElementById('osc-root');
   if (!root) return;
   const lv = level(result);
@@ -117,6 +123,7 @@ function fromPayload(m) {
 
 export function initScan() {
   Hooks.on('projectfu.events.study', (ev) => {
+    if (!scanEnabled()) return;
     try {
       const targets = (ev?.targets ?? []).map((t) => t?.actor?.uuid).filter(Boolean);
       if (!targets.length) return;

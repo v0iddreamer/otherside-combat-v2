@@ -60,12 +60,6 @@ export async function fillEncounterHP(tokens) {
   }
 }
 
-export async function clearArena(scene) {
-  if (!managed(scene, 'arena')) return;
-  const ids = scene.tokens.filter(t => t.getFlag(MODULE_ID, 'spawned')).map(t => t.id);
-  if (ids.length) await scene.deleteEmbeddedDocuments('Token', ids);
-}
-
 export function formation(rect, index, count, size, token = {}, footprint = size, floor = null) {
   const grounded = floor && floor.mode!=='off';
   const depth = grounded ? rect.height*floor.height/100 : 0;

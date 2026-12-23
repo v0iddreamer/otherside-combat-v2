@@ -10,7 +10,7 @@ import { openRoster } from './features/forge/roster.mjs';
  * e escalada para caber entre as barras do Foundry. Assim as proporções são sempre as do mockup.
  */
 import { attackRate } from './settings.mjs';
-import { MODULE_ID, esc, num, clamp, setting, glitchName, warn, streamOn, isStreamUser } from './util.mjs';
+import { MODULE_ID, esc, num, clamp, setting, visibleAction, warn, streamOn, isStreamUser } from './util.mjs';
 import * as FU from './fu.mjs';
 import { pickBattleBg } from './battle-bg.mjs';
 import { pickArt, CutIn } from './cutin.mjs';
@@ -398,7 +398,7 @@ export class Stage {
     this.#set(e.gc, gc);
     Shell.center('gc', e.gc, !!gc);
 
-    if(stream && Results.cur)Results.close();
+    if (Results.cur && (stream || !enabled || setting('resultPanel') === false)) Results.close();
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
     this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
@@ -728,7 +728,7 @@ export class Stage {
     const sub = [KIND[tier], `NÍVEL ${num(s.level?.value)}`, turns > 1 ? `×${turns} TURNOS` : ''].filter(Boolean).join(' · ');
     return `<div class="${cls}">
       <div class="osc-foe-plate">${badge}<div class="osc-foe-txt"><div class="osc-foe-sub">${esc(sub)}</div>
-        <div class="osc-foe-name osc-rgb${tier === 'champion' ? '' : ' osc-jit'}">${glitchName(name)}</div></div></div>
+        <div class="osc-foe-name osc-rgb${tier === 'champion' ? '' : ' osc-jit'}">${esc(name)}</div></div></div>
       <div class="osc-foe-row"><span class="osc-foe-bar">${segs}</span>${ultima}${nums}</div>
     </div>`;
   }
@@ -839,7 +839,7 @@ export class Stage {
   }
 
   static #rememberTargets(msg) {
-    if(msg.visible===false||msg.isContentVisible===false||(msg.blind&&!game.user.isGM))return;
+    if (!visibleAction(msg)) return;
     try {
       const check = msg.getFlag?.('projectfu', 'Check');
       const list = check?.additionalData?.targets;
@@ -934,7 +934,7 @@ export class Stage {
       const combat = FU.activeCombat();
       const active = combat ? FU.activeCombatant(combat) : null;
       if (!active || !FU.isHero(active)) return;
-      if (msg.visible === false || (msg.blind && !game.user.isGM)) return;
+      if (!visibleAction(msg)) return;
       const check = msg.getFlag?.('projectfu', 'Check');
       const itemUuid = msg.getFlag?.('projectfu', 'Item');
       if (!check && !itemUuid) return;
@@ -1557,6 +1557,7 @@ export class Stage {
   }
 
   static #attackFx(msg) {
+    if (!visibleAction(msg)) return;
     try {
       const why = (m) => console.debug(`${MODULE_ID} | animação de ataque: ${m}`);
       if (setting('reduceFx') === true) return why('efeitos reduzidos');

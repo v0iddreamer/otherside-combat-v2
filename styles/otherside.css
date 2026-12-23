@@ -98,9 +98,6 @@ body.osc-hide-foundry #hotbar, body.osc-hide-foundry #players, body.osc-hide-fou
 .osc-band { background: var(--band); }
 .osc-px, #osc-root .osc-px { font-family: var(--f-px); }
 .osc-rgb { text-shadow: -3px 0 var(--rgb-a), 3px 0 var(--rgb-b); }
-.osc-hl { background: var(--accent); color: var(--ink); padding: 0 4px; text-shadow: none; }
-#osc-root[data-theme="neonnoir"] .osc-hl { color: var(--ink-dark); }
-#osc-root[data-theme="classic"] .osc-hl, #osc-root[data-theme="fantasy"] .osc-hl { background: none; color: inherit; padding: 0; }
 .osc-neon { background: var(--panel-a); border: 3px solid var(--accent); box-shadow: var(--neon); }
 #osc-root[data-theme="classic"] .osc-neon { border: 4px double var(--edge); box-shadow: 0 0 0 2px #0f2422; }
 .osc-cyan { color: var(--hp); }
@@ -333,8 +330,6 @@ body.osc-hide-foundry #hotbar, body.osc-hide-foundry #players, body.osc-hide-fou
 .osc-ci-kick { font-family: var(--f-px); font-size: 18px; letter-spacing: 6px; color: var(--gold); }
 .osc-ci-title { font-family: var(--f-title); font-size: 140px; font-weight: 700; line-height: .95; letter-spacing: 4px; white-space: nowrap; text-shadow: -5px 0 var(--rgb-a), 5px 0 var(--rgb-b); }
 .osc-ci-title.is-name { font-size: 104px; }
-.osc-ci-title .osc-hl { padding: 0 8px; }
-#osc-root[data-theme="otherside"] .osc-ci-hero .osc-ci-title .osc-hl { text-shadow: -5px 0 #c4166f, 5px 0 var(--rgb-b); }
 .osc-ci-plate { display: inline-block; margin-top: 10px; background: var(--ink); color: var(--ink-dark); padding: 4px 18px; font-family: var(--f-px); font-weight: 700; font-size: 24px; letter-spacing: 3px; white-space: nowrap; }
 
 /* inimigo (espelhado) */
@@ -577,7 +572,6 @@ body.osc-hide-foundry #hotbar, body.osc-hide-foundry #players, body.osc-hide-fou
 #osc-root:not([data-theme="classic"]):not([data-theme="fantasy"]) { font-size-adjust: ex-height 0.52; }
 #osc-cutin { font-size-adjust: ex-height 0.52; }
 /* efeito glitch mais marcado, sem letra rosa isolada, e legível (contorno escuro) */
-.osc-hl { background: none !important; color: inherit !important; padding: 0 !important; }
 .osc-rgb { text-shadow: -3px 0 rgba(255, 43, 214, .9), 3px 0 rgba(34, 240, 255, .9), 0 3px 0 rgba(0, 0, 0, .85), 0 0 14px rgba(255, 43, 214, .35); }
 #osc-root[data-theme="classic"] .osc-rgb, #osc-root[data-theme="fantasy"] .osc-rgb { text-shadow: 0 2px 0 rgba(0, 0, 0, .8); }
 @keyframes osc-jit {

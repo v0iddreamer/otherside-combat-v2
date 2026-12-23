@@ -86,6 +86,7 @@ function checks() {
     ['Azure', 'Sequencer carregado (Sequence)', () => !seqOn || typeof Sequence !== 'undefined', opt(azureOn)],
     ['Azure', 'ponte instalada no Hooks.callAll', () => !(azureOn && seqOn) || !!H.callAll?.__osc, opt(azureOn && seqOn)],
     ...[...patched].map(([id, r]) => ['Remendos', `aplicado: ${id}`, () => (r.ok ? true : false), WARN]),
+    ['Outros', 'otherside-combat (V1) desligado', () => !game.modules.get('otherside-combat')?.active, ERR],
     ['Outros', 'fu-jrpg-combat (antigo) desligado', () => !game.modules.get('fu-jrpg-combat')?.active, ERR],
   ];
 }

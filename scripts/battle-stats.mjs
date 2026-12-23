@@ -1,4 +1,4 @@
-import { MODULE_ID, setting, esc } from './util.mjs';
+import { MODULE_ID, setting, esc, streamOn } from './util.mjs';
 import { res, activeCombat, activeCombatant } from './fu.mjs';
 import { isActiveGM } from './core/bus.mjs';
 
@@ -38,7 +38,7 @@ export function renderReview(){
   if(!current(combat)||!review?.pending||review.outcome!==outcomeOf(combat))return removeReview();
   const stage=globalThis.document?.getElementById('osc-stage');
   if(!stage)return;
-  const gm=isActiveGM();
+  const gm=isActiveGM() && !streamOn();
   const title=titleOf[review.outcome];
   const names=members(combat).filter(c=>outOfFight(c)&&(!c.hidden||gm)).map(c=>esc(c.name??c.actor.name)).join(' · ');
   const html=`<small>RESOLUÇÃO PENDENTE</small><strong>${title}</strong>
@@ -59,7 +59,7 @@ export function renderReview(){
   el.innerHTML=html;
   el.onclick=async ev=>{
     const decision=ev.target.closest('[data-decision]')?.dataset.decision;
-    if(!decision||!gm)return;
+    if(!decision||!gm||streamOn())return;
     await resolveReview(combat,review.outcome,decision);
   };
 }

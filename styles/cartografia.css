@@ -46,7 +46,7 @@
   --ci-foe-dim: var(--ci-dim);
   --atlas-paper: linear-gradient(125deg,#282b30,#14181e 72%);
   --atlas-shadow: inset 0 0 0 3px #15171e,inset 0 0 0 4px #b9955930,0 8px 22px #0005;
-  & :is(.osc-rgb,.osc-jit,.osc-hl,.osc-xev-title,.osc-bp-name) {
+  & :is(.osc-rgb,.osc-jit,.osc-xev-title,.osc-bp-name) {
     text-shadow: none !important;
     animation: none !important;
     filter: none;

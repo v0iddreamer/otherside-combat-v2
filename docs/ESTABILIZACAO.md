@@ -1,4 +1,4 @@
-# OtherSide Combat V2 · 0.9.5
+# OtherSide Combat V2 · Canal estável
 
 A versão estável inclui o [catálogo do Oráculo e a Biblioteca visual](ORACULO.md) e a [revisão de integração](AUDITORIA-0.9.3.md). As [validações em mesa](PENDENCIAS-REGRAS.md) continuam em aberto.
 
@@ -9,7 +9,7 @@ O canal estável usa o identificador `otherside-combat-v2`. O [manifesto](https:
 1. Faça um backup restaurável do mundo e guarde as pastas atuais dos módulos. Use uma instalação de teste ou outro diretório de dados do Foundry. Substituir uma pasta de módulo afeta todos os mundos que usam aquele identificador.
 2. Termine combates, preparações, retornos, pagamentos e interlúdios em andamento. Desative a prévia e a versão original antiga. Preserve os arquivos e os dados das versões anteriores.
 3. Com o Foundry de teste fechado, extraia o ZIP de instalação em `Data/modules/`. A estrutura esperada é `Data/modules/otherside-combat-v2/module.json`. Evite mesclar arquivos antigos. O alvo é Foundry 14 com ProjectFU 5.0.1.
-4. Abra a cópia do mundo. Ative apenas **OtherSide Combat V2** entre as variantes do módulo. Confira a versão 0.9.5. A HUD Original e a Horizonte continuam disponíveis.
+4. Abra a cópia do mundo. Ative apenas **OtherSide Combat V2** entre as variantes do módulo. Confira se a versão instalada coincide com o manifesto estável. A HUD Original e a Horizonte continuam disponíveis.
 5. Para desfazer o teste, volte à instalação anterior com o respectivo backup do mundo. O inventário JSON serve para conferência e pode conter segredos do mestre. Guarde-o em local privado.
 
 ## Se você usava a prévia da V2
