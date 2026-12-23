@@ -1,3 +1,4 @@
+import { vitals } from '../baralho/combat.mjs';
 import { sessionExp } from '../../rules/table.mjs';
 import { awardSession } from './operations.mjs';
 /**
@@ -49,9 +50,10 @@ export const Interlude = {
   init(stageRoot) {
     // 18/12: na casca, o Interlúdio é um modo (faixa + barra do mestre) e o painel é a janela central
     Shell.register('interlude', {
+      paperParty:()=>this.heroes(),
       priority: 40,
       active: () => this.visible(),
-      strip: () => ({ label: `INTERLÚDIO · ${PLACES[this.st().place] ?? ''}`, right: this.st().rested ? 'DESCANSO FEITO' : '' }),
+      strip: () => setting('tableLayout')==='baralho' ? {label:this.st().rested?'Grupo descansado':'Acampamento',right:PLACES[this.st().place]} : ({ label: `INTERLÚDIO · ${PLACES[this.st().place] ?? ''}`, right: this.st().rested ? 'DESCANSO FEITO' : '' }),
       gm: () => {
         const s = this.st();
         const items = s.rested ? [] : Object.entries(PLACES).map(([k, l]) => ({ il: 'place', v: k, label: l, on: s.place === k }));
@@ -533,6 +535,21 @@ export const Interlude = {
     const title = roster ? 'Quem descansa?' : xp ? 'Fim da sessão' : selected?.name;
     const accent=selected && setting('heroColors')!==false && colorOf(selected);
     const controls = roster ? list : selected ? this._ownForms(selected, s, heroes) : xp ? restBox : '';
+    if(paper && selected && s.rested){
+      this.root.innerHTML=`<div class="pp-stage pp-camp">
+        <div class="pp-people"><div class="pp-person"><img src="${esc(artOf(selected))}" alt=""><div>
+        <span class="pp-name"><b>${esc(selected.name)}</b><small>Escolhendo</small></span>${vitals(selected)}</div></div></div>
+        <div class="pp-activities">${controls}</div>
+        <div class="pp-actions"><button data-il="choose">Fechar</button></div></div>`;
+      for(const card of this.root.querySelectorAll('[data-activity]')){
+        const caption=document.createElement('span');
+        caption.className='pp-brief';
+        caption.textContent=card.querySelector('p')?.textContent;
+        card.querySelector('summary').append(caption);
+      }
+      Shell.center('interlude',null,false);
+      return;
+    }
     this.root.innerHTML = `<div class="osc-camp" style="${accent?'--camp-accent:'+accent:''}" data-gm="${gm ? 1 : 0}">
       <section class="osc-camp-rail">
         <header><strong>${s.rested ? 'Grupo descansado' : s.place === 'assentamento' ? 'Na estalagem' : 'À luz da fogueira'}</strong>

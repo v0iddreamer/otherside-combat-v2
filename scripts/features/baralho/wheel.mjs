@@ -1,10 +1,11 @@
 // Coordenadas de tela: a frente é o ponto inferior da elipse.
 export const turnTo=(phase,index,n)=>phase+((n-index-phase)%n+n)%n;
 export function position(i,phase,n){
+  if(n===1)return {x:23,y:75,size:55,depth:1};
   const a=(i+phase)*2*Math.PI/n;
   const depth=(1+Math.cos(a))/2;
-  return {x:31-22*Math.sin(a)+12*depth,y:44+30*depth,
-    size:Math.max(10,17-Math.max(0,n-4))+20*depth*depth,depth};
+  return {x:(n===2?54-25*Math.sin(a)-24*depth:40-25*Math.sin(a)-6*depth),y:43+32*depth,
+    size:Math.max(10,17-Math.max(0,n-4))+28*depth*depth,depth};
 }
 const masked=new Map();
 let frame,angle=0,goal=0,signature='',nodes=[],front;

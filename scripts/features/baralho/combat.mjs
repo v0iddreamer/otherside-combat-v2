@@ -7,7 +7,7 @@ import {wheel,clearWheel,anchor} from './wheel.mjs';
 const labels={attack:'Atacar',skills:'Habilidade',spells:'Magia',items:'Item',guard:'Guarda',actions:'Ações'};
 const btn=(text,act,attr='',cls='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" '+attr+'>'+text+'</button>';
 const bar=(r,kind)=>'<span class="pp-track '+kind+'"><i style="width:'+Math.min(100,100*r.value/(r.max||1))+'%"></i></span>';
-function vitals(a){
+export function vitals(a){
   const r=FU.res(a);
   return ['hp','mp'].map(k=>'<span class="pp-stat">'+(k==='hp'?'PV':'PM')+bar(r[k],k)+'<b>'+r[k].value+'<small>/'+r[k].max+'</small></b></span>').join('');
 }
@@ -22,13 +22,18 @@ function set(el,html){
 }
 function counter(deck){
   const cards=[...deck.children];
+  const more=deck.scrollWidth>deck.clientWidth+1;
+  for(const b of deck.parentElement.querySelectorAll('[data-step]')){
+    b.hidden=!more;
+    b.disabled=b.dataset.step==='-1'?deck.scrollLeft<1:deck.scrollLeft+deck.clientWidth>=deck.scrollWidth-1;
+  }
   const i=cards.findIndex(c=>c.offsetLeft+c.offsetWidth/2>deck.scrollLeft);
-  deck.parentElement.querySelector('output').textContent=(i+1)+' de '+cards.length;
+  deck.parentElement.querySelector('output').textContent=more?(i+1)+' de '+cards.length:'';
 }
 let host,manual=null,turn;
 export function leave(){
   if(!host)return;
-  clearWheel();host.remove();host=null;manual=null;turn=null;
+  clearWheel();host.sizer?.disconnect();host.remove();host=null;manual=null;turn=null;
 }
 export function focus(id){manual=id}
 export function point(id){
@@ -43,6 +48,10 @@ function init(root){
     const deck=e.target.closest('.pp-deck,.pp-party');
     if(deck&&deck.scrollWidth>deck.clientWidth){e.preventDefault();e.stopPropagation();deck.scrollLeft+=e.deltaY||e.deltaX}
   },{passive:false});
+  if(globalThis.ResizeObserver){
+    host.sizer=new ResizeObserver(()=>{const deck=host?.querySelector('.pp-deck');if(deck)counter(deck)});
+    host.sizer.observe(host);
+  }
   host.onclick=e=>{
     const b=e.target.closest('[data-step]');
     if(b)b.parentElement.querySelector('.pp-deck').scrollBy({left:Number(b.dataset.step)*host.clientWidth*.13,behavior:root.dataset.calm==='1'?'instant':'smooth'});
@@ -65,9 +74,10 @@ export function partyCard(a,attrs,state,tag,stream=false){
 }
 function hand(entries,cat,gm,preview){
   if(!entries.length)return '<div class="pp-empty">Sem opções em '+labels[cat]+'</div>';
-  const cards=entries.map(x=>{
+  const cards=entries.map((x,i)=>{
     const text=esc(x.desc||x.summary||'');
-    const attr='data-key="'+esc(x.key)+'" data-cat="'+cat+'" title="'+text+'" '+(x.dim?'disabled':'');
+    const tilt=Math.min(1.5,i-(Math.min(entries.length,4)-1)/2);
+    const attr='style="--tilt:'+tilt+'" data-key="'+esc(x.key)+'" data-cat="'+cat+'" title="'+text+'" '+(x.dim?'disabled':'');
     return btn('<span>'+(esc(x.cost||x.tag)||labels[cat])+'</span><b>'+esc(x.name)+'</b><small>'+esc(x.summary||x.desc||'')+'</small><aside>'+text+'</aside>'+(x.dim?'<em>Recurso insuficiente</em>':''),gm?'gmuse':'use',attr,'pp-spell'+(preview?.key===x.key?' chosen':''));
   });
   return '<div class="pp-hand"><button data-step="-1" aria-label="Anterior">‹</button><div class="pp-deck">'+cards.join('')+'</div><button data-step="1" aria-label="Próxima">›</button><output></output></div>';
@@ -95,12 +105,12 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
     const r=FU.res(c.actor),pu=c.actor.system.villain?.value?r.fp:0;
     const ready=gm&&!pick&&FU.turnInfo(combat,c,state).canStart;
     const attrs='data-id="'+esc(c.id)+'" data-key="'+esc(key)+'"';
-    const content='<span class="pp-name"><b>'+esc(name)+'</b><small>'+(down?'Derrotado':target.has(key)?'Na mira':pu?'◆ '+pu:'')+'</small></span>'+
+    const content='<span class="pp-name"><b>'+esc(name)+'</b><small>'+(down?'Derrotado':target.has(key)?'Na mira':pu?'Vilão ◆ '+pu:'')+'</small></span>'+
       (down?'':bar(r.hp,'hp'))+(gm&&!down?'<small>'+r.hp.value+'/'+r.hp.max+' PV · '+r.mp.value+'/'+r.mp.max+' PM</small>':'');
     return '<div class="pp-foe '+(!i?'lead ':'')+(target.has(key)?'marked':'')+'">'+(stream?content:btn(content,allow?'toggle':'ppfocus',attrs))+(ready?btn('Agir','start',attrs):'')+'</div>';
   });
-  const shown=Math.min(4,living.length);
-  put('foes',rows.slice(0,shown).join('')+(!stream&&rows.length>shown?'<details><summary>+ '+(rows.length-shown)+' criaturas</summary>'+rows.slice(shown).join('')+'</details>':''));
+  const shown=Math.min(3,living.length);
+  put('foes',rows.slice(0,shown).join('')+(!stream&&rows.length>shown?'<details><summary>+ '+(rows.length-shown)+(rows.length-shown===1?' criatura':' criaturas')+'</summary>'+rows.slice(shown).join('')+'</details>':''));
   put('party',party.filter(c=>!stream||!c.hidden).map(c=>{
     const a=c.actor,t=FU.turnInfo(combat,c,state),on=target.has(actorKey(a)),ko=FU.outOfFight(c),crisis=FU.inCrisis(a);
     const can=t.canStart&&!stream&&(gm||a.isOwner);
@@ -110,6 +120,7 @@ export function renderPaper(stage,combat,state,party,entries,icons,act){
   const actors=hero?[active]:npc?party.filter(c=>target.has(actorKey(c.actor))):[];
   put('people',actors.map(c=>'<div class="pp-person"><img data-anchor="'+esc(c.id)+'" src="'+esc(FU.artOf(c.actor,c))+'" alt=""><div><span class="pp-name"><b>'+esc(c.actor.name)+'</b><small>'+(hero?'Agindo':'Na mira')+'</small></span>'+vitals(c.actor)+'</div></div>').join(''));
   host.dataset.foe=String(npc);
+  host.dataset.count=String(living.length);
   let tools='',notice='';
   if(control||hero){
     const cat=control?(npc?stage.gm.openCat??'attack':stage.openCat):stage.remote?.cat;

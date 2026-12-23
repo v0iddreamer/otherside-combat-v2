@@ -126,6 +126,7 @@ async function run() {
    document.querySelector('#osc-root').append(root);
    const view={root,st:()=>state,visible:()=>true,_benefits(){},heroes:()=>[actor]};
    window.campTest=()=>Interlude.refresh.call(view);
+   window.broadcastTest=root;
    window.campState=state;
    campTest();
  });
@@ -134,6 +135,48 @@ async function run() {
  assert.match(await page.locator('.pp-rest').innerText(),/acampamento/);
  await page.evaluate(()=>{campState.rested=true;campState.picks[0]={act:'Cozinhar · efeito privado'};campTest()});
  assert.equal(await page.locator('.pp-rest').innerText(),'Luna_gacha0612 · Cozinhar');
+ await page.setViewportSize({width:1920,height:1080});
+ await page.evaluate(async()=>{
+    const {Interlude}=await import('/scripts/features/interlude/interlude.mjs');
+    const {travelHand}=await import('/scripts/features/baralho/travel.mjs');
+    broadcastTest.remove();
+    document.querySelector('.pp-threat').parentElement.remove();
+    config.streamMode=false;config.bigText=false;
+    const heroes=game.combat.combatants.slice(0,4).map(c=>c.actor);
+    const owner=heroes[0];
+    const get=owner.getFlag;
+    owner.getFlag=(m,k)=>k==='campTraining'?['combat','dream']:get(m,k);
+    game.combat=null;
+    document.querySelector('#sidebar').style.display='none';
+    document.querySelector('#scene-controls').style.display='none';
+    const root=document.createElement('div');
+    root.className='osc-il';
+    document.querySelector('#osc-root').append(root);
+    const st={rested:true,picks:{},place:'ermos'};
+    config.interlude=st;
+    const view={root,st:()=>st,visible:()=>true,_benefits(){},heroes:()=>heroes,selection:owner.id,_ownForms:Interlude._ownForms};
+    test.Shell.register('interlude',{priority:40,active:()=>true,paperParty:()=>heroes,strip:()=>({label:'Grupo descansado',right:'Ermos'})});
+    renderPaperTest();
+    Interlude.refresh.call(view);
+    window.showTrip=()=>{
+       game.user.isGM=true;
+       test.Shell.register('explore',{priority:80,active:()=>true,paperParty:()=>heroes,strip:()=>({scene:'Vale de Raska',right:'Dia 3 · Tarde'}),gm:()=>({items:['Rolar viagem','Avançar período','Acampar','Editor do mapa','Travar mapa','Ver como jogador'].map((label,i)=>({label,x:String(i),main:!i}))})});
+       root.className='osc-exp';
+       root.innerHTML='<div class="osc-z4 osc-xev">'+travelHand(8,{})+'<div class="osc-xev-btns"><button data-x="cancel-plan">Voltar</button></div></div>';
+       renderPaperTest();
+    };
+ });
+ await capture('camp');
+ assert.equal(await page.locator('.pp-brief').count(),2);
+ await click('.pp-activities [data-activity] summary');
+ await capture('campOpen');
+ await page.evaluate(()=>showTrip());
+ await capture('trip');
+ await page.setViewportSize({width:1366,height:768});
+ await page.evaluate(()=>{document.querySelector('#sidebar').style.display='block';renderPaperTest()});
+ await capture('tripSmall');
+ await click('.pp-threat label:nth-child(5)');
+ assert.equal(await page.locator('.pp-threat :checked').last().inputValue(),'20');
  assert.deepEqual(errors,[]);
  console.log('Baralho OK');
  }finally{if(br)await br.close();srv.close();}

@@ -209,10 +209,14 @@ export const Shell = {
     if(this.paper){
       const other=cur?.id!=='combat';
       const heroes=other?(cur?.m.paperParty?.()??[]):[];
-      const group=heroes.map(a=>partyCard(a,'','','',true)).join('');
+      const group=heroes.map(a=>{
+        const camp=cur.id==='interlude'?setting('interlude'):null;
+        const pick=camp?.picks?.[a.id];
+        return partyCard(a,'','',camp?.rested?(pick?.bond?'Pronto':'Escolhendo'):'',true);
+      }).join('');
       const title=info?.scene||label;
-      const timing=other?esc(info?.right||''):'Rodada '+esc(String(info?.round??''))+'<small>'+esc(info?.side||'')+'</small>';
-      const mode=gm?'<div class="pp-tools">'+tabs.replace('INTERLÚDIO','Descanso').replace('EXPLORAÇÃO','Exploração').replace('COMBATE','Combate')+'<button data-act="gcheck">Pedir teste</button><button data-sh="paper">Mesa ▾</button></div>':'';
+      const timing=cur?.id==='explore'?esc(info.right.split(' · ')[0])+'<small>'+esc(info.right.split(' · ')[1]||'')+'</small>':other?esc(info?.right||''):'Rodada '+esc(String(info?.round??''))+'<small>'+esc(info?.side||'')+'</small>';
+      const mode=gm?'<div class="pp-tools"><b>Mestre</b>'+tabs.replace('INTERLÚDIO','Descanso').replace('EXPLORAÇÃO','Exploração').replace('COMBATE','Combate')+'<button data-act="gcheck">Pedir teste</button><button data-sh="paper">Mesa ▾</button></div>':'';
       const content=(other&&cur?'<div class="pp-place">'+esc(title)+'</div><div class="pp-party">'+group+'</div>':'')+(timing?'<div class="pp-time">'+timing+'</div>':'')+mode;
       el.hidden=!content;
       if(el._h!==content){el.innerHTML=content;el._h=content}
