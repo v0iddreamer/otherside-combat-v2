@@ -46,8 +46,24 @@ export const spells = {
   Aura: 'jd9jMsj2PNq99M64',
   Barreira: 'pGDJPfT1bc2vErY9',
   Cleanse: 'YIxwINZ4z4p04H8n',
+  Omega: 'XJM910rLM6sj55Uf',
+  'Drain Spirit': '300SqWOqTrc7Qb3L',
+  Iceberg: 'sB647bIQ23qlvgGg',
+  Flare: 'WLzrT6tVslNHrQZA',
+  Thunderbolt: 'jZRTJfKbjPzSvKV4',
+  Boulder: '7i3Zat2ctLyi1z8l',
+  Vortex: 'uw114Kvtwea82d2X',
 };
-export const spellList = (role) => Object.keys(spells).slice(...(role === 'mage' ? [0, 7] : role === 'support' ? [7] : [0]));
+// Bestiário I, pp. 40–41. O repertório inicial e o poder adicional têm listas distintas.
+const elemental = ['Glacies','Ignis','Terra','Fulgur','Ventus','Lux','Umbra'];
+const support = ['Curar','Aura','Barreira','Cleanse'];
+const advanced = ['Iceberg','Flare','Thunderbolt'];
+export function spellList(role, level = 60) {
+  const high = level >= 30 ? advanced : [];
+  if (role === 'repertoire') return ['Drain Spirit','Omega',...high];
+  if (role === 'mage') return [...elemental,'Omega',...high,...(level >= 30 ? ['Boulder','Vortex'] : [])];
+  return role === 'support' ? support : [...elemental,...support];
+}
 export const bosses = {
   life: [
     'Campo · Vida e morte',
@@ -87,6 +103,8 @@ export const bosses = {
   ],
 };
 export const skills = {
+  repertoire: 'Repertório adicional · dois feitiços ou um feitiço e +10 PM.',
+  clarity: 'Imunidade a Confuso e Abalado.',
   collapse:
     'Quando o ataque forte errar todos os alvos, preencha uma seção de Colapso. Ao completar, perca o poder e cause dano fraco de gelo a todos na cena (10/20/30 pelo nível do grupo 5/20/40).',
   guard:
@@ -119,7 +137,7 @@ export const skills = {
 export const options = {
   brute: ['collapse', 'guard', 'recover', 'magic'],
   hunter: ['ambush', 'bait', 'huntStrong', 'magic'],
-  mage: ['restore', 'resist'],
+  mage: ['restore', 'resist', 'repertoire', 'clarity'],
   saboteur: ['multi', 'magic', 'disruptStrong'],
   sentinel: ['bypass', 'multi', 'resist', 'auraSlow'],
   support: ['restore', 'slow', 'magic', 'multi'],
@@ -310,10 +328,26 @@ export function forge(d) {
     if (k === 'aim') acc += 3;
     if (k === 'focus') mag += 3;
     if (k === 'hp') hp += 10;
+    if (k === 'clarity') {
+      check(!immune.includes('dazed') && !immune.includes('shaken'), 'Imunidades já concedidas pela espécie.');
+      immune.push('dazed','shaken');
+    }
     if (k === 'immune') immune.push('slow', 'weak');
     notes.push(skills[k]);
   }
-  if (quick ? ['mage', 'support'].includes(r) : chosen.includes('cast')) {
+  if (quick && r === 'mage') {
+    function learn(source, first, second) {
+      const allowed = spellList(source, l);
+      for (const key of second ? [first,second] : [first]) {
+        check(allowed.includes(key), 'Feitiço incompatível com a lista ou nível do Mago.');
+        check(!magic.includes(key), 'Escolha feitiços diferentes.');
+        magic.push(key);
+      }
+      if (!second) mp += 10;
+    }
+    learn('mage', d.spell, d.spell2);
+    if (chosen.includes('repertoire')) learn('repertoire', d.extraSpell ?? 'Drain Spirit', d.extraSpell2);
+  } else if (quick ? r === 'support' : chosen.includes('cast')) {
     check(spellList(quick ? r : 'base').includes(d.spell), 'Escolha um feitiço compatível.');
     magic.push(d.spell);
     mp += 10;

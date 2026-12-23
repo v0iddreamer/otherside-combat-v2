@@ -41,7 +41,7 @@ export function readConcept(s, seed) {
       requests.push({key, value:kind.startsWith('im')?2:kind.startsWith('res')?1:-1, label:full});
       return ' ';
     });
-  const focus=source.split(/\b(?:que (?:caca|persegue|ataca|invoca|odeia|devora)|contra|caca aos?)\b/)[0];
+  const focus=source.split(/\b(?:que (?:caca|persegue|ataca|invoca|odeia|devora|protege|defende|cura)|contra|caca aos?)\b/)[0];
   let profile=profileOf(focus);
   const explicit=source.match(/\b(?:ataques?|dano|sopro|golpes?|dispara|cospe|magia|cuspindo|atira)\s+(?:(?:de|do|da|com|tipo|a|o)\s+)*([a-z]+)/)?.[1];
   const types=[...new Set([element(explicit??''),...source.split(/[^a-z]+/).map(element)].filter(Boolean))];

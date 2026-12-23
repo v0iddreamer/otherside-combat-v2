@@ -95,6 +95,7 @@ export function preview(d, src, enc = {}) {
   const [dex, ins, mig, wlp] = m.a;
   return `<small>${esc(species[d.species])} · ${ranks[d.rank]} · ${d.method === 'quick' ? roles[d.role] : 'Livro Básico'} · NV ${d.level}${d.villain ? ' · Vilão ' + { minor: 'Menor', major: 'Maior', supreme: 'Supremo' }[d.villain] : ''}</small>
  <h3>${esc(d.name || 'Nova criatura')}</h3>
+ <p>${esc(d.traits)}</p>
  ${stats({ PV: m.maxHP, Crise: m.crisis, PM: m.maxMP, INI: m.init })}
  ${stats({ DES: 'd' + dex, AST: 'd' + ins, VIG: 'd' + mig, VON: 'd' + wlp })}
  ${stats({ DEF: dex + m.df, DEFM: ins + m.mf, Precisão: '+' + m.acc, Magia: '+' + m.mag })}
@@ -123,8 +124,10 @@ export function preview(d, src, enc = {}) {
          )} + ${m.acc} vs ${a.defense === 'mdef' ? 'DEFM' : 'DEF'}<br>RA + ${a.damage + m.damage} · ${damage[a.type]} · ${a.range === 'ranged' ? 'À distância' : 'Corpo a corpo'} ${a.multi === 2 ? '· Multi (2)' : ''}</p>`,
    )
    .join('')}
+ ${m.magic.length ? '<h4>Feitiços · '+m.magic.length+'</h4>' : ''}
  ${m.magic.map((k) => '<p>' + esc(k) + ' · ProjectFU</p>').join('')}
  <h4>Poderes e lembretes</h4>${m.notes.map((t) => '<p>' + esc(t) + '</p>').join('')}
+ ${d.clock ? '<p>Relógio manual · '+esc(d.clock)+' · '+esc(String(d.segments))+' seções</p>' : ''}
  <p>${esc(d.routine)}</p><p>${esc(d.manual)}</p>
  <details><summary>Cálculos e fontes</summary>
  PV · (2 × ${d.level} + 5 × ${mig} + ${m.hp}) × ${m.n}<br>
@@ -167,7 +170,7 @@ export function openForge(enc = {}, original = null) {
     </div>`;
   const oracle = () => `<details class="os-oracle" ${opened ? 'open' : ''}>
     <summary>✦ Oráculo · descrever criatura</summary>
-    <small>${profiles.length} perfis locais, sem envio de dados. Gere novamente para variar o perfil. Fixe função, espécie ou patente para mantê-las. A proposta preserva retrato, tema e lugar.</small>
+    <small>${profiles.length} perfis locais por palavras-chave. Só os efeitos presentes na ficha são aplicados. Gere novamente para variar o perfil. Fixe função, espécie ou patente para mantê-las. A proposta preserva retrato, tema e lugar.</small>
     <textarea data-oracle="concept" maxlength="1500" rows="3" aria-label="Conceito" placeholder="Cavaleiro morto-vivo de gelo que protege ruínas. Chefe para quatro heróis de nível 6.">${esc(concept)}</textarea>
     <div class="osf-grid">${button('suggest', 'Gerar proposta')}${button('example', 'Usar exemplo')}</div>
     <div class="osf-grid">${select('theme','Ambiente',{'':'Usar lugar',...THEMES})}${button('environment','Gerar pelo ambiente')}</div>
@@ -266,7 +269,11 @@ export function openForge(enc = {}, original = null) {
     .join('')}
   ${!q ? select('hpTimes', 'Mais PV · aplicações', list(Array.from({ length: Math.max(1, m.count ?? 0) + 1 }, (_, i) => i)), d.skills.filter((k) => k === 'hp').length) : ''}
   ${q ? button('pick', 'Sortear poderes compatíveis') : ''}
-  ${['mage', 'support'].includes(r) || d.skills.includes('cast') ? select('spell', 'Feitiço · +10 PM', list(spellList(r))) : ''}
+  ${['mage', 'support'].includes(r) || d.skills.includes('cast') ? select('spell', r==='mage' ? 'Feitiço inicial' : 'Feitiço · +10 PM', list(spellList(r, d.level))) : ''}
+  ${r==='mage' ? select('spell2','Segundo feitiço',{'':'Manter +10 PM',...list(spellList(r,d.level))},d.spell2||'') : ''}
+  ${r==='mage' && d.skills.includes('repertoire') ?
+    select('extraSpell','Repertório adicional',list(spellList('repertoire',d.level)),d.extraSpell??'Drain Spirit') +
+    select('extraSpell2','Segundo adicional',{'':'Manter +10 PM',...list(spellList('repertoire',d.level))},d.extraSpell2||'') : ''}
   <details><summary>Relógio do mestre</summary><div class="osf-grid">${input('clock', 'Nome opcional')}${select('segments', 'Seções', list([4, 5, 6, 7, 8, 9, 10, 11, 12]))}</div><small>Controle manual. Mostre o progresso à mesa. Colapso já recebe relógio próprio.</small></details>
   <h4>Rotina do mestre</h4>
   ${input('sequence', 'Turnos em ciclo · N normal, F forte, M magia, G guarda')}
@@ -341,6 +348,8 @@ export function openForge(enc = {}, original = null) {
         d.temper = false;
         d.onHit = 'slow';
         d.boss = 'life';
+        d.spell2 = d.extraSpell2 = '';
+        d.extraSpell = 'Drain Spirit';
         d.spell = spellList(d.method === 'quick' ? d.role : 'base')[0];
       }
       root.addEventListener('error',e=>{
@@ -394,6 +403,12 @@ export function openForge(enc = {}, original = null) {
             d.vulnerable = [];
             d.dice = [8, 8, 8, 8];
           }
+        }
+        if (key==='level' && d.method==='quick' && d.role==='mage') {
+          if (!spellList('mage',d.level).includes(d.spell)) d.spell='Omega';
+          if (!spellList('mage',d.level).includes(d.spell2)) d.spell2='';
+          if (!spellList('repertoire',d.level).includes(d.extraSpell)) d.extraSpell='Drain Spirit';
+          if (!spellList('repertoire',d.level).includes(d.extraSpell2)) d.extraSpell2='';
         }
         if (!d.place && !d.theme) d.publish = false;
         if (t.type === 'number' && key === 'level') return refresh(false);

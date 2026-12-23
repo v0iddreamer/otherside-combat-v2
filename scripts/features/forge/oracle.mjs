@@ -1,6 +1,8 @@
 // Interpretação local em português. O único destino é um rascunho da Forja.
 import { forge, roles, ranks, species, types, levels, options, skills, bosses, spellList } from './rules.mjs';
 
+import { namedRole, intentions, personality, reviewConcept } from './intents.mjs';
+import { domainsOf, prepareMage } from './mage.mjs';
 import { fold } from './catalog.mjs';
 import { readConcept, terrain, applyAffinities, applyCondition } from './concept.mjs';
 
@@ -87,7 +89,10 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const venom = damages.includes('poison');
   const explicit = match(s, { champion: /\b(campeao|campea|chefe|boss)\b/, elite: /\belite\b/, soldier: /\bsoldad[oa]\b/ });
   const roleText=s.replace(/\blob[oa]\b/g, '').replace(/\bgigante\b/g,profile?.name==='Gigante'?'gigante':'');
-  const statedRole = match(roleText,jobs);
+  const domains=domainsOf(s);
+  const astral=domains.cosmic || domains.time || domains.space;
+  const intent=intentions(s);
+  const statedRole = namedRole(s) ?? intent.role ?? match(roleText.split(/\b(?:contra|que caca|que ataca|que persegue|que devora)\b/)[0],jobs) ?? (astral && (!profile || /\b(entidade|cronomanc\w*|magia)\b/.test(s)) ? 'mage' : undefined);
   const job = statedRole ??
       (alchemy || (rat && venom) || (slime && (corrodes || venom)) ? 'saboteur'
         : leader ? 'sentinel' : wolf || stealth ? 'hunter'
@@ -194,6 +199,8 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     if (!x) notices.push('Campeão sugerido para lutar sozinho. Revise a equivalência se houver outros inimigos.');
   }
   d.villain = match(s, { minor: /\bvil(?:ao|a) menor/, major: /\bvil(?:ao|a) maior/, supreme: /\bvil(?:ao|a) suprem[oa]/ }) ?? '';
+  if(d.villain && !explicit && !locks.has('rank'))
+    notices.push('Vilão define Pontos Ultima. Para enfrentar o grupo sozinho, indique Campeão e a quantidade de heróis.');
   const summon = /\b(invoc|convoc|reforcos)/.test(s);
   if (summon && (d.rank !== 'champion' || !d.villain))
     notices.push(
@@ -209,7 +216,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
             ? 'adapt'
             : /\bfogo e gelo|gelo e fogo/.test(s)
               ? 'binary'
-              : 'life';
+              : domains.time ? 'opposed' : 'life';
     notices.push('Habilidade de chefe sugerida · ' + bosses[d.boss][0] + '.');
   }
   d.strongDamage = damages[1] ?? d.damage;
@@ -377,20 +384,18 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const wantsStrong = damages.length>1 || (wolf && leader) || alchemy || (slime && corrodes) || (soldier && d.role==='hunter') || /\b(ataque forte|dois ataques|2 ataques|golpe forte)\b/.test(s);
   const caster = ['mage', 'support'].includes(d.role),
     strong = ['brute', 'sentinel'].includes(d.role);
-  if (caster) d.spell = d.role === 'support' ?
-    (match(s,{Barreira:/\bbarreira/, Cleanse:/\b(purific|limpa condic|cleanse)/, Aura:/\baura\b/}) ?? 'Curar')
-    : (magic[d.damage] ?? 'Glacies');
-  if (d.role === 'mage' && !magic[d.damage]) notices.push('Confira a magia sugerida. O catálogo da Forja é parcial.');
   d.sequence = caster ? 'M N G' : strong ? 'N F G' : 'N G';
+  if (d.role === 'support') d.spell = match(s,{Barreira:/\bbarreira/, Cleanse:/\b(purific|limpa condic|cleanse)/, Aura:/\baura\b/}) ?? 'Curar';
+  if (d.role === 'mage') prepareMage(d,s,domains,damages,magic,seed,quoted,choose,notices);
   if (/\bcrise/.test(s)) d.crisisMove = strong ? 'F' : caster ? 'M' : 'N';
-  const wanted = [];
+  const wanted = [...intent.powers];
   if (/\bisca\b/.test(s)) wanted.push('bait');
   if (/\bignora (?:as )?resistencias?\b/.test(s)) wanted.push('bypass');
   if (/\baura (?:tranquilizadora|de lentidao)\b/.test(s)) wanted.push('auraSlow');
   if (/\bcolapso\b/.test(s)) wanted.push('collapse');
   if (/\brecupera (?:os )?pm\b/.test(s)) wanted.push('restore');
   if (leader && d.role === 'sentinel') wanted.push('auraSlow', 'multi');
-  if (wantsStrong && !strong) {
+  if (wantsStrong && !strong && !(d.role==='mage' && damages.length>1 && d.spell2)) {
     if (d.role === 'hunter') wanted.push('huntStrong');
     else if (d.role === 'saboteur') wanted.push('disruptStrong');
     else notices.push('Segundo ataque indisponível para esta função no catálogo rápido. Use o método Livro Básico.');
@@ -398,6 +403,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   if (/\b(multi|varios alvos|area)\b/.test(s) && d.role !== 'brute') wanted.push('multi');
   if (/\bresistent/.test(s) && options[d.role].includes('resist')) wanted.push('resist');
   if ((stealth && d.role==='hunter') || /\bemboscada/.test(s)) wanted.push('ambush');
+  if (d.role==='mage' && (astral || d.level>=20)) wanted.push('repertoire');
   const pool = options[d.role].filter(
     (k) => !['huntStrong', 'disruptStrong'].includes(k) && !(wolf && k === 'magic' && !/magia|magico|magica/.test(s)),
   );
@@ -410,10 +416,9 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   for (const k of new Set([...wanted, ...pool])) {
     const trial = { ...d, skills: [...d.skills, k] };
     if (!forge(trial).errors.length) d.skills.push(k);
-    else if (wanted.includes(k)) notices.push('Pedido sem opção compatível nesta ficha · ' + skills[k] + '.');
+    else if (wanted.includes(k)) notices.push('Pedido sem opção compatível nesta ficha · ' + skills[k]);
   }
-  if (/\b(imita|atrai|transform|regenera|invisiv|ressuscita)/.test(s))
-    notices.push('Confira os efeitos narrativos. Nenhum efeito especial é criado a partir de texto livre.');
+
   if (!kind&&!locks.has('species')) notices.push('Espécie sugerida · '+species[d.species]+'.');
   if (d.skills.includes('huntStrong')) {
     d.sequence = '';
@@ -427,11 +432,15 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   if (wolf && d.role === 'hunter' && !d.routine)
     d.routine = 'Persiga inimigos em Crise para aproveitar o dano adicional da Mordida.';
   applyAffinities(d,requests,notices);
-  if(damages.length>1 && !forge(d).attacks.some(a=>a.type===damages[1]))
+  if(damages.length>1 && !forge(d).magic.includes(magic[damages[1]]) && !forge(d).attacks.some(a=>a.type===damages[1]))
     notices.push('Segundo elemento sem ataque compatível. Ajuste os poderes ou use o método Livro Básico.');
   if (forge(d).count > d.skills.length)
     notices.push('Restam escolhas de poder. Revise as opções disponíveis antes de salvar.');
+  personality(d,s);
+  reviewConcept(d,seed,s,notices);
   const read = [
+    domains.cosmic && 'Cosmos', domains.time && 'Tempo', domains.space && 'Espaço',
+    d.villain && ({major:'Vilão Maior',minor:'Vilão Menor',supreme:'Vilão Supremo'})[d.villain],
     profile?.name, kind && species[kind],
     job && roles[job],
     explicit && ranks[explicit],
@@ -439,7 +448,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     dmg && ({fire:'Fogo',ice:'Gelo',poison:'Veneno',bolt:'Raio',light:'Luz',dark:'Trevas',air:'Ar',earth:'Terra',physical:'Físico'})[dmg],
     level && 'NV ' + d.level,
   ].filter(Boolean);
-  return { draft: requireValid(d), profile, theme, appearance, hints:s, notices: ['Pistas reconhecidas · ' + read.join(' • '), ...notices] };
+  return { draft: requireValid(d), profile, theme, appearance, hints:s, notices: ['Pistas reconhecidas · ' + [...new Set(read)].join(' • '), ...notices] };
 }
 const enums = {
   role: Object.keys(roles),

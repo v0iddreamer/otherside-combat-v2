@@ -124,3 +124,14 @@ Uma criatura por vez. O catálogo é parcial. O texto livre serve para sugerir e
 - Gere “robô” duas vezes no mesmo rascunho para variar nomes e ataques. Os repertórios locais são finitos.
 
 Consulte as [automações e limitações](FORJA.md#automação-de-combate).
+
+## 0.9.6 · Intenção e limites
+
+O Oráculo local usa palavras-chave e regras. Uma função explícita tem prioridade sobre a sugerida por uma ação. Uma escolha fixada no formulário continua prevalecendo. A ficha discrimina alguns pedidos sem efeito automático. A ausência de um aviso não garante que todo o texto foi interpretado.
+
+- “Fera que impede a cura, nível 20” prioriza Sabotador e o ataque forte que bloqueia a recuperação de PV.
+- “Humanoide que contra-ataca, nível 20” prioriza Caçador e Isca. Confira as condições da reação.
+- “Mago de fogo e gelo, nível 40” pode aprender Ignis e Glacies juntos. A lista inicial e o repertório adicional têm opções diferentes. Em cada lista, optar por um único feitiço concede 10 PM em vez do segundo feitiço. Alguns feitiços exigem nível 30 (Bestiário I, pp. 40–41).
+- “Vilão maior” define a categoria narrativa. Indique “Campeão 4” para pedir a equivalência de quatro Soldados. Confira o orçamento do encontro.
+
+A rotina e o relógio sugeridos servem de apoio ao mestre. Impedimento exige teste (Básico, p. 71). Um relógio pode ser retirado apagando seu nome. O aviso de perfil semelhante compara as principais características de combate com o rascunho anterior, sem considerar variações de nome, arte, afinidades ou rotina.
