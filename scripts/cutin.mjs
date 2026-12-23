@@ -253,10 +253,6 @@ export class CutIn {
   }
 
   static #html(kind, d) {
-    if(setting('tableLayout')==='baralho'&&['crit','fumble'].includes(kind)){
-      return '<div class="osc-ci pp-verdict '+kind+'"><div><small>'+esc(d.name)+'</small><b>'+
-        (kind==='crit'?'✦ Crítico!':'Falha crítica')+'</b><span>'+esc(d.dice)+'</span></div></div>';
-    }
     const scan = '<div class="osc-ci-scan"></div>';
     if (kind === 'hero') {
       const title = d.mine ? 'SUA VEZ' : glitchName(d.name);

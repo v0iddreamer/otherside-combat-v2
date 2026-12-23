@@ -1,6 +1,8 @@
-import { layouts } from './features/baralho/layout.mjs';
+
 import { MODULE_ID, setting } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
+
+export const layouts = Object.freeze({original:'Original · horizontal', horizon:'Horizonte · vertical'});
 
 export const THEMES = {
   otherside: 'Otherside: azul pintado, neon rosa, borda pixel, glitch RGB',
