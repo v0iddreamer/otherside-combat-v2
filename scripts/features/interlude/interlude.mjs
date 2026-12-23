@@ -477,13 +477,13 @@ export const Interlude = {
     this._benefits();
     // não redesenhar enquanto alguém digita num campo do painel (redesenha ao sair dele)
     const act = document.activeElement;
-    if (act && this.visible() && this.root.contains(act) && act.type !== 'checkbox' && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) {
+    if (!streamOn() && act && this.visible() && this.root.contains(act) && act.type !== 'checkbox' && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) {
       this._pending = true;
       return;
     }
     this._pending = false;
     const s = this.st();
-    this.root.hidden = !this.visible();
+    this.root.hidden = !this.visible() || streamOn();
     Shell.refresh();
     if (this.root.hidden) {
       this.root.innerHTML = '';

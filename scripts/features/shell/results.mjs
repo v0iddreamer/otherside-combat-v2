@@ -6,7 +6,7 @@
  *
  * Quem vê: o mestre e quem fez a ação (autor da mensagem). Some sozinho depois de aplicado ou em 40 s.
  */
-import { esc, setting, isStreamUser } from '../../util.mjs';
+import { esc, setting, streamOn } from '../../util.mjs';
 import * as FU from '../../fu.mjs';
 import { fail } from '../../core/log.mjs';
 
@@ -41,7 +41,7 @@ export const Results = {
   },
 
   _mine(msg) {
-    if (isStreamUser()) return false;
+    if (streamOn()) return false;
     if (game.user.isGM) return true;
     return msg.author?.id === game.user.id || msg.user?.id === game.user.id;
   },
@@ -73,7 +73,7 @@ export const Results = {
   },
 
   _click(b, ev) {
-    const c = this.cur;
+    const c = streamOn()?null:this.cur;
     if (!c) return;
     if (b.dataset.res === 'close') return this.close();
     if (b.dataset.res === 'chat') {
@@ -108,7 +108,7 @@ export const Results = {
     const el = this.root;
     if (!el) return;
     clearTimeout(this._timer);
-    const c = this.cur;
+    const c = streamOn()?null:this.cur;
     if (!c) {
       el.hidden = true;
       el.innerHTML = '';

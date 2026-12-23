@@ -21,6 +21,7 @@ import { grayCanvas } from './foe-focus.mjs';
 import { GroupCheck } from './group-check.mjs';
 import { fitArt, fitAll, frameAttr, installPortraitFallback } from './art-fit.mjs';
 import { openFrameEditor } from './frame-editor.mjs';
+import { applyHud2Theme } from './features/hud2/presentation.mjs';
 import { applyPersonal, pset, openPersonalize } from './personal.mjs';
 import { Bus } from './core/bus.mjs';
 import { quiet } from './core/log.mjs';
@@ -385,17 +386,19 @@ export class Stage {
     document.body.classList.toggle('osc-stream', stream);
     this.root.dataset.stream = stream ? '1' : '0';
     this.root.dataset.bigtext = pset('bigText') === false ? '0' : '1';
+    applyHud2Theme(this.root, enabled ? pset('hud2Theme') : null);
     applyPersonal(this.root); // escolhas de cada pessoa (tema, cores, fontes…) por cima das da mesa
     syncFoeColors(this.root); // barras dos inimigos no tema da mesa (sem a cor do herói)
     // cut-in de turno tocando: comandos travados até ele terminar (animações não se sobrepõem)
     this.root.dataset.cutin = CutIn.busy ? '1' : '0';
 
     // teste pedido pelo mestre: aparece mesmo fora do combate
-    const gc = enabled ? GroupCheck.html() : '';
+    const gc = enabled && !stream ? GroupCheck.html() : '';
     e.gc.hidden = !gc;
     this.#set(e.gc, gc);
     Shell.center('gc', e.gc, !!gc);
 
+    if(stream && Results.cur)Results.close();
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
     this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
@@ -406,7 +409,7 @@ export class Stage {
     const showStage = enabled && (!!combat || game.user.isGM);
     e.stage.hidden = !showStage;
     document.body.classList.toggle('osc-combat', enabled && !!combat);
-    document.body.classList.toggle('osc-hide-tah', enabled && !!combat && setting('hideTah') !== false);
+    document.body.classList.toggle('osc-hide-tah', enabled);
     document.body.classList.toggle('osc-hide-foundry', enabled && !!combat && setting('hideFoundry') !== false);
     if (!showStage || !combat) {
       this.#clearTurnUi();
@@ -466,7 +469,7 @@ export class Stage {
     this.#renderRoster(e.banner, combat);
     this.#set(e.strip, this.#strip(combat, party, active));
     this.#bust(bustOf);
-    const commanding = !!hero && (hero.actor.isOwner || game.user.isGM);
+    const commanding = !stream && !!hero && (hero.actor.isOwner || game.user.isGM);
     // espectador ao vivo: quem comanda conta o que está escolhendo; os outros veem o leque espelhado
     Sync.reset(turn);
     if (turn !== this.#focusCid) {
@@ -836,6 +839,7 @@ export class Stage {
   }
 
   static #rememberTargets(msg) {
+    if(msg.visible===false||msg.isContentVisible===false||(msg.blind&&!game.user.isGM))return;
     try {
       const check = msg.getFlag?.('projectfu', 'Check');
       const list = check?.additionalData?.targets;
@@ -1986,7 +1990,7 @@ export class Stage {
 
   static async #onClick(ev) {
     const b = ev.target.closest('[data-act]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || streamOn()) return;
     ev.preventDefault();
     ev.stopPropagation();
     const combat = FU.activeCombat();
@@ -2391,8 +2395,10 @@ export function initDamageTypes() {
   const keep = (uuid, type) => uuid && type && Stage.dmgType.set(uuid, { type, at: Date.now() });
   Hooks.on('projectfu.events.damage', (ev) => {
     const uuid = ev?.actor?.uuid ?? ev?.target?.actor?.uuid;
-    keep(uuid, ev?.type);
-    Bus.emit('dmgtype', { uuid, type: ev?.type });
+    const raw=ev?.damageContext?.damageType??ev?.type;
+    const type=raw?.value??raw;
+    keep(uuid,type);
+    Bus.emit('dmgtype',{uuid,type});
   });
   Bus.on('dmgtype', (m) => keep(m.uuid, m.type));
 }

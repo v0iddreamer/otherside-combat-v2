@@ -298,3 +298,19 @@ body.osc-combat :is(#chat-notifications,.chat-notifications,#chat-message-notifi
   & button[data-decision="end"] {background:#aaffee;color:#100c24}
   & button:is(:hover,:focus-visible) {background:#efe7ff;color:#140b24}
 }
+
+/* Preferências comuns aos dois layouts. O estilo mantém a geometria. */
+#osc-root[data-mode][data-theme]:not([data-theme="otherside"]) {
+  --h2-surface:var(--panel-a); --h2-raised:var(--panel); --h2-line:var(--edge);
+  --h2-accent:var(--accent); --h2-accent-ink:var(--ink-dark); --h2-text:var(--ink);
+  --h2-muted:var(--muted); --h2-font:var(--f-ui);
+  & .osc-z3 {--console:var(--edge)}
+  & .osc-z3 .osc-z3-head {background:linear-gradient(110deg,color-mix(in srgb,var(--edge) 25%,var(--panel)),var(--panel));color:var(--ink)}
+}
+#osc-root[data-mode][data-theme]:is(:not([data-theme="otherside"]),[data-custom-panel="1"]) {
+  & :is(.osc-z1,.osc-z3,.osc-ap,.osc-detail,.osc-sub,.osc-pick) {
+    background:var(--panel-a)!important;border-color:var(--edge);
+  }
+}
+#osc-root[data-mode="combat"][data-hide-strip="1"] .osc-z1 :is(.osc-h2-turn,.osc-z1-label,.osc-z1-right),
+#osc-root[data-mode="combat"][data-hide-strip="1"] .osc-z1:not(:has(.osc-z1-tabs)) {display:none!important}

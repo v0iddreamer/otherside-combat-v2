@@ -69,6 +69,9 @@ test('Mapa → acampamento → mapa → arena, sem criar inimigos na exploraçã
   await Explore._startCombat.call({heroes:()=>[{id:'hero'}]}, {actors:['npc'],place:'campo',night:false,generated:true},null,'hex');
   assert.equal(globalThis.canvas.scene,arena);
   assert.equal(hooks.size,0);
+  arena.tokens.push({id:"old",actorId:"lich"});
+  assert.notEqual(await stageScene("arena"),arena);
+  assert.equal(arena.tokens.pop().id,"old");
   arena.tokens.push({id:'ours',getFlag:()=>true},{id:'other',getFlag:()=>false});
   arena.deleteEmbeddedDocuments = async(_,ids)=>assert.deepEqual(ids,['ours']);
   await clearArena(arena);

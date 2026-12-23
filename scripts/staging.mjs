@@ -1,7 +1,8 @@
+import { layouts } from './settings.mjs';
 import { recoverPreparation, confirmEncounter, cancelEncounter, requireHost, changingEncounter } from './features/encounters/session.mjs';
 import { openRoster } from './features/forge/roster.mjs';
 import { openForge } from './features/forge/ui.mjs';
-import { MODULE_ID, setting, esc } from './util.mjs';
+import { MODULE_ID, setting, esc, streamOn } from './util.mjs';
 import { wrap } from './core/patches.mjs';
 import { foesOf } from './fu.mjs';
 import { formation, explorationMap } from './scenes.mjs';
@@ -29,30 +30,31 @@ export async function arrange(c, face=true) {
 }
 
 let original, args=[], busy=false;
-function render(){
+export function renderPreparation(){
   const state=setting('staging') || {};
   document.getElementById('osc-prep')?.remove();
   if(!state.scene) return;
   const panel=document.createElement('section');
   panel.id='osc-prep';
   const combat=game.combats.get(state.combat);
-  if(!game.user.isGM){
+  if(!game.user.isGM || streamOn()){
     panel.className='waiting';
     panel.innerHTML='<span>OTHERSIDE</span><strong>Preparando o encontro</strong><i></i><small>Aguarde o mestre liberar a batalha</small>';
   } else {
     const pending=setting('exploreReturn');
     const owned=!!pending?.attempt && state.attempt===pending.attempt;
-    const rows=tokensOf(combat).map(t=>`<button data-flip="${esc(t.id)}" title="Inverter direção">↔ ${esc(t.name)}</button>`).join('');
+    const tokens=tokensOf(combat);
+    const rows=tokens.map((t,i)=>`<button data-flip="${esc(t.id)}" title="Inverter direção">↔ ${i+1} · ${esc(t.name)}</button>`).join('');
     panel.innerHTML=combat&&explorationMap(combat.scene)?`<strong>ENCONTRO NO MAPA</strong><small>Abra uma arena com os participantes selecionados. O registro antigo será preservado.</small><button data-do="roster">Abrir na arena</button><button data-do="cancel">Encerrar espera</button>`:`<strong>PREPARAR ENCONTRO</strong>
       ${combat ? `<button data-do="bg">Cenário e chão</button>
-      <label>HUD <select><option value="original">Original</option><option value="horizon">Horizonte</option></select></label>
+      <label>HUD <select>${Object.entries(layouts).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
       <button data-do="roster">Adicionar criaturas</button><button data-do="forge">Forja de Criaturas</button><button data-do="arrange">Organizar criaturas</button>
       <small>Arraste tokens para posicionar. Clique no nome para inverter a direção. Use o rastreador para editar participantes.</small>
-      ${rows}<button data-do="release">Liberar combate</button>` : state.interrupted ? '<small>Preparação interrompida. Volte ao mapa e tente novamente.</small>' : '<small>Carregando a arena…</small>'}
+      <details open><summary>Criaturas (${tokens.length})</summary>${rows}</details><button data-do="release">Liberar combate</button>` : state.interrupted ? '<small>Preparação interrompida. Volte ao mapa e tente novamente.</small>' : '<small>Carregando a arena…</small>'}
       <button data-do="cancel">${owned?"Cancelar e voltar":"Encerrar espera"}</button>`;
     const select=panel.querySelector('select');
     if(select){
-      select.value=setting('tableLayout');
+      select.value=Object.hasOwn(layouts,setting('tableLayout'))?setting('tableLayout'):'original';
       select.onchange=()=>game.settings.set(MODULE_ID,'tableLayout',select.value);
     }
     panel.onclick=async ev=>{
@@ -92,10 +94,10 @@ function render(){
 }
 
 export function initStaging(){
-  Hooks.on(MODULE_ID+'.staging',()=>{render();BattleBg.sync();});
-  Hooks.on('canvasReady',render);
+  Hooks.on(MODULE_ID+'.staging',()=>{renderPreparation();BattleBg.sync();});
+  Hooks.on('canvasReady',renderPreparation);
   for(const event of ['createCombatant','deleteCombatant','updateCombatant'])
-    Hooks.on(event,()=>{if(game.user.isGM && setting('staging')?.combat)render();});
+    Hooks.on(event,()=>{if(game.user.isGM && setting('staging')?.combat)renderPreparation();});
   Hooks.on('deleteCombat',c=>{
     if(!game.user.isGM || c.id!==setting('staging')?.combat)return;
     if(!setting('staging')?.attempt)curtain(null);
@@ -121,6 +123,6 @@ export function initStaging(){
       return this;
     };
   });
-  render();
+  renderPreparation();
   recoverPreparation().catch(err=>ui.notifications.error('Preparação pendente · '+err.message));
 }

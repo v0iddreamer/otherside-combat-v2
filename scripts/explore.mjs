@@ -15,7 +15,7 @@ import { buffs } from './features/interlude/camp.mjs';
  * Quem escreve em documentos é sempre o cliente do mestre; os outros só pedem pelo socket.
  */
 import { Shell } from './features/shell/shell.mjs';
-import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
+import { MODULE_ID, esc, setting, streamOn } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelIdea } from './explore-travel.mjs';
 
 import { enterScene } from './scenes.mjs';
@@ -421,7 +421,7 @@ export const Explore = {
     L.visible = map;
     if (!map) return;
     const st = this.state();
-    const gm = game.user.isGM;
+    const gm = game.user.isGM && !streamOn();
     const all = this._allHexes();
     const rev = this.revealed();
     L.fog.alpha = gm && !this.asPlayer ? 0.42 : 1;
@@ -461,7 +461,7 @@ export const Explore = {
     }
     // vizinhos e votos
     const here = this.partyHex();
-    if (here && !st.locked && !this.editor) {
+    if (here && !st.locked && !(gm && !this.asPlayer && this.editor)) {
       for (const n of this.neighbors(here)) {
         L.marks.lineStyle({ width: 3, color: 0xffffff, alpha: 0.85 }).drawPolygon(this._poly(n, 0.1));
       }
@@ -534,10 +534,10 @@ export const Explore = {
         return null;
       }
     };
-    const onBoard = (ev) => !!canvas?.ready && ev.target === board();
-    const editing = () => game.user.isGM && this.editor && this.tool !== 'off';
+    const onBoard = (ev) => !streamOn() && !!canvas?.ready && ev.target === board();
+    const editing = () => !streamOn() && !this.asPlayer && game.user.isGM && this.editor && this.tool !== 'off';
     document.addEventListener('pointerdown', (ev) => {
-      if (ev.button !== 0 || !onBoard(ev) || !this.isMap()) return;
+      if (this.asPlayer || ev.button !== 0 || !onBoard(ev) || !this.isMap()) return;
       const p = world(ev);
       if (!p) return;
       const k = keyOf(canvas.grid.getOffset(p));
@@ -1162,10 +1162,10 @@ export const Explore = {
   /* ------------------------------------------------------------ HUD */
   async _onClick(ev) {
     const b = ev.target.closest?.('[data-x]');
-    if (!b) return;
+    if (!b || streamOn()) return;
     const a = b.dataset.x;
     const gm = game.user.isGM;
-    if(a==='town' && !gm && !isStreamUser() && this.event?.pub?.set){
+    if(a==='town' && !gm && !streamOn() && this.event?.pub?.set){
       return Settlements.visit(b.dataset.v,this.event.pub.set,this.heroes(),this.event.title);
     }
     if (a === 'editor' && gm) {
@@ -1297,6 +1297,10 @@ export const Explore = {
     if (a.startsWith('dg-') && gm) return this._dgAction(a, b);
     if ((a.startsWith('set-') || a.startsWith('npc-')) && gm && this.event?.ct) return this._placeAction(a, b);
     if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places(), this.heroes());
+    if(a==='return-map'&&gm&&!game.combat?.started&&!setting('staging')?.scene&&!setting('exploreReturn')?.scene){
+      const map=game.scenes.get(b.dataset.v);
+      if(map?.getFlag(MODULE_ID,'explore')?.on)return enterScene(map).catch(err=>ui.notifications.error(err.message));
+    }
     if (a === 'back' && gm) return this.goBack().catch(err=>ui.notifications.error(err.message));
   },
 
@@ -1307,8 +1311,12 @@ export const Explore = {
     const ret = setting('exploreReturn') ?? {};
     const map = this.isMap();
     const combat = game.combat?.started && game.combat?.scene?.id === canvas?.scene?.id;
-    const showBack = canvas.scene?.getFlag(MODULE_ID, "stageKind") !== "camp" && game.user.isGM && (!map || (ret.attempt && ret.phase==='live' && !game.combats.get(ret.combat))) && ret.scene && !combat && !setting('staging')?.scene;
-    if (!map && !showBack) {
+    const arena=canvas.scene?.getFlag(MODULE_ID,'stageKind')==='arena';
+    const maps=arena&&!ret.scene&&game.user.isGM&&!streamOn()&&!game.combat?.started&&!setting('staging')?.scene?
+      game.scenes.filter(s=>s.id!==canvas.scene.id&&s.getFlag?.(MODULE_ID,'explore')?.on):[];
+    const showBack = canvas.scene?.getFlag(MODULE_ID, "stageKind") !== "camp" && !streamOn() && game.user.isGM && (!map || (ret.attempt && ret.phase==='live' && !game.combats.get(ret.combat))) && ret.scene && !combat && !setting('staging')?.scene;
+    if (!map && !showBack && !maps.length) {
+      this.root.replaceChildren();
       this.root.hidden = true;
       Shell.center('explore', null, false);
       return;
@@ -1318,18 +1326,24 @@ export const Explore = {
     const sc = document.querySelector('#scene-controls')?.getBoundingClientRect();
     this.root.style.setProperty('--xr', `${sb ? Math.max(12, window.innerWidth - sb.left + 12) : 12}px`);
     this.root.style.setProperty('--xl', `${sc ? sc.right + 12 : 80}px`);
+    if(maps.length){
+      this.root.innerHTML='<div class="osc-exp-back">'+maps.map(s=>'<button class="osc-xb hot" data-x="return-map" data-v="'+esc(s.id)+'">↶ Voltar ao mapa'+(maps.length>1?' · '+esc(s.name):'')+'</button>').join('')+'</div>';
+      Shell.center('explore',null,false);
+      return;
+    }
     if (showBack) {
       this.root.innerHTML = `<div class="osc-exp-back"><button class="osc-xb hot" data-x="back">⟲ VOLTAR AO MAPA</button></div>`;
       Shell.center('explore', null, false);
       return;
     }
     if (combat) {
+      this.root.replaceChildren();
       this.root.hidden = true;
       Shell.center('explore', null, false);
       return;
     }
     const st = this.state();
-    const gm = game.user.isGM;
+    const gm = game.user.isGM && !streamOn() && !this.asPlayer;
     const clk = this.clock();
     const here = this.partyHex();
     const terr = here ? TERRAINS[this.terrainOf(here)] : null;
@@ -1354,7 +1368,7 @@ export const Explore = {
     const log = st.log.slice(-4).reverse().map((l) => `<div><span>D${l.d} ${PERIODS[l.p]?.slice(0, 5) ?? ''}</span> ${esc(l.txt)}</div>`).join('') || '<div class="dim">nada ainda</div>';
     const voters = this._voters().length;
     const lead = Math.max(0,...[...this._tally().values()].map(group => group.length));
-    const prompt = gm ? 'Escolha um caminho' : isStreamUser() ? 'Votação de rota' : this.votes.has(game.user.id) ? 'Voto registrado · clique para retirar' : 'Vote em um hexágono vizinho';
+    const prompt = gm ? 'Escolha um caminho' : streamOn() ? 'Votação de rota' : this.votes.has(game.user.id) ? 'Voto registrado · clique para retirar' : 'Vote em um hexágono vizinho';
     const status = voters ? `${this.votes.size}/${voters} votos · ${lead}/${Math.floor(voters/2)+1} para maioria` : 'Sem jogadores conectados';
     const cd = this.countdown ? Math.max(0, Math.ceil((this.countdown.at - Date.now()) / 1000)) : 0;
     const voteLine = st.dg
@@ -1387,7 +1401,7 @@ export const Explore = {
         ${gm && this.event.ct?.type === 'masmorra' ? `<div class="osc-xev-btns">${this.event.ct.dg && !Dungeons.cleared(this.event.ct.dg) ? '<button class="osc-xb hot" data-x="dg-enter" data-v="cenas">CONTINUAR A MASMORRA</button>' : '<button class="osc-xb hot" data-x="dg-enter" data-v="cenas">ENTRAR · POR CENAS</button><button class="osc-xb" data-x="dg-enter" data-v="interludio">ENTRAR · INTERLÚDIO</button>'}</div>` : ''}
         ${gm && this.event.ct?.type === 'assentamento' ? Settlements.gmHtml(this.event.ct, this.partyToken()?.actor, this.heroes()) : ''}
         ${gm && (this.event.ct?.type === 'assentamento' || this.event.ct?.type === 'npc') ? `<details class="osc-town-npcs"><summary>Moradores</summary>${NpcGen.gmHtml(this.event.ct.npcs)}</details>` : ''}
-        ${!gm && e.pub ? `${Settlements.pubHtml(e.pub.set,!isStreamUser())}${NpcGen.pubHtml(e.pub.npcs)}` : ''}
+        ${!gm && e.pub ? `${Settlements.pubHtml(e.pub.set,!streamOn())}${NpcGen.pubHtml(e.pub.npcs)}` : ''}
         ${gm && e.roll?.kind ? `<div class="osc-xev-btns"><button class="osc-xb" data-x="situation">Sortear situação · d20</button><button class="osc-xb" data-x="travel-tools">${e.expanded ? 'RECOLHER' : e.kind === 'perigo' ? 'TESTE E CONSEQUÊNCIAS' : 'RECOMPENSAS'}</button></div>` : ''}
         ${gm && e.idea ? `<div class="osc-xev-note"><b>Só para o mestre</b> · ${esc(e.idea)} <button class="osc-xb" data-x="share-idea">Revelar</button></div>` : ''}
         ${gm && e.expanded && this.event.te ? TravelEvents.html(this.event.te, this.heroes(), this._teTables ?? []) : ''}
@@ -1457,8 +1471,8 @@ export const Explore = {
         </div>`
       : '';
     this.root.innerHTML = `${ctx}
-      ${!this.editor && !ev && (this.lastTravel||st.lastTravel) ? `<div class="osc-travel-last">${esc(this.lastTravel||st.lastTravel)}</div>` : ''}
-      ${this.editor ? '' : voteLine.replace('class="osc-xvote', 'class="osc-z5 osc-xvote')}
+      ${!editor && !ev && (this.lastTravel||st.lastTravel) ? `<div class="osc-travel-last">${esc(this.lastTravel||st.lastTravel)}</div>` : ''}
+      ${editor ? '' : voteLine.replace('class="osc-xvote', 'class="osc-z5 osc-xvote')}
       ${ev.replace('class="osc-xev', 'class="osc-z4 osc-xev')}`;
     const box = this.root.querySelector('.osc-xlogbox');
     box?.addEventListener('toggle', () => (this._logOpen = box.open));

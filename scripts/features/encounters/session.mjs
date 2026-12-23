@@ -1,6 +1,6 @@
 import { MODULE_ID, setting } from '../../util.mjs';
 import { isActiveGM, Bus } from '../../core/bus.mjs';
-import { stageScene, enterScene, spawnEnemies, explorationMap } from '../../scenes.mjs';
+import { occupiedArena, stageScene, enterScene, spawnEnemies, explorationMap } from '../../scenes.mjs';
 import { Encounters } from './encounter.mjs';
 
 const save = data => game.settings.set(MODULE_ID,'exploreReturn',data);
@@ -133,6 +133,7 @@ export async function startEncounter(explore,ct,ref,k,context=null){
       scene=uuid ? await fromUuid(uuid).catch(()=>null) : null;
     }
     if(scene?.documentName!=='Scene' || scene.id===origin.id || scene.pack || explorationMap(scene) ||
+      occupiedArena(scene) ||
       [...game.combats].some(c=>c.scene?.id===scene.id))scene=await stageScene('arena',origin.id);
     if(scene.id===origin.id || canvas.scene?.id!==origin.id)throw Error('A cena mudou. Confira a origem e a arena.');
     requireHost();
