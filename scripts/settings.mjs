@@ -1,6 +1,8 @@
-import { layouts } from './features/baralho/layout.mjs';
+
 import { MODULE_ID, setting } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
+
+export const layouts = Object.freeze({original:'Original · horizontal', horizon:'Horizonte · vertical'});
 
 export const THEMES = {
   otherside: 'Otherside: azul pintado, neon rosa, borda pixel, glitch RGB',
@@ -54,9 +56,9 @@ export function registerSettings(onChange) {
   });
   world('skillBand', 'Apresentação · Faixa da habilidade usada', 'Ao usar ataque, habilidade, magia ou item em combate, mostra uma faixa com o ícone e o nome para todos.', Boolean, true);
   world('battleScreens', 'Apresentação · Telas de ENCONTRO e VITÓRIA/DERROTA', 'Abertura com glitch quando o combate começa e tela de resultado com os destaques da luta quando ele termina.', Boolean, true);
-  world('critArt', 'Apresentação · Arte de crítico e fumble', 'Tela cheia por ~1 s em todas as telas quando um teste do combate sai crítico ou fumble.', Boolean, true);
+  world('critArt', 'Apresentação · Arte de crítico e falha crítica', 'Tela cheia por ~1 s em todas as telas quando um teste do combate sai crítico ou falha crítica.', Boolean, true);
   world('glitch', 'Apresentação · Efeito glitch', 'Tremidas RGB nos títulos e no cut-in.', Boolean, true);
-  world('hideTah', 'Foundry · Esconder o Token Action HUD em combate', 'A interface já tem todos os comandos de combate.', Boolean, true);
+
   world('hideFoundry', 'Foundry · Esconder barra de macros e lista de jogadores em combate', 'Deixa o canto de baixo livre para o busto e os cards.', Boolean, true);
   world('hideFoundryTarget', 'Foundry · Esconder marcações do Foundry nos tokens', 'Tira as setas de alvo e a borda laranja de token selecionado; fica só a marcação do Otherside.', Boolean, true);
   world('hideFoundryNumbers', 'Foundry · Esconder números de dano/cura do Foundry', 'Em combate, tira o texto grande que sobe do token (ex.: "15 hp"); ficam só os números do Otherside.', Boolean, true);

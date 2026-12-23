@@ -387,3 +387,10 @@ test('Viagem com perigo → Forja → espera → arena → retorno → descanso 
   assert.equal(resources.exp.value,10);
   assert.deepEqual(settings.sessionPoints.receipt,{each:8,count:1});
 });
+
+test('Cinco cópias da mesma criatura geram cinco oponentes e cinco tokens distintos',async()=>{
+  const {arena,npc,explore,hero}=encounterSetup();
+  const c=await startEncounter(explore,{heroes:[hero],actors:Array(5).fill(npc.uuid)},arena,'1,0');
+  assert.equal(arena.tokens.length,5);
+  assert.equal(new Set(c.combatants.filter(x=>x.tokenId).map(x=>x.tokenId)).size,5);
+});

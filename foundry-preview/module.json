@@ -1,8 +1,8 @@
 {
   "id": "otherside-combat-v2-preview",
-  "title": "OtherSide Combat V2 — Baralho de Papel (teste) (Fabula Ultima)",
+  "title": "OtherSide Combat V2 — Original e Horizonte (teste) (Fabula Ultima)",
   "description": "Canal experimental separado. Use num mundo de teste e não ative junto com outras versões do OtherSide Combat.",
-  "version": "0.9.11",
+  "version": "0.9.12",
   "authors": [
     {
       "name": "Luan"
@@ -34,11 +34,10 @@
     "styles/hud2.css",
     "styles/cartografia.css",
     "styles/arcade.css",
-    "styles/horizon.css",
-    "styles/baralho.css"
+    "styles/horizon.css"
   ],
   "socket": true,
   "url": "https://github.com/v0iddreamer/otherside-combat-v2",
   "manifest": "https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/baralho-preview/foundry-preview/module.json",
-  "download": "https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/baralho-preview/foundry-preview/otherside-combat-v2-preview-0.9.11.zip"
+  "download": "https://raw.githubusercontent.com/v0iddreamer/otherside-combat-v2/baralho-preview/foundry-preview/otherside-combat-v2-preview-0.9.12.zip"
 }

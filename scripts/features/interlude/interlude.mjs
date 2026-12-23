@@ -1,4 +1,3 @@
-import { vitals } from '../baralho/combat.mjs';
 import { sessionExp } from '../../rules/table.mjs';
 import { awardSession } from './operations.mjs';
 /**
@@ -50,10 +49,9 @@ export const Interlude = {
   init(stageRoot) {
     // 18/12: na casca, o Interlúdio é um modo (faixa + barra do mestre) e o painel é a janela central
     Shell.register('interlude', {
-      paperParty:()=>this.heroes(),
       priority: 40,
       active: () => this.visible(),
-      strip: () => setting('tableLayout')==='baralho' ? {label:this.st().rested?'Grupo descansado':'Acampamento',right:PLACES[this.st().place]} : ({ label: `INTERLÚDIO · ${PLACES[this.st().place] ?? ''}`, right: this.st().rested ? 'DESCANSO FEITO' : '' }),
+      strip: () => ({ label: `INTERLÚDIO · ${PLACES[this.st().place] ?? ''}`, right: this.st().rested ? 'DESCANSO FEITO' : '' }),
       gm: () => {
         const s = this.st();
         const items = s.rested ? [] : Object.entries(PLACES).map(([k, l]) => ({ il: 'place', v: k, label: l, on: s.place === k }));
@@ -485,38 +483,16 @@ export const Interlude = {
     }
     this._pending = false;
     const s = this.st();
-    this.root.hidden = !this.visible();
+    this.root.hidden = !this.visible() || streamOn();
     Shell.refresh();
     if (this.root.hidden) {
       this.root.innerHTML = '';
       Shell.center('interlude', null, false);
       return;
     }
-    const paper=setting('tableLayout')==='baralho';
-    const broadcast = streamOn();
-    const gm = game.user.isGM && !broadcast;
+    const gm = game.user.isGM;
     const heroes = this.heroes();
-    if(broadcast || (paper && !gm && !s.rested)){
-      const previous=this.shownPicks;
-      const current=heroes.map(h=>[h.id,s.picks[h.id]?.act,s.picks[h.id]?.bond]);
-      this.shownPicks={session:s.session,current};
-      const fresh=previous?.session===s.session && previous?.current ? current.find(([id,a,b])=>{
-        const before=previous.current.find(row=>row[0]===id);
-        return before && ((a && a!==before[1]) || (b && b!==before[2]));
-      }):null;
-      if(!paper){this.root.replaceChildren();Shell.center('interlude',null,false);return}
-      if(!s.rested)this.root.innerHTML='<div class="pp-rest">O grupo monta acampamento</div>';
-      else if(fresh){
-        const h=heroes.find(h=>h.id===fresh[0]);
-        const action=previous.current.find(row=>row[0]===h.id)[1]!==fresh[1]?fresh[1].split(' · ')[0]:'Laço confirmado';
-        this.root.innerHTML=`<div class="pp-rest"><img src="${esc(artOf(h))}" alt="">${esc(h.name)} · ${esc(action)}</div>`;
-        const note=this.root.firstElementChild;
-        setTimeout(()=>note.remove(),4800);
-      }else if(!this.root.querySelector('.pp-rest img'))this.root.replaceChildren();
-      Shell.center('interlude',null,false);
-      return;
-    }
-    const mine = broadcast ? [] : heroes.filter((h) => h.isOwner && (!gm || h.hasPlayerOwner));
+    const mine = heroes.filter((h) => h.isOwner && (!gm || h.hasPlayerOwner));
     const sp = { fabula: 0, ultima: 0, ...(setting('sessionPoints') ?? {}) };
     const restBox = gm
       ? `<div class="osc-il-gm">
@@ -536,27 +512,11 @@ export const Interlude = {
     const title = roster ? 'Quem descansa?' : xp ? 'Fim da sessão' : selected?.name;
     const accent=selected && setting('heroColors')!==false && colorOf(selected);
     const controls = roster ? list : selected ? this._ownForms(selected, s, heroes) : xp ? restBox : '';
-    if(paper && selected && s.rested){
-      this.root.innerHTML=`<div class="pp-stage pp-camp">
-        <div class="pp-people"><div class="pp-person"><img src="${esc(artOf(selected))}" alt=""><div>
-        <span class="pp-name"><b>${esc(selected.name)}</b><small>Escolhendo</small></span>${vitals(selected)}</div></div></div>
-        <div class="pp-activities">${controls}</div>
-        <div class="pp-actions"><button data-il="choose">Fechar</button></div></div>`;
-      for(const card of this.root.querySelectorAll('[data-activity]')){
-        const caption=document.createElement('span');
-        caption.className='pp-brief';
-        caption.textContent=card.querySelector('p')?.textContent;
-        card.querySelector('summary').append(caption);
-      }
-      Shell.center('interlude',null,false);
-      return;
-    }
     this.root.innerHTML = `<div class="osc-camp" style="${accent?'--camp-accent:'+accent:''}" data-gm="${gm ? 1 : 0}">
       <section class="osc-camp-rail">
         <header><strong>${s.rested ? 'Grupo descansado' : s.place === 'assentamento' ? 'Na estalagem' : 'À luz da fogueira'}</strong>
         ${gm && !s.rested?'<button type="button" data-il="choose" data-actor="members">Grupo</button>':''}
         ${gm ? `<button type="button" data-il="choose" data-actor="exp"  aria-expanded="${xp}">Experiência</button>` : ''}</header>
-        ${paper && gm && s.rested ? '<div class="pp-pending">Laços pendentes · '+(heroes.filter(h=>!s.picks[h.id]?.bond).map(h=>esc(h.name)).join(', ')||'Nenhum')+'</div>':''}
         <div class="osc-il-heroes">${heroes.map(h => this._heroCard(h, s, mine.includes(h))).join('')}</div>
 
       </section>

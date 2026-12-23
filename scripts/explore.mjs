@@ -15,7 +15,6 @@ import { buffs } from './features/interlude/camp.mjs';
  * Quem escreve em documentos é sempre o cliente do mestre; os outros só pedem pelo socket.
  */
 import { Shell } from './features/shell/shell.mjs';
-import { travelHand } from './features/baralho/travel.mjs';
 import { MODULE_ID, esc, setting, streamOn } from './util.mjs';
 import { TERRAINS, DEFAULT_TERRAIN, DICE, THREAT, partyHeroes, travelMods, finalDie, transport, travelIdea } from './explore-travel.mjs';
 
@@ -1209,7 +1208,7 @@ export const Explore = {
       return this.refresh();
     }
     if (a === 'travel-die' && gm && this.planning && !this.event && !this.rolling) {
-      const die = Number(b.dataset.v ?? b.closest('.osc-xev')?.querySelector('[name="pp-threat"]:checked')?.value);
+      const die = Number(b.dataset.v);
       const here = this.partyHex();
       if (!here || !DICE.includes(die)) return;
       if(this.state().travelPaid)return ui.notifications.info('Este trecho já teve teste de viagem.');
@@ -1298,6 +1297,10 @@ export const Explore = {
     if (a.startsWith('dg-') && gm) return this._dgAction(a, b);
     if ((a.startsWith('set-') || a.startsWith('npc-')) && gm && this.event?.ct) return this._placeAction(a, b);
     if (a === 'pools' && gm) return Encounters.poolDialog(this.brush in TERRAINS ? this.brush : DEFAULT_TERRAIN, this._places(), this.heroes());
+    if(a==='return-map'&&gm&&!game.combat?.started&&!setting('staging')?.scene&&!setting('exploreReturn')?.scene){
+      const map=game.scenes.get(b.dataset.v);
+      if(map?.getFlag(MODULE_ID,'explore')?.on)return enterScene(map).catch(err=>ui.notifications.error(err.message));
+    }
     if (a === 'back' && gm) return this.goBack().catch(err=>ui.notifications.error(err.message));
   },
 
@@ -1308,8 +1311,11 @@ export const Explore = {
     const ret = setting('exploreReturn') ?? {};
     const map = this.isMap();
     const combat = game.combat?.started && game.combat?.scene?.id === canvas?.scene?.id;
+    const arena=canvas.scene?.getFlag(MODULE_ID,'stageKind')==='arena';
+    const maps=arena&&!ret.scene&&game.user.isGM&&!streamOn()&&!game.combat?.started&&!setting('staging')?.scene?
+      game.scenes.filter(s=>s.id!==canvas.scene.id&&s.getFlag?.(MODULE_ID,'explore')?.on):[];
     const showBack = canvas.scene?.getFlag(MODULE_ID, "stageKind") !== "camp" && !streamOn() && game.user.isGM && (!map || (ret.attempt && ret.phase==='live' && !game.combats.get(ret.combat))) && ret.scene && !combat && !setting('staging')?.scene;
-    if (!map && !showBack) {
+    if (!map && !showBack && !maps.length) {
       this.root.replaceChildren();
       this.root.hidden = true;
       Shell.center('explore', null, false);
@@ -1320,6 +1326,11 @@ export const Explore = {
     const sc = document.querySelector('#scene-controls')?.getBoundingClientRect();
     this.root.style.setProperty('--xr', `${sb ? Math.max(12, window.innerWidth - sb.left + 12) : 12}px`);
     this.root.style.setProperty('--xl', `${sc ? sc.right + 12 : 80}px`);
+    if(maps.length){
+      this.root.innerHTML='<div class="osc-exp-back">'+maps.map(s=>'<button class="osc-xb hot" data-x="return-map" data-v="'+esc(s.id)+'">↶ Voltar ao mapa'+(maps.length>1?' · '+esc(s.name):'')+'</button>').join('')+'</div>';
+      Shell.center('explore',null,false);
+      return;
+    }
     if (showBack) {
       this.root.innerHTML = `<div class="osc-exp-back"><button class="osc-xb hot" data-x="back">⟲ VOLTAR AO MAPA</button></div>`;
       Shell.center('explore', null, false);
@@ -1400,10 +1411,9 @@ export const Explore = {
     }
     // 0.26.0: masmorra em andamento ocupa o lugar do card (quando não há outro card aberto)
     if (!ev && gm && this.planning && !st.dg) {
-      const paper=setting('tableLayout')==='baralho';
       ev = `<div class="osc-xev"><div class="osc-xev-band">VIAGEM · AMEAÇA DO DIA</div>
         <div class="osc-xev-sub">Escolha a ameaça para rolar. Maior ameaça do trecho percorrido · d${suggested}</div>
-        ${paper ? travelHand(suggested,mods) : `<div class="osc-xev-btns">${DICE.map(d => `<button class="osc-xb ${d === suggested ? 'hot' : ''}" data-x="travel-die" data-v="${d}">${THREAT[d]} · d${d}${d !== finalDie(d,mods) ? ' → d'+finalDie(d,mods) : ''}</button>`).join('')}</div>`}
+        <div class="osc-xev-btns">${DICE.map(d => `<button class="osc-xb ${d === suggested ? 'hot' : ''}" data-x="travel-die" data-v="${d}">${THREAT[d]} · d${d}${d !== finalDie(d,mods) ? ' → d'+finalDie(d,mods) : ''}</button>`).join('')}</div>
         <div class="osc-xev-sub">Até ${mods.discover} · descoberta　 6+ · perigo</div>
         <div class="osc-xev-btns"><button class="osc-xb" data-x="cancel-plan">VOLTAR</button></div></div>`;
     }
@@ -1460,12 +1470,10 @@ export const Explore = {
           </details>`}
         </div>`
       : '';
-    const chosen=this.planning && this.root.querySelector('[name="pp-threat"]:checked')?.value;
     this.root.innerHTML = `${ctx}
       ${!editor && !ev && (this.lastTravel||st.lastTravel) ? `<div class="osc-travel-last">${esc(this.lastTravel||st.lastTravel)}</div>` : ''}
       ${editor ? '' : voteLine.replace('class="osc-xvote', 'class="osc-z5 osc-xvote')}
       ${ev.replace('class="osc-xev', 'class="osc-z4 osc-xev')}`;
-    if(chosen)for(const input of this.root.querySelectorAll('[name="pp-threat"]'))if(input.value===chosen)input.checked=true;
     const box = this.root.querySelector('.osc-xlogbox');
     box?.addEventListener('toggle', () => (this._logOpen = box.open));
     Shell.center('explore', this.root.querySelector('.osc-z4'), !!ev);
@@ -1475,8 +1483,6 @@ export const Explore = {
   _registerShell() {
     const on = () => setting('exploreOn') !== false && this.isMap() && !(game.combat?.started && game.combat?.scene?.id === canvas?.scene?.id);
     Shell.register('explore', {
-      paperParty:()=>this.heroes(),
-      preview:()=>this.asPlayer,
       priority: 10,
       active: () => on() && !this.state().dg,
       strip: () => {
@@ -1501,7 +1507,6 @@ export const Explore = {
       onClick: (ev) => this._onClick(ev),
     });
     Shell.register('dungeon', {
-      paperParty:()=>this.heroes(),
       priority: 20,
       active: () => on() && !!this.state().dg,
       strip: () => {

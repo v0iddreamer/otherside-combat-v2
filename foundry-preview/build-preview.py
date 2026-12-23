@@ -26,7 +26,7 @@ with tarfile.open(fileobj=io.BytesIO(asset)) as source:
 manifest = json.loads(files['module.json'])
 manifest.update({
     'id': preview_id,
-    'title': 'OtherSide Combat V2 — Baralho de Papel (teste) (Fabula Ultima)',
+    'title': 'OtherSide Combat V2 — Original e Horizonte (teste) (Fabula Ultima)',
     'description': 'Canal experimental separado. Use num mundo de teste e não ative junto com outras versões do OtherSide Combat.',
     'version': args.version,
     'manifest': f'{url}/module.json',
@@ -36,7 +36,6 @@ files['module.json'] = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n
 old = b"export const MODULE_ID = 'otherside-combat-v2';"
 assert files['scripts/util.mjs'].count(old) == 1
 files['scripts/util.mjs'] = files['scripts/util.mjs'].replace(old, f"export const MODULE_ID = '{preview_id}';".encode())
-files["scripts/settings.mjs"] = files["scripts/settings.mjs"].replace(b"String, \x27original\x27, {", b"String, \x27baralho\x27, {", 1)
 (args.output / 'module.json').write_bytes(files['module.json'])
 assert all(x in files for x in manifest['styles'] + manifest['esmodules'])
 # Fixed member metadata keeps the ZIP reproducible.

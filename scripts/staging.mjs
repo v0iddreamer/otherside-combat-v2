@@ -1,4 +1,4 @@
-import { layouts } from './features/baralho/layout.mjs';
+import { layouts } from './settings.mjs';
 import { recoverPreparation, confirmEncounter, cancelEncounter, requireHost, changingEncounter } from './features/encounters/session.mjs';
 import { openRoster } from './features/forge/roster.mjs';
 import { openForge } from './features/forge/ui.mjs';
@@ -43,17 +43,18 @@ export function renderPreparation(){
   } else {
     const pending=setting('exploreReturn');
     const owned=!!pending?.attempt && state.attempt===pending.attempt;
-    const rows=tokensOf(combat).map(t=>`<button data-flip="${esc(t.id)}" title="Inverter direção">↔ ${esc(t.name)}</button>`).join('');
+    const tokens=tokensOf(combat);
+    const rows=tokens.map((t,i)=>`<button data-flip="${esc(t.id)}" title="Inverter direção">↔ ${i+1} · ${esc(t.name)}</button>`).join('');
     panel.innerHTML=combat&&explorationMap(combat.scene)?`<strong>ENCONTRO NO MAPA</strong><small>Abra uma arena com os participantes selecionados. O registro antigo será preservado.</small><button data-do="roster">Abrir na arena</button><button data-do="cancel">Encerrar espera</button>`:`<strong>PREPARAR ENCONTRO</strong>
       ${combat ? `<button data-do="bg">Cenário e chão</button>
       <label>HUD <select>${Object.entries(layouts).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label>
       <button data-do="roster">Adicionar criaturas</button><button data-do="forge">Forja de Criaturas</button><button data-do="arrange">Organizar criaturas</button>
       <small>Arraste tokens para posicionar. Clique no nome para inverter a direção. Use o rastreador para editar participantes.</small>
-      ${rows}<button data-do="release">Liberar combate</button>` : state.interrupted ? '<small>Preparação interrompida. Volte ao mapa e tente novamente.</small>' : '<small>Carregando a arena…</small>'}
+      <details open><summary>Criaturas (${tokens.length})</summary>${rows}</details><button data-do="release">Liberar combate</button>` : state.interrupted ? '<small>Preparação interrompida. Volte ao mapa e tente novamente.</small>' : '<small>Carregando a arena…</small>'}
       <button data-do="cancel">${owned?"Cancelar e voltar":"Encerrar espera"}</button>`;
     const select=panel.querySelector('select');
     if(select){
-      select.value=setting('tableLayout');
+      select.value=Object.hasOwn(layouts,setting('tableLayout'))?setting('tableLayout'):'original';
       select.onchange=()=>game.settings.set(MODULE_ID,'tableLayout',select.value);
     }
     panel.onclick=async ev=>{

@@ -8,7 +8,7 @@ import { initStaging,renderPreparation } from './staging.mjs';
 import { initBattleStats } from './battle-stats.mjs';
 import { frameStage } from './scenes.mjs';
 import { MODULE_ID, setting } from './util.mjs';
-import { registerSettings, registerSessionSettings, registerBroadcastSettings } from './settings.mjs';
+import { layouts, registerSettings, registerSessionSettings, registerBroadcastSettings } from './settings.mjs';
 import { isActiveGM } from './core/bus.mjs';
 import { activeCombat, finishIfOnlyDefeated, patchFaction, patchTargets } from './fu.mjs';
 import { Stage } from './stage.mjs';
@@ -96,9 +96,13 @@ Hooks.once('ready', () => {
     ui.notifications.warn('Otherside — Combate JRPG funciona só com o sistema Fabula Ultima (projectfu).');
     return;
   }
-  if (isActiveGM() && !setting('layoutMigrated')) {
+  if (isActiveGM() && (!setting('layoutMigrated') || !Object.hasOwn(layouts,setting('tableLayout')))) {
     const migrate = async () => {
-      if (setting('combatLayout') === 'horizon') await game.settings.set(MODULE_ID,'tableLayout','horizon');
+      if (!setting('layoutMigrated') && setting('combatLayout') === 'horizon') {
+        await game.settings.set(MODULE_ID,'tableLayout','horizon');
+      } else if (!Object.hasOwn(layouts,setting('tableLayout'))) {
+        await game.settings.set(MODULE_ID,'tableLayout','original');
+      }
       await game.settings.set(MODULE_ID,'layoutMigrated',true);
     };
     migrate().catch(err => console.warn('OtherSide | Migração da HUD',err));

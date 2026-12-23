@@ -1,5 +1,3 @@
-import {preferences} from './features/baralho/preferences.mjs';
-import * as Paper from './features/baralho/combat.mjs';
 import { actorKey } from './state/combat.mjs';
 import { canAct, guardOnce } from './features/combat/turns.mjs';
 import { candidates, drawPool, drawTargets, resolveSelection } from './features/combat/targets.mjs';
@@ -181,10 +179,9 @@ export class Stage {
     root.addEventListener('click', (ev) => this.#onClick(ev));
     root.addEventListener('contextmenu', (ev) => this.#onContext(ev));
     // clique duplo no card (ou no retrato): abre a ficha do personagem
-    globalThis.Hooks?.on?.('canvasTearDown',()=>Paper.leave());
     root.addEventListener('dblclick', (ev) => {
-      const el = ev.target.closest?.('.osc-card[data-id], .pp-member[data-id], .osc-bust, .osc-def-p[data-cid]');
-      if (!el || this.picking || (el.matches('.osc-card,.pp-member') && setting('cardDouble')!=='sheet')) return;
+      const el = ev.target.closest?.('.osc-card[data-id], .osc-bust, .osc-def-p[data-cid]');
+      if (!el || this.picking || (el.matches('.osc-card') && setting('cardDouble')!=='sheet')) return;
       const combat = FU.activeCombat();
       const cid = el.dataset.id ?? el.dataset.cid ?? (el.classList.contains('osc-bust') ? el.dataset.id : null);
       const c = combat?.combatants.get(cid);
@@ -399,23 +396,18 @@ export class Stage {
     this.#set(e.gc, gc);
     Shell.center('gc', e.gc, !!gc);
 
+    if(stream && Results.cur)Results.close();
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
-    const paper=enabled&&setting('tableLayout')==='baralho';
-    this.root.dataset.layout=paper?'baralho':'';
-    if(stream || !paper)document.querySelector('.pp-settings[open]')?.close();
-    if(stream && Results.cur)Results.close();
-    if(!paper||!combat) Paper.leave();
-    if(paper)this.root.dataset.glitch='0';
     this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
-    if ((paper || this.root.dataset.horizon === '1') && this.layoutMode) {
+    if (this.root.dataset.horizon === '1' && this.layoutMode) {
       this.layoutMode = false;
       this.root.classList.remove('is-layout');
     }
     const showStage = enabled && (!!combat || game.user.isGM);
     e.stage.hidden = !showStage;
     document.body.classList.toggle('osc-combat', enabled && !!combat);
-    document.body.classList.toggle('osc-hide-tah', enabled && !!combat && setting('hideTah') !== false);
+    document.body.classList.toggle('osc-hide-tah', enabled);
     document.body.classList.toggle('osc-hide-foundry', enabled && !!combat && setting('hideFoundry') !== false);
     if (!showStage || !combat) {
       this.#clearTurnUi();
@@ -472,12 +464,10 @@ export class Stage {
     const bustOf = activeHero;
     applyHeroColor(this.root, activeHero?.actor ?? null);
 
-    if(!paper){
     this.#renderRoster(e.banner, combat);
     this.#set(e.strip, this.#strip(combat, party, active));
     this.#bust(bustOf);
-    }
-    const commanding = !(paper&&stream) && !!hero && (hero.actor.isOwner || game.user.isGM);
+    const commanding = !stream && !!hero && (hero.actor.isOwner || game.user.isGM);
     // espectador ao vivo: quem comanda conta o que está escolhendo; os outros veem o leque espelhado
     Sync.reset(turn);
     if (turn !== this.#focusCid) {
@@ -486,22 +476,12 @@ export class Stage {
       this.defResult = null;
     }
     const remote = Sync.remote && Sync.remote.cid === active?.id ? Sync.remote : null;
-    this.remote = paper&&!activeHero ? null : remote;
+    this.remote = remote;
     if (commanding && this.#isBroadcaster(hero.actor)) {
       const hov = this.openCat && CATS[this.openCat]?.head ? this.#entries(hero.actor, this.openCat).find((x) => x.key === this.hoverKey) : null;
       Sync.send({ cid: hero.id, cat: this.openCat, item: hov?.name ?? null, picking: !!this.picking, label: this.picking?.label ?? null, targets: this.picking ? [...this.picking.ids] : [] });
     } else if (active && !activeHero && game.user.isGM) {
-      Sync.send({ cid: active.id, cat: null, item: null, picking: !paper&&!!this.picking, label: null, targets: paper ? [] : [...this.focusTargets()] });
-    }
-    if(paper){
-      this.root.dataset.foeturn='0';
-      this.root.dataset.picking=this.picking?'1':'0';
-      for(const k of ['gm','detail','pick','draw','def','sub','watch','bust'])e[k].hidden=true;
-      for(const k of ['gm','detail','pick','draw','sub','watch','world','banner','fan'])this.#set(e[k],'');
-      this.#defLineup='';
-      grayCanvas(false);
-      Paper.renderPaper(this,combat,state,party,(a,k)=>this.#entries(a,k),ICONS,this.#lastAct);
-      return;
+      Sync.send({ cid: active.id, cat: null, item: null, picking: !!this.picking, label: null, targets: [...this.focusTargets()] });
     }
     if (!commanding) this.#fanHero = null;
     const spectating = !!hero && !commanding;
@@ -857,6 +837,7 @@ export class Stage {
   }
 
   static #rememberTargets(msg) {
+    if(msg.visible===false||msg.isContentVisible===false||(msg.blind&&!game.user.isGM))return;
     try {
       const check = msg.getFlag?.('projectfu', 'Check');
       const list = check?.additionalData?.targets;
@@ -1454,8 +1435,6 @@ export class Stage {
 
   /* ---- camada do mapa: alvos e criaturas ---- */
   static #tokenRect(c) {
-    const point=Paper.point(c.id);
-    if(point)return this.#domToStage(point.getBoundingClientRect());
     try {
       const tok = c?.token?.object ?? canvas?.tokens?.get?.(c?.tokenId);
       if (!tok?.visible && !game.user.isGM) return null;
@@ -1491,7 +1470,6 @@ export class Stage {
   }
 
   static #world() {
-    if(this.root.dataset.layout==='baralho')return;
     const combat = FU.activeCombat();
     if (!combat || this.els.stage.hidden) return this.#set(this.els.world, '');
     const p = this.picking;
@@ -1946,11 +1924,6 @@ export class Stage {
         quiet('stage', err);
       }
     }
-    const paperPoint=Paper.point(c.id);
-    if(paperPoint){
-      const r=paperPoint.getBoundingClientRect();
-      return {x:r.left+r.width/2,y:r.top+r.height*.45};
-    }
     const defP = this.#portraitOf(c.id);
     if (defP?.offsetWidth) {
       // mede pela posição no layout (sem a animação de entrada, que desloca o retrato)
@@ -2022,9 +1995,6 @@ export class Stage {
     const act = b.dataset.act;
     try {
       switch (act) {
-        case 'ppfocus':
-          Paper.focus(b.dataset.id);
-          return this.refresh();
         case 'layout':
           this.layoutMode = !this.layoutMode;
           this.root.classList.toggle('is-layout', this.layoutMode);
@@ -2047,9 +2017,9 @@ export class Stage {
         }
         case 'migration': return openMigration();
         case 'settings':
-          return this.root.dataset.layout==='baralho'?preferences():openSettings();
+          return openSettings();
         case 'personal':
-          return this.root.dataset.layout==='baralho'?preferences(true):openPersonalize(() => this.refresh());
+          return openPersonalize(() => this.refresh());
         case 'gcheck': {
           const fromCombat = combat ? FU.partyOf(combat).map((c) => c.actor).filter(Boolean) : [];
           const list = fromCombat.length ? fromCombat : game.actors.filter((a) => a.type === 'character' && a.hasPlayerOwner);
@@ -2152,7 +2122,7 @@ export class Stage {
   }
 
   static #onContext(ev) {
-    const card = ev.target.closest('.osc-card, .pp-member[data-actor]');
+    const card = ev.target.closest('.osc-card');
     const plate = ev.target.closest('.osc-bust-plate');
     if (!card && !plate) return;
     ev.preventDefault();
@@ -2210,7 +2180,7 @@ export class Stage {
     }
     if (cat === 'attack') {
       const atk = FU.attacksOf(a);
-      if (atk.length === 1 && this.root.dataset.layout!=='baralho') {
+      if (atk.length === 1) {
         this.openCat = null;
         const x = this.#entries(a, 'attack')[0];
         return this.#inspect(hero, 'attack', x);
@@ -2231,10 +2201,6 @@ export class Stage {
   }
 
   static #inspect(who, cat, x, gm = false) {
-    if(this.root.dataset.layout==='baralho' && this.preview?.key===x.key && this.preview?.cat===cat && this.preview?.id===who.id){
-      this.preview=null;
-      return this.#beginUse(FU.activeCombat(),who,x,{gm});
-    }
     this.picking = null;
     this.preview = { id: who.id, turn: FU.turnKey(FU.activeCombat()), cat, key:x.key, gm };
     this.refresh();
@@ -2427,8 +2393,10 @@ export function initDamageTypes() {
   const keep = (uuid, type) => uuid && type && Stage.dmgType.set(uuid, { type, at: Date.now() });
   Hooks.on('projectfu.events.damage', (ev) => {
     const uuid = ev?.actor?.uuid ?? ev?.target?.actor?.uuid;
-    keep(uuid, ev?.type);
-    Bus.emit('dmgtype', { uuid, type: ev?.type });
+    const raw=ev?.damageContext?.damageType??ev?.type;
+    const type=raw?.value??raw;
+    keep(uuid,type);
+    Bus.emit('dmgtype',{uuid,type});
   });
   Bus.on('dmgtype', (m) => keep(m.uuid, m.type));
 }
