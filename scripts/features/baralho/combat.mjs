@@ -68,7 +68,7 @@ export function condition(effect){
 }
 export function resource(id,delta,kind){
   const label=(delta>0?'+':'')+delta+(kind==='mp'?' PM':' PV');
-  Effects.pulse(host,k=>point(k)??[...host.querySelectorAll('[data-foe-id]')].find(el=>el.dataset.foeId===k),id,label,kind==='mp'?'mp':delta>0?'heal':'damage');
+  return Effects.pulse(host,k=>point(k)??[...host.querySelectorAll('[data-foe-id]')].find(el=>el.dataset.foeId===k),id,label,kind==='mp'?'mp':delta>0?'heal':'damage');
 }
 function init(root){
   host=document.createElement('div');host.className='pp-stage';
@@ -105,7 +105,7 @@ export function partyCard(a,attrs,state,tag,stream=false){
 function hand(entries,cat,gm,preview){
   if(!entries.length)return '<div class="pp-empty">Sem opções em '+labels[cat]+'</div>';
   const cards=entries.map((x,i)=>{
-    const text=esc(x.desc||x.summary||'');
+    const text=esc([x.summary,x.desc].filter(Boolean).join('\n'));
     const tilt=Math.min(1.5,i-(Math.min(entries.length,4)-1)/2);
     const attr='style="--tilt:'+tilt+'" data-key="'+esc(x.key)+'" data-cat="'+cat+'" title="'+text+'" '+(x.dim?'disabled':'');
     const icon=x.img?'<img alt="" src="'+esc(x.img)+'">':'';

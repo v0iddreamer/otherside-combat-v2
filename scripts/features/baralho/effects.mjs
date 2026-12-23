@@ -26,10 +26,11 @@ export function pulse(host,point,id,label,kind){
   if(!p)return;
   if(kind==='mp')p.y+=28;
   if(kind==='status')p.y-=38;
-  stamp(host,p,id,kind,label,1100,rise);
-  if(calm(host)||kind==='mp'||kind==='status')return;
+  const number=stamp(host,p,id,kind,label,1100,rise);
+  if(calm(host)||kind==='mp'||kind==='status')return number;
   const shift=kind==='miss'?[0,34,0]:kind==='hit'?[0,-8,7,-4,2,0]:[0,-3,0];
   el.animate(shift.map(x=>({translate:x+'px 0'})),{duration:300});
+  return number;
 }
 export function strike(host,point,source,targets,rate,crit,ice){
   // A troca de alvo pode recriar os retratos e mover a roda durante o voo.

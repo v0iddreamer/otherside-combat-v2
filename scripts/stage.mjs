@@ -1750,7 +1750,11 @@ export class Stage {
   static #popNumber(combat, actor, delta, kind) {
     const c = [...combat.combatants].find((x) => x.actor && x.actor.uuid === actor.uuid);
     if (!c) return;
-    if(Paper.mounted())return Paper.resource(c.id,delta,kind);
+    if(Paper.mounted()){
+      const number=Paper.resource(c.id,delta,kind);
+      if(number&&kind==='hp'&&delta<0)this.#elemental(number,actor);
+      return;
+    }
     let box = null;
     const card = this.els.cards.querySelector(`[data-id="${c.id}"]`);
     const defP = this.#portraitOf(c.id);
@@ -2480,8 +2484,10 @@ export function initDamageTypes() {
   const keep = (uuid, type) => uuid && type && Stage.dmgType.set(uuid, { type, at: Date.now() });
   Hooks.on('projectfu.events.damage', (ev) => {
     const uuid = ev?.actor?.uuid ?? ev?.target?.actor?.uuid;
-    keep(uuid, ev?.type);
-    Bus.emit('dmgtype', { uuid, type: ev?.type });
+    const raw=ev?.damageContext?.damageType??ev?.type;
+    const type=raw?.value??raw;
+    keep(uuid,type);
+    Bus.emit('dmgtype',{uuid,type});
   });
   Bus.on('dmgtype', (m) => keep(m.uuid, m.type));
 }

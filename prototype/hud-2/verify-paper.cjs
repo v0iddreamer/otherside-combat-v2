@@ -78,6 +78,28 @@ async function run() {
  await page.setViewportSize({width:1920,height:1080});
  await click('.pp-cats [data-cat=spells]');
  await capture('heroi');
+ await page.evaluate(()=>{
+    const tray=document.createElement('details');
+    tray.className='osc-benefits';
+    tray.innerHTML='<summary>Acampamento · 1</summary><div>Aulas de combate<button>Marcar como usado</button></div>';
+    document.querySelector('#osc-root').append(tray);
+    test.Results.cur={title:'Cain_13 → Véspera — Fragmentação de Assalto',total:14,rows:[{name:'Íris do Degelo',result:'hit',label:'Aplicar dano'}]};
+    test.Results.render();
+ });
+ for(const width of [1366,1920]){
+   await page.setViewportSize({width,height:width===1366?768:1080});
+   await page.evaluate(()=>renderPaperTest());
+   for(const open of [false,true]){
+     await page.locator('.osc-benefits').evaluate((el,v)=>el.open=v,open);
+     const tray=await page.locator('.osc-benefits').boundingBox(),result=await page.locator('.osc-ap').boundingBox();
+     assert.ok(result.x+result.width<=tray.x,JSON.stringify({width,tray,result}));
+     assert.ok(await page.locator('[data-res=apply]').evaluate(el=>{
+       const r=el.getBoundingClientRect();
+       return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+     }));
+   }
+ }
+ await page.evaluate(()=>{document.querySelector('.osc-benefits').remove();test.Results.close()});
  const clock=await page.locator('.pp-time').boundingBox(),party=await page.locator('.pp-party').boundingBox();
  assert.ok(clock.x+clock.width<party.x);
  assert.equal(await page.locator('.pp-foe[data-tier=supreme]').count(),1);
@@ -128,11 +150,21 @@ async function run() {
  await page.evaluate(()=>{
    const a=game.combat.combatants[0].actor;
    Hooks.callAll('preUpdateActor',a);
+   Hooks.callAll('projectfu.events.damage',{actor:a,damageContext:{damageType:'ice'}});
    a.system.resources.hp.value-=8;
    Hooks.callAll('updateActor',a,{system:{resources:a.system.resources}});
  });
  await page.waitForSelector('.pp-fx.damage[data-target="0"]');
- assert.equal(await page.locator('.pp-fx.damage').textContent(),'-8 PV');
+ assert.equal(await page.locator('.pp-fx.damage.el-ice').textContent(),'-8 PVGELO');
+ await page.evaluate(()=>{
+   const a=game.combat.combatants[5].actor;
+   Hooks.callAll('preUpdateActor',a);
+   Hooks.callAll('projectfu.events.damage',{target:{actor:a},type:'bolt'});
+   a.system.resources.hp.value-=10;
+   Hooks.callAll('updateActor',a,{system:{resources:a.system.resources}});
+ });
+ await page.waitForSelector('.pp-fx.damage.el-bolt[data-target="5"]');
+ assert.equal(await page.locator('.pp-fx.damage.el-bolt small').textContent(),'RAIO');
  await page.evaluate(()=>{
    const a=game.combat.combatants[5].actor;
    a.statuses.add('poisoned');
@@ -260,6 +292,18 @@ async function run() {
     const grid=el.querySelector('.camp-grid').getBoundingClientRect(),preview=el.querySelector('aside').getBoundingClientRect();
     return grid.right<=preview.left&&el.scrollWidth<=el.clientWidth+1;
  }));
+ await page.evaluate(()=>{
+    const box=document.querySelector('.pp-activities');
+    box.className='osc-camp-sheet';
+    box.parentElement.className='osc-camp';
+ });
+ const colors=await page.locator('.camp-library').evaluate(el=>['aside','.camp-preview strong','label'].map(x=>{
+   const s=getComputedStyle(el.querySelector(x));
+   return [s.backgroundColor,s.color];
+ }));
+ assert.equal(colors[0][0],'rgb(255, 247, 232)');
+ assert.equal(colors[1][1],'rgb(87, 46, 133)');
+ assert.equal(colors[2][0],'rgb(255, 247, 232)');
  await page.evaluate(()=>showTrip());
  await capture('trip');
  await page.setViewportSize({width:1366,height:768});

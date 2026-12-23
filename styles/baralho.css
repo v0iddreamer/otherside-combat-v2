@@ -520,7 +520,11 @@ body:has(#osc-root[data-layout=baralho]) .application:has(.osc-surface,.osc-exp-
  & .osc-xnpcs .osc-xnpc-t .osc-xnpc-s{background:#f3e4fb!important;color:#592474!important;border-radius:6px;padding:4px 8px;margin-top:5px}
  & .osc-benefits{top:auto!important;bottom:calc(var(--sh-b) + 12px)!important;left:calc(var(--sh-l) + 12px)!important;transform:none!important;background:#fff0da;color:#302036;border-radius:12px;padding:.5em}
  &:is([data-mode=interlude],[data-mode=combat]) .osc-benefits{bottom:auto!important;top:calc(var(--sh-t) + 4em)!important;left:50%!important;transform:translateX(-50%)!important;max-height:45vh;overflow:auto}
- &[data-mode=combat] .osc-benefits{top:calc(var(--sh-t) + 9em)!important}
+ &[data-mode=combat] .osc-benefits{
+  top:calc(var(--sh-t) + var(--pp-pad) + var(--pp-size)*6.3)!important;
+  right:calc(var(--sh-r) + var(--pp-pad))!important;left:auto!important;transform:none!important;
+  box-sizing:border-box;max-width:min(290px,calc(var(--pp-w)*.21));overflow-wrap:anywhere;
+ }
  & .osc-benefits summary{color:#382034!important;font:800 14px PPBaloo!important}
 }
 body:has(#osc-prep) #osc-root[data-layout=baralho] :is(.osc-z1,.osc-z3,.osc-benefits){display:none!important}
@@ -567,3 +571,20 @@ body:has(#osc-prep) #osc-root[data-layout=baralho] :is(.osc-z1,.osc-z3,.osc-bene
 #osc-root[data-layout=baralho] .osc-benefits[open]{z-index:80}
 #osc-root[data-layout=baralho]:has(.pp-menu) .osc-benefits{visibility:hidden}
 #osc-root[data-layout=baralho][data-mode=interlude] .pp-menu{left:50%;transform:translateX(-50%);max-height:70%}
+
+/* Os dois formulários usam o mesmo repertório, inclusive antes do descanso. */
+#osc-root[data-layout=baralho][data-mode=interlude] :is(.osc-camp-sheet,.pp-activities) .camp-library{
+ & aside{background:#fff7e8!important;color:#302036!important;border-top:2px solid #007477}
+ & .camp-preview :is(small,strong,p),& .camp-chosen{color:#302036!important;text-shadow:none!important}
+ & .camp-preview strong{color:#572e85!important}
+ & .camp-grid label{background:#fff7e8!important;color:#302036!important}
+ & .camp-grid label:is(.is-current,:hover,:has(:checked)){background:#d8ede5!important;border-color:#00666b}
+ & .camp-grid input[type=checkbox]{appearance:auto!important;transform:none!important;accent-color:#00666b;border:0!important;background:none!important;box-shadow:none!important}
+ & .camp-grid input[type=checkbox]::before,& .camp-grid input[type=checkbox]::after{content:none!important}
+ & button[data-il=train]:disabled{opacity:1!important;color:#493e39!important;background:#ddd1bd!important;cursor:not-allowed}
+}
+#osc-root[data-layout=baralho] .pp-stage .pp-fx.damage.is-elem{
+ background:#241b2e;border-color:var(--ec);color:white;display:flex;align-items:center;gap:.42em;
+ & small{color:var(--ec);font-size:.76em}
+}
+#osc-root[data-layout=baralho][data-hide-pops="1"] .pp-fx:is(.damage,.heal,.mp){display:none}
