@@ -135,3 +135,11 @@ O Oráculo local usa palavras-chave e regras. Uma função explícita tem priori
 - “Vilão maior” define a categoria narrativa. Indique “Campeão 4” para pedir a equivalência de quatro Soldados. Confira o orçamento do encontro.
 
 A rotina e o relógio sugeridos servem de apoio ao mestre. Impedimento exige teste (Básico, p. 71). Um relógio pode ser retirado apagando seu nome. O aviso de perfil semelhante compara as principais características de combate com o rascunho anterior, sem considerar variações de nome, arte, afinidades ou rotina.
+
+## 0.9.7 · Feitiços na ficha
+
+O Oráculo trabalha localmente com 26 feitiços do ProjectFU. Confira a seção **Feitiços** na prévia. Na criação, a Forja consulta os compêndios do sistema e verifica os itens na ficha. Fichas criadas antes da atualização permanecem intactas. Para testar a geração nova, gere uma proposta nova.
+
+- Experimente “mago, morto vivo, necromante, nível 10, vilão menor, campeão, veneno, escuridão”. A magia Umbra cobre trevas. Sopro Amaldiçoado e Roubo de Vida podem causar dano de veneno. Dano de veneno não aplica automaticamente Envenenado.
+- Em **Dano dos sopros e roubos**, escolha o tipo usado por esses feitiços na ficha. Para Sopro Amaldiçoado, escolha também uma condição. Confira a aplicação da condição no alvo. Calcule manualmente a recuperação de Roubo de Vida e Roubo de Mana a partir dos PV efetivamente perdidos (Básico, p. 310).
+- Magos e Suportes podem escolher dois feitiços iniciais ou um e mais 10 PM. Repertório adicional é um poder de Mago com lista própria (Bestiário I, pp. 40–41 e 52). Pedidos por nome respeitam essas restrições, inclusive nível mínimo. Um segundo elemento pode aparecer como magia sem exigir um segundo ataque básico.

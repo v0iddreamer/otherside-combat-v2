@@ -53,15 +53,24 @@ export const spells = {
   Thunderbolt: 'jZRTJfKbjPzSvKV4',
   Boulder: '7i3Zat2ctLyi1z8l',
   Vortex: 'uw114Kvtwea82d2X',
+  Sopro: 'SSfB2SP3DVfwslhv',
+  'Sopro Amaldiçoado': 'e5IBMtSXDyfWo0kb',
+  'Roubo de Vida': 'MEp2lJPOwnmHvDwk',
+  'Roubo de Mana': 'Jr3T9bVRZdWMmAIw',
+  Espelho: 'mPwO3kzv6N1P1kiD',
+  Adivinhação: 'AAsEhxIBxlig3hRk',
+  Despertar: 'NfVMYKMJ8Qp1DHJL',
+  Reforçar: 'ZxDpmAqbYQqDULxd',
 };
 // Bestiário I, pp. 40–41. O repertório inicial e o poder adicional têm listas distintas.
 const elemental = ['Glacies','Ignis','Terra','Fulgur','Ventus','Lux','Umbra'];
-const support = ['Curar','Aura','Barreira','Cleanse'];
+const support = ['Curar','Aura','Barreira','Cleanse','Espelho','Adivinhação','Despertar','Reforçar'];
+export const npcSpells=['Sopro','Sopro Amaldiçoado','Roubo de Vida','Roubo de Mana'];
 const advanced = ['Iceberg','Flare','Thunderbolt'];
 export function spellList(role, level = 60) {
   const high = level >= 30 ? advanced : [];
-  if (role === 'repertoire') return ['Drain Spirit','Omega',...high];
-  if (role === 'mage') return [...elemental,'Omega',...high,...(level >= 30 ? ['Boulder','Vortex'] : [])];
+  if (role === 'repertoire') return ['Drain Spirit','Omega',...npcSpells.slice(1),...high];
+  if (role === 'mage') return [...elemental,'Omega',...npcSpells.slice(0,2),...high,...(level >= 30 ? ['Boulder','Vortex'] : [])];
   return role === 'support' ? support : [...elemental,...support];
 }
 export const bosses = {
@@ -335,22 +344,28 @@ export function forge(d) {
     if (k === 'immune') immune.push('slow', 'weak');
     notes.push(skills[k]);
   }
-  if (quick && r === 'mage') {
+  if (quick && ['mage','support'].includes(r)) {
     function learn(source, first, second) {
       const allowed = spellList(source, l);
       for (const key of second ? [first,second] : [first]) {
-        check(allowed.includes(key), 'Feitiço incompatível com a lista ou nível do Mago.');
+        check(allowed.includes(key), 'Feitiço incompatível com a lista ou nível da função.');
         check(!magic.includes(key), 'Escolha feitiços diferentes.');
         magic.push(key);
       }
       if (!second) mp += 10;
     }
-    learn('mage', d.spell, d.spell2);
+    learn(r, d.spell, d.spell2);
     if (chosen.includes('repertoire')) learn('repertoire', d.extraSpell ?? 'Drain Spirit', d.extraSpell2);
-  } else if (quick ? r === 'support' : chosen.includes('cast')) {
+  } else if (!quick && chosen.includes('cast')) {
     check(spellList(quick ? r : 'base').includes(d.spell), 'Escolha um feitiço compatível.');
     magic.push(d.spell);
     mp += 10;
+  }
+  if (magic.some(k=>npcSpells.includes(k))) {
+    check(types.includes(d.spellDamage ?? d.damage), 'Escolha um tipo de dano para os feitiços de NPC.');
+    if (magic.includes('Sopro Amaldiçoado'))
+      check(Object.hasOwn(statusOptions('mage'),d.curseStatus ?? 'weak'),'Escolha a condição do Sopro Amaldiçoado.');
+    sources.push('Feitiços de NPC · Livro Básico, p. 310.');
   }
   check(types.includes(d.damage), 'Tipo de dano inválido.');
   if (!quick)

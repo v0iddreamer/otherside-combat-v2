@@ -21,9 +21,9 @@ import {
   bosses,
   skills,
   options,
-  spellList,
+  spellList, npcSpells,
 } from './rules.mjs';
-import { adapt, saveCreature } from './actor.mjs';
+import { adapt, saveCreature, spellDetail } from './actor.mjs';
 
 const places = { ...Object.fromEntries(Object.entries(TERRAINS).map(([k, t]) => [k, t.label])), masmorra: 'Masmorra' };
 const list = (arr) => Object.fromEntries(arr.map((v) => [v, v]));
@@ -125,7 +125,7 @@ export function preview(d, src, enc = {}) {
    )
    .join('')}
  ${m.magic.length ? '<h4>Feitiços · '+m.magic.length+'</h4>' : ''}
- ${m.magic.map((k) => '<p>' + esc(k) + ' · ProjectFU</p>').join('')}
+ ${m.magic.map((k) => '<p>' + esc(k) + ' · '+esc(spellDetail(k,d)||'ProjectFU')+'</p>').join('')}
  <h4>Poderes e lembretes</h4>${m.notes.map((t) => '<p>' + esc(t) + '</p>').join('')}
  ${d.clock ? '<p>Relógio manual · '+esc(d.clock)+' · '+esc(String(d.segments))+' seções</p>' : ''}
  <p>${esc(d.routine)}</p><p>${esc(d.manual)}</p>
@@ -269,11 +269,13 @@ export function openForge(enc = {}, original = null) {
     .join('')}
   ${!q ? select('hpTimes', 'Mais PV · aplicações', list(Array.from({ length: Math.max(1, m.count ?? 0) + 1 }, (_, i) => i)), d.skills.filter((k) => k === 'hp').length) : ''}
   ${q ? button('pick', 'Sortear poderes compatíveis') : ''}
-  ${['mage', 'support'].includes(r) || d.skills.includes('cast') ? select('spell', r==='mage' ? 'Feitiço inicial' : 'Feitiço · +10 PM', list(spellList(r, d.level))) : ''}
-  ${r==='mage' ? select('spell2','Segundo feitiço',{'':'Manter +10 PM',...list(spellList(r,d.level))},d.spell2||'') : ''}
+  ${['mage', 'support'].includes(r) || d.skills.includes('cast') ? select('spell', q ? 'Feitiço inicial' : 'Feitiço · +10 PM', list(spellList(r, d.level))) : ''}
+  ${['mage','support'].includes(r) ? select('spell2','Segundo feitiço',{'':'Manter +10 PM',...list(spellList(r,d.level))},d.spell2||'') : ''}
   ${r==='mage' && d.skills.includes('repertoire') ?
     select('extraSpell','Repertório adicional',list(spellList('repertoire',d.level)),d.extraSpell??'Drain Spirit') +
     select('extraSpell2','Segundo adicional',{'':'Manter +10 PM',...list(spellList('repertoire',d.level))},d.extraSpell2||'') : ''}
+  ${m.magic?.some(k=>npcSpells.includes(k)) ? select('spellDamage','Dano dos sopros e roubos',damage,d.spellDamage??d.damage) : ''}
+  ${m.magic?.includes('Sopro Amaldiçoado') ? select('curseStatus','Condição do sopro',statusOptions('mage'),d.curseStatus??'weak') : ''}
   <details><summary>Relógio do mestre</summary><div class="osf-grid">${input('clock', 'Nome opcional')}${select('segments', 'Seções', list([4, 5, 6, 7, 8, 9, 10, 11, 12]))}</div><small>Controle manual. Mostre o progresso à mesa. Colapso já recebe relógio próprio.</small></details>
   <h4>Rotina do mestre</h4>
   ${input('sequence', 'Turnos em ciclo · N normal, F forte, M magia, G guarda')}
@@ -348,6 +350,7 @@ export function openForge(enc = {}, original = null) {
         d.temper = false;
         d.onHit = 'slow';
         d.boss = 'life';
+        delete d.spellDamage; delete d.curseStatus;
         d.spell2 = d.extraSpell2 = '';
         d.extraSpell = 'Drain Spirit';
         d.spell = spellList(d.method === 'quick' ? d.role : 'base')[0];

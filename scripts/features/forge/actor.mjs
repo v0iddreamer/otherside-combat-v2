@@ -1,5 +1,6 @@
 import { MODULE_ID, esc, setting } from '../../util.mjs';
-import { forge, attrs, spells } from './rules.mjs';
+import { DMG_TYPES_PT } from '../../fu.mjs';
+import { forge, attrs, spells, npcSpells, statusOptions } from './rules.mjs';
 
 const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, fn(v)]));
 const val = (value) => ({ value });
@@ -133,24 +134,48 @@ export function adapt(actor, level, name) {
   return { data, hp, mp, checks, damage };
 }
 
+export function spellDetail(key,d) {
+  if (key==='Drain Spirit') return 'Drena PM e recupera metade dos PM perdidos pelo alvo.';
+  if (key==='Omega') return 'Perda de PV conforme o nível do alvo.';
+  if (!npcSpells.includes(key)) return ({Umbra:'Trevas',Lux:'Luz',Ignis:'Fogo',Glacies:'Gelo',Terra:'Terra',Fulgur:'Raio',Ventus:'Ar'})[key]??'';
+  const type=DMG_TYPES_PT[d.spellDamage ?? d.damage];
+  if (key==='Sopro Amaldiçoado') return type+' · '+statusOptions('mage')[d.curseStatus??'weak']+' ao acertar. Confira a condição no alvo.';
+  if (key==='Sopro') return type;
+  return type+' · Recupere manualmente em '+(key==='Roubo de Vida'?'PV':'PM')+' metade dos PV que o alvo perdeu.';
+}
+
+export async function spellItem(key,d) {
+  const npc=npcSpells.includes(key);
+  const pack=npc?'game-master':'skills';
+  const spell=await fromUuid('Compendium.projectfu.'+pack+'.Item.'+spells[key]);
+  if (spell?.type !== 'spell') throw Error('Feitiço indisponível no ProjectFU · '+key);
+  const item=spell.toObject();
+  delete item._id;
+  item.name=key;
+  if (item.system.isOffensive?.value) item.system.rollInfo.attributes=attributes('ins wlp');
+  if (npc) {
+    const damage=item.system.rollInfo.damage;
+    damage.type.value=d.spellDamage??d.damage;
+    item.system.description='<p>RA + '+Number(damage.value)+' · '+esc(spellDetail(key,d))+'</p>';
+    if(key==='Sopro Amaldiçoado') item.system.effects.entries=[d.curseStatus??'weak'];
+  }
+  return item;
+}
+
 export async function saveCreature(d, source, showSheet = true) {
   if (!game.user.isGM) throw Error('Somente o mestre pode criar adversários.');
   const m = source ? adapt(source, d.level, d.name) : forge(d);
   const data = source ? m.data : actorData(d);
-  if (!source)
-    for (const key of m.magic) {
-      const spell = await fromUuid('Compendium.projectfu.skills.Item.' + spells[key]);
-      if (spell?.type !== 'spell') throw Error('Feitiço indisponível no ProjectFU · ' + key);
-      const item = spell.toObject();
-      delete item._id;
-      item.name = key;
-      if (item.system.isOffensive?.value) item.system.rollInfo.attributes = attributes('ins wlp');
-      data.items.push(item);
-    }
+  if (!source) for (const key of m.magic) data.items.push(await spellItem(key,d));
   if (!source && data.system.useEquipment.value && !game.settings.get('projectfu', 'npcEquipment'))
     throw Error('Ative equipamento de NPC no ProjectFU antes de usar este perfil do Livro Básico.');
   const ActorClass = CONFIG.Actor.documentClass;
   const verify = (a) => {
+    if (!source && m.magic.length) {
+      const saved=Array.from(a.items).filter(i=>i.type==='spell');
+      for (const key of m.magic)
+        if (!saved.some(i=>i.name===key)) throw Error('Feitiço ausente na ficha · '+key);
+    }
     const s = a.system;
     if (
       !source &&

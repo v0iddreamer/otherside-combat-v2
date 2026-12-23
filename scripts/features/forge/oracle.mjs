@@ -1,8 +1,8 @@
 // Interpretação local em português. O único destino é um rascunho da Forja.
-import { forge, roles, ranks, species, types, levels, options, skills, bosses, spellList } from './rules.mjs';
+import { forge, roles, ranks, species, types, levels, options, skills, bosses, npcSpells, spellList } from './rules.mjs';
 
 import { namedRole, intentions, personality, reviewConcept } from './intents.mjs';
-import { domainsOf, prepareMage } from './mage.mjs';
+import { domainsOf, prepareMage, prepareSpells, prepareSupport, necromancy, namedSpells, prioritize } from './mage.mjs';
 import { fold } from './catalog.mjs';
 import { readConcept, terrain, applyAffinities, applyCondition } from './concept.mjs';
 
@@ -92,7 +92,10 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const domains=domainsOf(s);
   const astral=domains.cosmic || domains.time || domains.space;
   const intent=intentions(s);
-  const statedRole = namedRole(s) ?? intent.role ?? match(roleText.split(/\b(?:contra|que caca|que ataca|que persegue|que devora)\b/)[0],jobs) ?? (astral && (!profile || /\b(entidade|cronomanc\w*|magia)\b/.test(s)) ? 'mage' : undefined);
+  const requested=namedSpells(s);
+  const usesSpells=/\b(?:conjura|lanca|usa) (?:magias?|feiticos?)\b/.test(s);
+  const roleBySpell=/\b(?:cura|barreira|curar|aura|purifica|espelho|adivinhacao|despertar|reforcar)\b/.test(s) && !requested.length ? 'support' : 'mage';
+  const statedRole = namedRole(s) ?? (necromancy(focus)?'mage':undefined) ?? (requested.length||usesSpells?roleBySpell:undefined) ?? intent.role ?? match(roleText.split(/\b(?:contra|que caca|que ataca|que persegue|que devora)\b/)[0],jobs) ?? (astral && (!profile || /\b(entidade|cronomanc\w*|magia)\b/.test(s)) ? 'mage' : undefined);
   const job = statedRole ??
       (alchemy || (rat && venom) || (slime && (corrodes || venom)) ? 'saboteur'
         : leader ? 'sentinel' : wolf || stealth ? 'hunter'
@@ -372,7 +375,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   }
   if (d.role === 'saboteur' && d.damage==='poison') d.onHit='poisoned';
   if (['saboteur','sentinel'].includes(d.role) && d.damage==='ice') d.onHit='slow';
-  applyCondition(d,condition,notices);
+  if(d.role!=='mage') applyCondition(d,condition,notices);
   if (profile && !wolf && !rat && !slime && !alchemy && !knight) {
     const traits=[style[d.role], stealth && 'furtivo', /antig|seculos/.test(s) && 'ancestral',
       /feroz|furios|selvagem/.test(s) && 'feroz', /esquec/.test(s) && 'esquecido',
@@ -385,8 +388,15 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   const caster = ['mage', 'support'].includes(d.role),
     strong = ['brute', 'sentinel'].includes(d.role);
   d.sequence = caster ? 'M N G' : strong ? 'N F G' : 'N G';
-  if (d.role === 'support') d.spell = match(s,{Barreira:/\bbarreira/, Cleanse:/\b(purific|limpa condic|cleanse)/, Aura:/\baura\b/}) ?? 'Curar';
-  if (d.role === 'mage') prepareMage(d,s,domains,damages,magic,seed,quoted,choose,notices);
+  if (d.role === 'support') prepareSupport(d,s,notices);
+  let wantsSpells=false;
+  if (d.role === 'mage') {
+    prepareMage(d,s,domains,damages,magic,seed,quoted,choose);
+    wantsSpells=prepareSpells(d,s,damages,magic,condition,quoted,seed,choose,notices);
+    wantsSpells=prioritize(d,requested,spellList)||wantsSpells;
+    if(condition && (![d.spell,d.spell2].includes('Sopro Amaldiçoado') || d.curseStatus!==condition))
+      applyCondition(d,condition,notices);
+  }
   if (/\bcrise/.test(s)) d.crisisMove = strong ? 'F' : caster ? 'M' : 'N';
   const wanted = [...intent.powers];
   if (/\bisca\b/.test(s)) wanted.push('bait');
@@ -395,7 +405,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   if (/\bcolapso\b/.test(s)) wanted.push('collapse');
   if (/\brecupera (?:os )?pm\b/.test(s)) wanted.push('restore');
   if (leader && d.role === 'sentinel') wanted.push('auraSlow', 'multi');
-  if (wantsStrong && !strong && !(d.role==='mage' && damages.length>1 && d.spell2)) {
+  if (wantsStrong && !strong && !(d.role==='mage' && damages.length>1 && !/ataque forte|dois ataques|2 ataques|golpe forte/.test(s))) {
     if (d.role === 'hunter') wanted.push('huntStrong');
     else if (d.role === 'saboteur') wanted.push('disruptStrong');
     else notices.push('Segundo ataque indisponível para esta função no catálogo rápido. Use o método Livro Básico.');
@@ -403,7 +413,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   if (/\b(multi|varios alvos|area)\b/.test(s) && d.role !== 'brute') wanted.push('multi');
   if (/\bresistent/.test(s) && options[d.role].includes('resist')) wanted.push('resist');
   if ((stealth && d.role==='hunter') || /\bemboscada/.test(s)) wanted.push('ambush');
-  if (d.role==='mage' && (astral || d.level>=20)) wanted.push('repertoire');
+  if (d.role==='mage' && (wantsSpells || astral || d.level>=20)) wanted.push('repertoire');
   const pool = options[d.role].filter(
     (k) => !['huntStrong', 'disruptStrong'].includes(k) && !(wolf && k === 'magic' && !/magia|magico|magica/.test(s)),
   );
@@ -432,9 +442,26 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
   if (wolf && d.role === 'hunter' && !d.routine)
     d.routine = 'Persiga inimigos em Crise para aproveitar o dano adicional da Mordida.';
   applyAffinities(d,requests,notices);
-  if(damages.length>1 && !forge(d).magic.includes(magic[damages[1]]) && !forge(d).attacks.some(a=>a.type===damages[1]))
-    notices.push('Segundo elemento sem ataque compatível. Ajuste os poderes ou use o método Livro Básico.');
-  if (forge(d).count > d.skills.length)
+  const built=forge(d);
+  for(const key of requested) if(!built.magic.includes(key))
+    notices.push('Feitiço solicitado fora da seleção · '+key+'. Confira nível, função e vagas disponíveis.');
+  if(usesSpells && !built.magic.length) notices.push('A função escolhida não concede feitiços na criação rápida. Experimente Mago ou Suporte.');
+  const labels={fire:'Fogo',ice:'Gelo',poison:'Veneno',bolt:'Raio',dark:'Trevas',light:'Luz',air:'Ar',earth:'Terra',physical:'Físico'};
+  for(const type of damages){
+    const covered=built.attacks.some(a=>a.type===type) || built.magic.includes(magic[type]) ||
+      (type===d.spellDamage && built.magic.some(k=>npcSpells.includes(k)));
+    if(!covered) notices.push('Tipo sem ataque ou feitiço compatível · '+labels[type]+'.');
+  }
+  if(d.role==='mage' && necromancy(s)){
+    d.routine=[
+      built.magic.includes('Sopro Amaldiçoado') && 'Abra com Sopro Amaldiçoado contra o alvo mais perigoso.',
+      built.magic.includes('Umbra') && 'Use Umbra contra inimigos vulneráveis a trevas.',
+      built.magic.includes('Roubo de Vida') && 'Quando ferido, use Roubo de Vida.',
+      d.skills.includes('restore') && 'Recupere PM com '+d.attack+'.',
+      d.routine,
+    ].filter(Boolean).join(' ');
+  }
+  if (built.count > d.skills.length)
     notices.push('Restam escolhas de poder. Revise as opções disponíveis antes de salvar.');
   personality(d,s);
   reviewConcept(d,seed,s,notices);
@@ -445,7 +472,7 @@ export function interpret(text, seed, defaults, enc = {}, locks = new Set()) {
     job && roles[job],
     explicit && ranks[explicit],
     rat && 'Roedor', slime && 'Gosma', stealth && 'Furtividade', corrodes && 'Corrosão',
-    dmg && ({fire:'Fogo',ice:'Gelo',poison:'Veneno',bolt:'Raio',light:'Luz',dark:'Trevas',air:'Ar',earth:'Terra',physical:'Físico'})[dmg],
+    necromancy(s) && 'Necromante', ...[dmg,...damages].map(k=>labels[k]),
     level && 'NV ' + d.level,
   ].filter(Boolean);
   return { draft: requireValid(d), profile, theme, appearance, hints:s, notices: ['Pistas reconhecidas · ' + [...new Set(read)].join(' • '), ...notices] };
