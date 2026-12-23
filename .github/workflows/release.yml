@@ -31,7 +31,7 @@ jobs:
         if: steps.v.outputs.skip != '1'
         run: |
           mkdir -p dist/otherside-combat-v2
-          cp -r module.json README.md scripts styles fonts dist/otherside-combat-v2/
+          cp -r module.json README.md scripts styles fonts obs dist/otherside-combat-v2/
           cd dist && zip -qr otherside-combat-v2.zip otherside-combat-v2
       - name: Publicar release
         if: steps.v.outputs.skip != '1'

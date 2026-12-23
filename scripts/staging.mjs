@@ -1,3 +1,4 @@
+import {applyLeque} from './features/leque/layout.mjs';
 import { layouts } from './settings.mjs';
 import { recoverPreparation, confirmEncounter, cancelEncounter, requireHost, changingEncounter } from './features/encounters/session.mjs';
 import { openRoster } from './features/forge/roster.mjs';
@@ -36,6 +37,7 @@ export function renderPreparation(){
   if(!state.scene) return;
   const panel=document.createElement('section');
   panel.id='osc-prep';
+  applyLeque(panel);
   const combat=game.combats.get(state.combat);
   if(!game.user.isGM || streamOn()){
     panel.className='waiting';

@@ -30,8 +30,9 @@
   "styles": [
     "styles/tokens.css",
     "styles/otherside.css",
-    "styles/shell.css", "styles/hud2.css", "styles/cartografia.css", "styles/arcade.css", "styles/horizon.css"
+    "styles/shell.css", "styles/hud2.css", "styles/cartografia.css", "styles/arcade.css", "styles/horizon.css", "styles/leque.css"
   ],
+  "persistentStorage": true,
   "socket": true,
   "url": "https://github.com/v0iddreamer/otherside-combat-v2",
   "manifest": "https://github.com/v0iddreamer/otherside-combat-v2/releases/latest/download/module.json",

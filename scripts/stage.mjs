@@ -1,3 +1,5 @@
+import {applyLeque} from './features/leque/layout.mjs';
+import {openProbe} from './features/obs/probe.mjs';
 import { actorKey } from './state/combat.mjs';
 import { canAct, guardOnce } from './features/combat/turns.mjs';
 import { candidates, drawPool, drawTargets, resolveSelection } from './features/combat/targets.mjs';
@@ -386,7 +388,8 @@ export class Stage {
     document.body.classList.toggle('osc-stream', stream);
     this.root.dataset.stream = stream ? '1' : '0';
     this.root.dataset.bigtext = pset('bigText') === false ? '0' : '1';
-    applyHud2Theme(this.root, enabled ? pset('hud2Theme') : null);
+    const leque=applyLeque(this.root,enabled);
+    applyHud2Theme(this.root, enabled && !leque ? pset('hud2Theme') : null);
     applyPersonal(this.root); // escolhas de cada pessoa (tema, cores, fontes…) por cima das da mesa
     syncFoeColors(this.root); // barras dos inimigos no tema da mesa (sem a cor do herói)
     // cut-in de turno tocando: comandos travados até ele terminar (animações não se sobrepõem)
@@ -402,7 +405,7 @@ export class Stage {
     const prepared = FU.sceneCombat();
     const combat = FU.activeCombat();
     this.root.dataset.horizon = combat && enabled && setting('tableLayout') === 'horizon' ? '1' : '0';
-    if (this.root.dataset.horizon === '1' && this.layoutMode) {
+    if ((leque || this.root.dataset.horizon === '1') && this.layoutMode) {
       this.layoutMode = false;
       this.root.classList.remove('is-layout');
     }
@@ -483,7 +486,7 @@ export class Stage {
       const hov = this.openCat && CATS[this.openCat]?.head ? this.#entries(hero.actor, this.openCat).find((x) => x.key === this.hoverKey) : null;
       Sync.send({ cid: hero.id, cat: this.openCat, item: hov?.name ?? null, picking: !!this.picking, label: this.picking?.label ?? null, targets: this.picking ? [...this.picking.ids] : [] });
     } else if (active && !activeHero && game.user.isGM) {
-      Sync.send({ cid: active.id, cat: null, item: null, picking: !!this.picking, label: null, targets: [...this.focusTargets()] });
+      Sync.send({ cid: active.id, cat: null, item: null, picking: !leque && !!this.picking, label: null, targets: leque ? [] : [...this.focusTargets()] });
     }
     if (!commanding) this.#fanHero = null;
     const spectating = !!hero && !commanding;
@@ -1834,7 +1837,7 @@ export class Stage {
 
   static #applyLayout() {
     if (!this.els?.grps) return;
-    if (this.root.dataset.horizon === '1') {
+    if (this.root.dataset.layout==='leque'||this.root.dataset.horizon === '1') {
       for (const key of Object.keys(this.els.grps)) this.#put(key, 0, 0);
       return;
     }
@@ -2018,6 +2021,7 @@ export class Stage {
           const {Interlude}=await import('./features/interlude/interlude.mjs');
           return Interlude.openSession();
         }
+        case 'obsprobe': return openProbe();
         case 'migration': return openMigration();
         case 'settings':
           return openSettings();

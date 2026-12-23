@@ -15,6 +15,7 @@ import {reactions} from '../forge/powers.mjs';
  */
 import { MODULE_ID, esc, setting, streamOn, isStreamUser } from '../../util.mjs';
 import { PREVIEW } from '../../core/migration.mjs';
+import {applyLeque} from '../leque/layout.mjs';
 import { pset } from '../../personal.mjs';
 import { quiet, fail } from '../../core/log.mjs';
 import { applyHud2Theme, combatRibbon, explorationRibbon, travelToolbar } from '../hud2/presentation.mjs';
@@ -163,7 +164,8 @@ export const Shell = {
   render() {
     this.measure();
     const on = setting('enabled') !== false;
-    applyHud2Theme(this.host, on ? pset('hud2Theme') : null);
+    const leque=applyLeque(this.host,on);
+    applyHud2Theme(this.host, on && !leque ? pset('hud2Theme') : null);
     const cur = on ? this.current() : null;
     this.host.dataset.mode = cur?.id ?? '';
     this.syncChat(cur?.id === 'combat');
@@ -259,7 +261,8 @@ export const Shell = {
     const gear = this.gearOpen
       ? `<div class="osc-z3-sec osc-z3-gear">
           ${this.button({ act: 'personal', label: 'Aparência', title: 'Tema, cores, fontes e tamanho só na sua tela' })}
-          ${inCombat && !horizon ? this.button({ act: 'layout', label: 'Posicionar HUD', title: 'Arrastar os blocos do combate (só na sua tela)' }) : ''}
+          ${inCombat && !horizon && this.host.dataset.layout!=='leque' ? this.button({ act: 'layout', label: 'Posicionar HUD', title: 'Arrastar os blocos do combate (só na sua tela)' }) : ''}
+          ${this.button({act:'obsprobe',label:'Retratos para OBS'})}
           ${MODULE_ID !== PREVIEW && !game.modules?.get?.(PREVIEW)?.active ? this.button({ act: 'migration', label: 'Dados da prévia' }) : ''}
           ${this.button({ act: 'settings', label: 'CONFIGURAÇÕES' })}
         </div>`

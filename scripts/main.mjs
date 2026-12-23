@@ -1,3 +1,4 @@
+import {registerProbe} from './features/obs/probe.mjs';
 import { registerVisual } from './features/forge/visual-ui.mjs';
 import { NpcGen } from './features/npcs/npc-gen.mjs';
 import { registerMigration, openMigration, PREVIEW } from './core/migration.mjs';
@@ -33,9 +34,10 @@ Hooks.once('init', () => {
   registerMigration();
   registerAppearance(() => Stage.refresh());
   registerVisual();
+  registerProbe();
   let view='';
   registerSettings(() => {
-    const key=['enabled','tableLayout','streamMode'].map(setting).join('|');
+    const key=['enabled','tableLayout','streamMode','lequeStyle','lequeTexture','lequePalette','lequeColors'].map(setting).join('|');
     if(game.ready && view!==key){
       view=key;
       Explore.refresh(true);

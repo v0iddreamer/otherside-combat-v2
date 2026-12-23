@@ -5,9 +5,9 @@ const { resolve, extname } = require('node:path');
 const assert = require('node:assert/strict');
 const html='<!doctype html><meta charset="utf-8"><style>button{height:32px;overflow:hidden}body{background:#948e82}</style><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/otherside.css"><link rel="stylesheet" href="/styles/shell.css"><link rel="stylesheet" href="/styles/hud2.css"><link rel="stylesheet" href="/styles/cartografia.css"><link rel="stylesheet" href="/styles/arcade.css"><link rel="stylesheet" href="/styles/horizon.css"><div id="osc-root"></div>';
 async function run() {
- const root=resolve(__dirname,'../..');
+ const root=resolve(process.env.LEQUE_BASE||resolve(__dirname,'../..'));
  const srv=createServer(async(req,res)=>{
-  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
+  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(process.env.LEQUE_TEST&&!process.env.LEQUE_BASE?html.replace('<div id=','<link rel="stylesheet" href="/styles/leque.css"><div id='):html);return;}
   try { const path=resolve(root,'.'+req.url); if(!path.startsWith(root+'/'))throw Error();
    res.setHeader('Content-Type',{'.png':'image/png','.svg':'image/svg+xml','.css':'text/css','.mjs':'text/javascript','.woff2':'font/woff2'}[extname(path)]||'application/octet-stream');
    res.end(await readFile(path));
@@ -58,6 +58,11 @@ async function run() {
  });
  const click=sel=>page.locator(sel).first().click();
  const shot=async id=>{if(process.env.HUD_CAPTURE)await page.screenshot({path:process.env.HUD_CAPTURE+id+'.png'})};
+ if(process.env.LEQUE_TEST){
+   await require('./verify-leque.cjs').verify(page,br);
+   assert.deepEqual(errors,[]);
+   return;
+ }
  if(process.env.SETTINGS){
    page.setDefaultTimeout(3500);
    await page.setViewportSize({width:1600,height:900});

@@ -1,8 +1,9 @@
 
+import {registerLeque} from './features/leque/layout.mjs';
 import { MODULE_ID, setting } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
 
-export const layouts = Object.freeze({original:'Original · horizontal', horizon:'Horizonte · vertical'});
+export const layouts = Object.freeze({original:'Original · horizontal', horizon:'Horizonte · vertical', leque:'Leque · retrato à direita'});
 
 export const THEMES = {
   otherside: 'Otherside: azul pintado, neon rosa, borda pixel, glitch RGB',
@@ -26,6 +27,7 @@ export function registerSettings(onChange) {
   world('tableLayout', 'Interface · HUD de combate', 'O mestre define a organização para todos. O modo Original preserva as posições personalizadas.', String, 'original', {
     choices: layouts
   });
+  registerLeque(onChange);
   client('cardDouble','Interface · Duplo clique no cartão','Shift + clique abre a ficha. Se escolher Ficha, use AGIR para iniciar o turno.',String,'turn',{choices:{turn:'Iniciar turno',sheet:'Abrir ficha'}});
   world('prepareBattle','Combate · Preparar antes de iniciar','Mantém os jogadores em espera até o mestre liberar a batalha.',Boolean,true);
   game.settings.register(MODULE_ID,'staging',{scope:'world',config:false,type:Object,default:{},onChange:()=>Hooks.callAll(MODULE_ID+'.staging')});

@@ -1,6 +1,7 @@
 // Inventário de registros reais e locais de leitura direta. Executar na raiz do repositório.
 import {readFileSync,readdirSync} from 'node:fs';
 import {registerSettings,registerSessionSettings,registerBroadcastSettings} from '../scripts/settings.mjs';
+import {registerProbe} from '../scripts/features/obs/probe.mjs';
 import {registerVisual} from '../scripts/features/forge/visual-ui.mjs';
 import {registerAppearance} from '../scripts/personal.mjs';
 import {registerMigration} from '../scripts/core/migration.mjs';
@@ -19,6 +20,7 @@ registerSessionSettings({});
 registerBroadcastSettings(()=>{},()=>{});
 registerAppearance(()=>{});
 registerVisual();
+registerProbe();
 registerMigration();
 
 const files=readdirSync('scripts',{recursive:true}).filter(f=>f.endsWith('.mjs')).sort();

@@ -3,6 +3,7 @@
  * então o jogador mexe à vontade sem mudar a tela do mestre, dos outros jogadores ou do OBS.
  * Painel: botão 🎨 PERSONALIZAR, com prévia ao vivo; SALVAR grava, CANCELAR volta como estava.
  */
+import {appearanceLeque} from './features/leque/layout.mjs';
 import { MODULE_ID, esc, setting, isStreamUser } from './util.mjs';
 import { HUD2_THEMES } from './features/hud2/presentation.mjs';
 import { THEMES } from './settings.mjs';
@@ -180,6 +181,7 @@ export function openPersonalize(refresh) {
   const tableTheme = setting('theme') || 'otherside';
   const el = document.createElement('div');
   el.className = 'osc-pz';
+  let saveLeque;
   const draw = () => {
     el.innerHTML = `<div class="osc-pz-head"><b>🎨 PERSONALIZAR HUD</b><small>${game.user.isGM && setting('streamFollowsGm')!==false?'A transmissão acompanha o mestre ativo ao salvar.':'Preferências desta tela.'}</small></div>
     <div class="osc-pz-body">
@@ -219,6 +221,7 @@ export function openPersonalize(refresh) {
       </section>
     </div>
     <div class="osc-pz-foot"><button type="button" data-a="reset">PADRÃO</button><span></span><button type="button" data-a="cancel">CANCELAR</button><button type="button" data-a="save" class="is-main">SALVAR</button></div>`;
+    saveLeque=appearanceLeque(el);
   };
   draw();
   document.body.appendChild(el);
@@ -325,6 +328,10 @@ export function openPersonalize(refresh) {
       return;
     }
     if (a === 'save') {
+      if(saveLeque){
+        try { await saveLeque(); }
+        catch(err){ui.notifications.error(err.message);return;}
+      }
       const keep = { ...p, hide: { ...p.hide } };
       const s = { ...preview.s };
       preview = null;

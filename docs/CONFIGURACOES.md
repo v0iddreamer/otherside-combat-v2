@@ -6,7 +6,7 @@ Gerado com `node tools/settings-inventory.mjs`. A leitura direta mostra onde com
 
 | Chave | Escopo | Função | Leituras em scripts/ |
 |---|---|---|---|
-| `tableLayout` | Mesa | Interface · HUD de combate | `main.mjs`, `stage.mjs`, `staging.mjs` |
+| `tableLayout` | Mesa | Interface · HUD de combate | `features/leque/layout.mjs`, `main.mjs`, `stage.mjs`, `staging.mjs` |
 | `cardDouble` | Local | Interface · Duplo clique no cartão | `stage.mjs` |
 | `prepareBattle` | Mesa | Combate · Preparar antes de iniciar | `features/encounters/session.mjs`, `staging.mjs` |
 | `enabled` | Mesa | Interface · Ativar HUD | `azure-bridge.mjs`, `battle-stats.mjs`, `features/encounters/session.mjs`, `features/forge/automation.mjs`, `features/forge/powers.mjs`, `features/interlude/interlude.mjs`, `features/shell/results.mjs`, `features/shell/shell.mjs`, `main.mjs`, `scan.mjs`, `stage.mjs`, `staging.mjs` |
@@ -46,10 +46,14 @@ Gerado com `node tools/settings-inventory.mjs`. A leitura direta mostra onde com
 | `streamView` | Mesa | Transmissão · Câmera | `broadcast.mjs` |
 | `streamVolume` | Mesa | Transmissão · Volume | `sfx.mjs` |
 
-## 14 registros internos
+## 18 registros internos
 
 | Chave | Escopo | Função | Leituras em scripts/ |
 |---|---|---|---|
+| `lequeStyle` | Mesa | Estilo | `features/leque/layout.mjs` |
+| `lequeTexture` | Mesa | Textura | `features/leque/layout.mjs` |
+| `lequePalette` | Mesa | Paleta | `features/leque/layout.mjs` |
+| `lequeColors` | Mesa | Interno | `features/leque/layout.mjs` |
 | `staging` | Mesa | Interno | `battle-bg.mjs`, `explore.mjs`, `features/encounters/session.mjs`, `features/forge/roster.mjs`, `staging.mjs` |
 | `personal` | Local | Interno | `personal.mjs` |
 | `gmPersonal` | Mesa | Interno | `personal.mjs`, `stage.mjs` |
@@ -69,4 +73,5 @@ Gerado com `node tools/settings-inventory.mjs`. A leitura direta mostra onde com
 
 - `appearance` · Aparência da HUD · Todos
 - `collections` · Forja · Biblioteca visual · Mestre
+- `obsProbe` · Retratos para OBS · Mestre
 - `migration` · Dados da prévia · Todos
