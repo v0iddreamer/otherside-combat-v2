@@ -58,6 +58,99 @@ async function run() {
  });
  const click=sel=>page.locator(sel).first().click();
  const shot=async id=>{if(process.env.HUD_CAPTURE)await page.screenshot({path:process.env.HUD_CAPTURE+id+'.png'})};
+ if(process.env.SETTINGS){
+   page.setDefaultTimeout(3500);
+   await page.setViewportSize({width:1600,height:900});
+   await page.evaluate(async()=>{
+     game.users.activeGM=game.user;foundry.utils.deepClone=v=>structuredClone(v);
+     game.settings.set=async(_,k,v)=>{config[k]=structuredClone(v);test.Stage.refresh()};
+     game.settings.sheet={render:async()=>{},changeTab:(k,g)=>window.category=[k,g]};
+     config.heroColors=false;config.tableLayout='original';config.theme='otherside';
+     test.Stage.render();test.Shell.render();
+   });
+   await click('[data-sh=gear]');
+   await click('.osc-z3-gear [data-act=settings]');
+   assert.deepEqual(await page.evaluate(()=>window.category),['otherside-combat-v2','categories']);
+   await click('.osc-z3-gear [data-act=layout]');
+   assert.equal(await page.evaluate(()=>test.Stage.layoutMode),true);
+   await click('.osc-z3-gear [data-act=layout]');
+   await click('.osc-z3-gear [data-act=personal]');
+   const check=await page.evaluate(async()=>{
+     const q=s=>document.querySelector(s), root=q('#osc-root');
+     const change=(sel,v)=>{
+       const el=q('.osc-pz '+sel);
+       if(typeof v==='boolean')el.checked=v;else el.value=v;
+       el.dispatchEvent(new Event('input',{bubbles:true}));
+       test.Stage.render();test.Shell.render();
+     };
+     const themes=[...q('[data-k=theme]').options].map(o=>o.value).filter(Boolean);
+     let cases=0;
+     for(const layout of ['original','horizon']){
+       config.tableLayout=layout;
+       for(const opt of q('[data-hud-style]').options){
+         change('[data-hud-style]',opt.value);
+         if((root.dataset.hud2Theme||'legacy')!==opt.value)throw Error('estilo '+opt.value);
+         const surfaces=new Set();
+         for(const theme of themes){
+           change('[data-k=theme]',theme);
+           const css=getComputedStyle(q('.osc-z3'));
+           surfaces.add(css.backgroundColor+css.backgroundImage);
+           if(!getComputedStyle(root).getPropertyValue('--life').trim())throw Error(theme);
+           cases++;
+         }
+         if(surfaces.size!==10)throw Error([layout,opt.value,surfaces.size,...surfaces].join(' '));
+       }
+     }
+     if(q('.osc-z3-gear [data-act=layout]'))throw Error('posição vertical');
+     config.tableLayout='original';
+     change('[data-hud-style]','azul');
+     change('[data-k=theme]','terminal');
+     for(const [k,prop] of Object.entries({life:'--life',mana:'--mana',accent:'--accent',accent2:'--rgb-b'})){
+       change('[data-theme-color='+k+']',false);change('[data-k='+k+']','#134abc');
+       if(getComputedStyle(root).getPropertyValue(prop).trim()!=='#134abc')throw Error(k);
+     }
+     change('[data-hide=strip]',true);
+     if(q('.osc-h2-turn').getClientRects().length)throw Error('faixa');
+     change('[data-s=uiScale]',75);change('[data-s=bigText]',false);
+     change('[data-k=opacity]',60);change('[data-k=corners]','round');
+     change('[data-k=fText]','system');change('[data-k=glitch]','off');
+     change('[data-fx=sfxVolume]',25);change('[data-fx=reduceFx]',true);change('[data-fx=showCutIns]',false);
+     return cases;
+   });
+   assert.equal(check,100);
+   await click('.osc-pz [data-a=save]');
+   await page.waitForFunction(()=>config.showCutIns===false);
+   assert.deepEqual(await page.evaluate(()=>[config.personal.theme,config.personal.opacity,config.personal.hide.strip,config.hud2Theme,config.uiScale,config.bigText,config.sfxVolume,config.reduceFx,config.gmPersonal._hud2Theme]),['terminal',60,true,'azul',75,false,25,true,'azul']);
+   await click('.osc-z3-gear [data-act=personal]');
+   await click('.osc-pz [data-a=reset]');
+   await page.waitForSelector('#osc-root[data-hud2-theme=arcade][data-theme=otherside]',{state:'attached'});
+   await click('.osc-pz [data-a=cancel]');
+   await page.waitForSelector('#osc-root[data-hud2-theme=azul][data-theme=terminal]',{state:'attached'});
+   assert.deepEqual(await page.evaluate(()=>{
+     const events=[];
+     ui.sidebar={expanded:true,collapse(){events.push('close')},expand(){events.push('open')}};
+     config.chatCombat=true;test.Shell.render();
+     config.chatCombat=false;test.Shell.render();
+     return events;
+   }),['close','open']);
+   assert.deepEqual(await page.evaluate(async()=>{
+     const {registerAppearance}=await import('/scripts/personal.mjs');
+     const {pset,getPersonal}=await import('/scripts/personal.mjs');
+     config.hud2Theme='legacy';config.personal={theme:'mono'};
+     config.streamUser=game.user.id;game.user.isGM=false;
+     const inherited=[pset('hud2Theme'),getPersonal().theme];
+     config.streamFollowsGm=false;
+     const local=[pset('hud2Theme'),getPersonal().theme];
+     config.streamUser='';
+     foundry.applications.api.ApplicationV2=class {};
+     game.settings.registerMenu=(_,id,m)=>{if(id==='appearance'&&!m.restricted)new m.type().render()};
+     registerAppearance(()=>test.Stage.refresh());
+     return [...inherited,...local,document.querySelector('.osc-pz [data-k=theme]').value];
+   }),['azul','terminal','legacy','mono','mono']);
+   assert.deepEqual(errors,[]);
+   console.log('Ajustes OK · 100 combinações, cores, comandos, salvar, padrão, cancelar, chat');
+   return;
+ }
  if(process.env.FIXES){
    page.setDefaultTimeout(6000);
    await page.setViewportSize({width:1366,height:768});

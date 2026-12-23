@@ -30,7 +30,7 @@ export function registerSettings(onChange) {
   world('prepareBattle','Combate · Preparar antes de iniciar','Mantém os jogadores em espera até o mestre liberar a batalha.',Boolean,true);
   game.settings.register(MODULE_ID,'staging',{scope:'world',config:false,type:Object,default:{},onChange:()=>Hooks.callAll(MODULE_ID+'.staging')});
   world('enabled', 'Interface · Ativar HUD', 'Desligue para voltar ao Foundry puro sem desinstalar.', Boolean, true);
-  world('theme', 'Interface · Tema', 'O mestre escolhe o tema da mesa. Cada jogador pode trocar só na tela dele pelo botão 🎨 PERSONALIZAR.', String, 'otherside', { choices: THEMES });
+  world('theme', 'Interface · Tema', 'Define a paleta da mesa. Em Aparência da HUD, selecione Igual ao da mesa para acompanhar as alterações.', String, 'otherside', { choices: THEMES });
   client('hud2Theme', 'Interface · Estilo da HUD', 'Neon e Azul 0.27 usam o leque de comandos e cores por personagem.', String, 'arcade', {
     choices: { legacy: 'HUD clássica', ...HUD2_THEMES },
   });
@@ -67,7 +67,7 @@ export function registerSettings(onChange) {
   client('reduceFx', 'Preferências · Reduzir efeitos', 'Cut-ins mais curtos, sem tremidas nem flashes. Também liga sozinho se o sistema pedir menos movimento.', Boolean, false);
   client('showCutIns', 'Preferências · Mostrar cut-ins', 'Desligue se preferir não ver os cut-ins nesta tela.', Boolean, true);
   client('streamMode', 'Transmissão · Modo transmissão', 'Para o computador que vai para o OBS: esconde toda a interface do Foundry e os botões de ferramenta, aumenta o texto pequeno e engrossa as texturas finas. Para sair: clique duplo no canto de cima à esquerda da tela.', Boolean, false);
-  world('streamFollowsGm', 'Transmissão · Usar estilo do mestre', 'A tela do usuário Transmissão (OBS) copia o tema, as cores e as fontes que o mestre escolheu em PERSONALIZAR.', Boolean, true);
+  world('streamFollowsGm', 'Transmissão · Usar estilo do mestre', 'A tela do usuário Transmissão (OBS) copia o estilo, tema, cores e fontes do mestre ativo.', Boolean, true);
   client('debug', 'Diagnóstico · Modo depuração', 'Mostra no console (F12) os erros pequenos que o módulo tolera sem parar. Ligue só quando for mandar um print para correção.', Boolean, false);
   game.settings.register(MODULE_ID, 'personal', { scope: 'client', config: false, type: Object, default: {}, onChange });
   game.settings.register(MODULE_ID, 'gmPersonal', { scope: 'world', config: false, type: Object, default: {}, onChange });

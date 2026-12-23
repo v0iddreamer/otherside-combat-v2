@@ -19,7 +19,7 @@ import { initAzureBridge, setAnchorProvider, azureCheck } from './azure-bridge.m
 import { initScan, testScan } from './scan.mjs';
 import { bindUiSounds, sfx } from './sfx.mjs';
 import { markPlayers, initBroadcast } from './broadcast.mjs';
-import { shareGmPersonal } from './personal.mjs';
+import { registerAppearance, shareGmPersonal } from './personal.mjs';
 import { initFoeIdle, updateFoeIdle } from './foe-idle.mjs';
 import { Explore } from './explore.mjs';
 import { Interlude } from './features/interlude/interlude.mjs';
@@ -31,6 +31,7 @@ const duplicate = () => MODULE_ID!==PREVIEW && game.modules.get(PREVIEW)?.active
 Hooks.once('init', () => {
   if (duplicate()) return;
   registerMigration();
+  registerAppearance(() => Stage.refresh());
   registerVisual();
   let view='';
   registerSettings(() => {

@@ -41,7 +41,6 @@ export const DEFAULTS = {
   opacity: 100,
   corners: 'square',
   glitch: 'table', // table = igual à mesa
-  heroColors: true,
   hide: {},
 };
 
@@ -52,7 +51,7 @@ export async function shareGmPersonal(p = null) {
   if (!game.user.isGM || !isActiveGM()) return;
   let mine = p;
   try {
-    mine = { ...(mine ?? game.settings.get(MODULE_ID, 'personal') ?? {}), _uiScale: Number(setting('uiScale')) || 100, _bigText: setting('bigText') !== false, _layout: foundry.utils.deepClone(setting('layout') ?? {}) };
+    mine = { ...(mine ?? game.settings.get(MODULE_ID, 'personal') ?? {}), _hud2Theme: setting('hud2Theme') ?? 'arcade', _uiScale: Number(setting('uiScale')) || 100, _bigText: setting('bigText') !== false, _layout: foundry.utils.deepClone(setting('layout') ?? {}) };
     const cur = game.settings.get(MODULE_ID, 'gmPersonal') ?? {};
     if (JSON.stringify(cur) === JSON.stringify(mine)) return;
     await game.settings.set(MODULE_ID, 'gmPersonal', foundry.utils.deepClone(mine));
@@ -78,9 +77,9 @@ export function getPersonal() {
 export function pset(key) {
   if (preview && key in preview.s) return preview.s[key];
   // 0.21.2: a Transmissão usa também o tamanho e o texto grande do mestre (fica idêntica à tela dele)
-  if ((key === 'uiScale' || key === 'bigText') && isStreamUser() && setting('streamFollowsGm') !== false) {
+  if (['uiScale','bigText','hud2Theme'].includes(key) && isStreamUser() && setting('streamFollowsGm') !== false) {
     const g = setting('gmPersonal') ?? {};
-    const v = key === 'uiScale' ? g._uiScale : g._bigText;
+    const v = g['_'+key];
     if (v !== undefined) return v;
   }
   return setting(key);
@@ -103,10 +102,11 @@ export function applyPersonal(root) {
   if (p.theme && THEMES[p.theme]) root.dataset.theme = p.theme;
   if (p.glitch === 'on') root.dataset.glitch = '1';
   if (p.glitch === 'off') root.dataset.glitch = '0';
+  root.dataset.customPanel = Number(p.opacity)<100?'1':'0';
   root.dataset.corners = p.corners === 'round' ? 'round' : 'square';
   for (const k of Object.keys(HIDE)) root.dataset[`hide${k[0].toUpperCase()}${k.slice(1)}`] = p.hide?.[k] ? '1' : '0';
 
-  const key = JSON.stringify([root.dataset.theme, p.accent, p.accent2, p.life, p.mana, p.fTitle, p.fCmd, p.fText, p.opacity]);
+  const key = JSON.stringify([root.dataset.theme, pset('hud2Theme'), p.accent, p.accent2, p.life, p.mana, p.fTitle, p.fCmd, p.fText, p.opacity]);
   if (key === lastKey) return;
   lastKey = key;
   if (!styleEl) {
@@ -130,7 +130,7 @@ export function applyPersonal(root) {
     const panel = cs.getPropertyValue('--panel').trim() || '#0a1433';
     v.push(`--panel:color-mix(in srgb, ${panel} ${op}%, transparent)`, `--panel-a:color-mix(in srgb, ${panel} ${Math.round(op * 0.94)}%, transparent)`);
   }
-  styleEl.textContent = v.length ? `html body #osc-root[data-theme][data-mode]{${v.join(';')}}` : '';
+  styleEl.textContent = v.length ? `html body #osc-root[data-theme][data-mode][data-corners]{${v.join(';')}}` : '';
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,29 +156,42 @@ function fontSelect(k, label, p) {
   return `<label><span>${label}</span><select data-k="${k}">${opt('', 'Do tema', p[k])}${Object.entries(FONTS).map(([id, [name]]) => opt(id, name, p[k])).join('')}</select></label>`;
 }
 
+export function registerAppearance(refresh) {
+  class AppearanceMenu extends foundry.applications.api.ApplicationV2 {
+    render() { return openPersonalize(refresh); }
+  }
+  game.settings.registerMenu(MODULE_ID, 'appearance', {
+    name: 'Aparência da HUD', label: 'Personalizar', icon: 'fa-solid fa-palette',
+    hint: 'Escolha estilo, tema, cores, fontes e tamanho nesta tela.',
+    type: AppearanceMenu, restricted: false
+  });
+}
+
 export function openPersonalize(refresh) {
-  document.querySelector('.osc-pz')?.remove();
+  if (document.querySelector('.osc-pz')) return;
   const saved = getPersonal();
   const s0 = { uiScale: Number(setting('uiScale')) || 100, bigText: setting('bigText') !== false, reduceFx: setting('reduceFx') === true, showCutIns: setting('showCutIns') !== false, sfxVolume: Number(setting('sfxVolume') ?? 50) };
   preview = { p: structuredClone(saved), s: { uiScale: s0.uiScale, bigText: s0.bigText } };
   const fx = { ...s0 };
   const initialHud = setting('hud2Theme') ?? 'arcade';
   let hud = initialHud;
+  preview.s.hud2Theme = hud;
   const p = preview.p;
   const tableTheme = setting('theme') || 'otherside';
   const el = document.createElement('div');
   el.className = 'osc-pz';
   const draw = () => {
-    el.innerHTML = `<div class="osc-pz-head"><b>🎨 PERSONALIZAR HUD</b><small>Só na sua tela. O mestre e o OBS não mudam.</small></div>
+    el.innerHTML = `<div class="osc-pz-head"><b>🎨 PERSONALIZAR HUD</b><small>${game.user.isGM && setting('streamFollowsGm')!==false?'A transmissão acompanha o mestre ativo ao salvar.':'Preferências desta tela.'}</small></div>
     <div class="osc-pz-body">
       <section><h4>Interface</h4>
         <label><span>Estilo da HUD</span><select data-hud-style>${Object.entries({ ...HUD2_THEMES, legacy: 'HUD clássica' }).map(([id, name]) => opt(id, name, hud)).join('')}</select></label>
-        <small>O estilo da HUD muda ao salvar.</small>
+        <small>Prévia ao vivo. Cancelar restaura o visual anterior.</small>
       </section>
       <section><h4>Paleta de base</h4>
         <label><span>Tema</span><select data-k="theme">${opt('', `Igual ao da mesa (${(THEMES[tableTheme] ?? '').split(':')[0]})`, p.theme)}${Object.entries(THEMES).map(([id, d]) => opt(id, d.split(':')[0], p.theme)).join('')}</select></label>
       </section>
       <section><h4>CORES</h4>
+        <small>Desmarque “do tema” para editar a cor. A cor do herói ativo tem prioridade durante o turno.</small>
         ${colorRow('accent', 'Principal', p)}${colorRow('accent2', 'Secundária', p)}${colorRow('life', 'Vida (PV)', p)}${colorRow('mana', 'Mana (PM)', p)}
       </section>
       <section><h4>FONTES</h4>
@@ -216,7 +229,7 @@ export function openPersonalize(refresh) {
 
   el.addEventListener('input', (ev) => {
     const t = ev.target;
-    if (t.hasAttribute('data-hud-style')) { hud = t.value; return; }
+    if (t.hasAttribute('data-hud-style')) { preview.s.hud2Theme = hud = t.value; return live(); }
     if (t.dataset.k) {
       const k = t.dataset.k;
       p[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? Number(t.value) : t.value;
@@ -242,6 +255,9 @@ export function openPersonalize(refresh) {
       return;
     } else return;
     live();
+    if (t.dataset.k==='theme'||t.dataset.themeColor) requestAnimationFrame(()=>{
+      for (const input of el.querySelectorAll('input[type=color]:disabled')) input.value=themeColor(input.dataset.k);
+    });
   });
 
   const close = () => {
@@ -254,9 +270,9 @@ export function openPersonalize(refresh) {
     if (!a) return;
     if (a === 'cancel') return close();
     if (a === 'reset') {
-      hud = 'cartografia';
+      hud = 'arcade';
       preview.p = structuredClone(DEFAULTS);
-      preview.s = { uiScale: 100, bigText: true };
+      preview.s = { uiScale: 100, bigText: true, hud2Theme: hud };
       fx.reduceFx = false;
       fx.showCutIns = true;
       fx.sfxVolume = 50;
@@ -287,8 +303,20 @@ export function openPersonalize(refresh) {
       try {
         const raw = el.querySelector('.osc-pz-code').value.trim().replace(/^OSC1:/, '');
         const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
-        Object.assign(p, structuredClone(DEFAULTS), data.p ?? {});
-        Object.assign(preview.s, data.s ?? {});
+        const imported = data.p;
+        if (!imported || typeof imported !== 'object' || Array.isArray(imported)) throw Error();
+        const clean = structuredClone(DEFAULTS);
+        for (const key of Object.keys(VAR_OF)) if (isHex(imported[key])) clean[key]=imported[key];
+        for (const key of ['fTitle','fCmd','fText']) if (Object.hasOwn(FONTS,imported[key])) clean[key]=imported[key];
+        if (Object.hasOwn(THEMES,imported.theme)) clean.theme=imported.theme;
+        if (['on','off'].includes(imported.glitch)) clean.glitch=imported.glitch;
+        if (imported.corners==='round') clean.corners='round';
+        if (Number.isFinite(imported.opacity)) clean.opacity=Math.max(40,Math.min(100,imported.opacity));
+        for (const key of Object.keys(HIDE)) if (imported.hide?.[key]===true) clean.hide[key]=true;
+        Object.assign(p,clean);
+        if (Number.isFinite(data.s?.uiScale)) preview.s.uiScale = Math.max(70, Math.min(140, data.s.uiScale));
+        if (typeof data.s?.bigText === 'boolean') preview.s.bigText = data.s.bigText;
+        if (data.s?.hud2Theme==='legacy'||Object.hasOwn(HUD2_THEMES,data.s?.hud2Theme)) preview.s.hud2Theme=hud=data.s.hud2Theme;
         draw();
         live();
       } catch (_e) {
@@ -311,7 +339,7 @@ export function openPersonalize(refresh) {
       if (fx.sfxVolume !== s0.sfxVolume) await game.settings.set(MODULE_ID, 'sfxVolume', fx.sfxVolume);
       lastKey = '';
       refresh();
-      ui.notifications?.info('Visual salvo só na sua tela.');
+      ui.notifications?.info('Visual salvo.');
     }
   });
 }
